@@ -449,3 +449,61 @@ def command_from_cmdline(raw: bytes | str) -> str:
     if "/" in program and not os.path.isabs(program):
         return ""
     return shlex.quote(program)
+
+
+def window_icon(views: list) -> str:
+    """The icon the windows of an app brought along, or ``""`` when none did.
+
+    jff lists it per window as ``{"name": ..., "path": ...}``. A path to a file
+    that exists comes before a theme icon name.
+    """
+    icons = [v.get("icon") for v in views if isinstance(v.get("icon"), dict)]
+    for icon in icons:
+        path = icon.get("path")
+        if isinstance(path, str) and os.path.isabs(path) and os.path.isfile(path):
+            return path
+    for icon in icons:
+        name = icon.get("name")
+        if isinstance(name, str) and name.strip():
+            return name
+    return ""
+
+
+# App ids that name a runtime, not the app: every Wine or Proton game shares one.
+GENERIC_APP_IDS = frozenset({"steam_proton", "wine", "wine64"})
+
+
+def is_generic_app_id(app_id: object) -> bool:
+    """Whether an app id says nothing about which app the window belongs to."""
+    return isinstance(app_id, str) and app_id.strip().lower() in GENERIC_APP_IDS
+
+
+def _match_keys(value: object) -> set[str]:
+    # "exe" is what a ``game.exe`` id has in common with every other one.
+    return key_variants(value) - {"exe"}
+
+
+def find_desktop(records: list[dict], app_id: str, titles: list | tuple = ()) -> dict | None:
+    """The desktop entry of an app, from ``{"id", "wm_class", "name", ...}`` records.
+
+    Tries the desktop file id, then StartupWMClass, against the app id. For a
+    generic app id (see GENERIC_APP_IDS) the window title is compared with the
+    entry name instead, so a game run through Proton finds its own launcher.
+    Other apps are never matched by title: a terminal titled "Firefox" is not
+    Firefox.
+    """
+    keys = _match_keys(app_id)
+    if keys:
+        for field_name in ("id", "wm_class"):
+            for record in records:
+                if keys & _match_keys(record.get(field_name)):
+                    return record
+    if is_generic_app_id(app_id):
+        wanted = {
+            t.strip().casefold() for t in titles if isinstance(t, str) and t.strip()
+        }
+        for record in records:
+            name = record.get("name")
+            if isinstance(name, str) and name.strip().casefold() in wanted:
+                return record
+    return None

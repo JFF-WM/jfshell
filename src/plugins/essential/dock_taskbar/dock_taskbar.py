@@ -39,6 +39,9 @@ def get_plugin_class():
         key_variants,
         strip_field_codes,
         view_app_id,
+        find_desktop,
+        is_generic_app_id,
+        window_icon,
         with_hidden,
         with_pinned,
         without,
@@ -79,6 +82,9 @@ def get_plugin_class():
             # entry key -> id of the window focused last in that group
             self.last_focused = {}
             self._app_infos = {}
+            # Every desktop entry (see desktop_records) and the matches found.
+            self._desktop_records = None
+            self._desktop_matches = {}
             self._sync_id = 0
             self._audio_id = 0
             self._config_monitor = None
@@ -482,9 +488,91 @@ def get_plugin_class():
             """Icon name (or absolute file path) of an entry."""
             if entry.pinned and entry.item.get("icon"):
                 return str(entry.item["icon"])
+            # The desktop entry comes first: it is what the user installed or wrote.
+            record = self.desktop_for(entry)
+            if record and record["icon"]:
+                return record["icon"]
+            if entry.app_id and self._theme_has_icon(entry.app_id):
+                return self.gtk_helper.icon_exist(entry.app_id)
+            # Nothing installed for this app (a game run through Wine or Proton,
+            # say): the icon its window brought is better than the closest name
+            # the fuzzy search can find.
+            brought = window_icon(entry.views)
+            if brought:
+                return brought
             if entry.app_id:
                 return self.gtk_helper.icon_exist(entry.app_id)
             return "application-x-executable"
+
+        def desktop_records(self):
+            """Every installed desktop entry as ``{"id", "wm_class", "name", "icon"}``."""
+            if self._desktop_records is None:
+                self._desktop_records = self._read_desktop_records()
+                self._watch_desktop_entries()
+            return self._desktop_records
+
+        def _read_desktop_records(self):
+            records = []
+            for info in self.gio.AppInfo.get_all():
+                if not isinstance(info, self.gio.DesktopAppInfo):
+                    continue
+                records.append(
+                    {
+                        "id": (info.get_id() or "").removesuffix(".desktop"),
+                        "wm_class": info.get_startup_wm_class() or "",
+                        "name": info.get_display_name() or "",
+                        "icon": self._icon_of(info.get_icon()),
+                    }
+                )
+            return records
+
+        def _icon_of(self, gicon):
+            """Theme icon name or absolute file path of a Gio icon, or ''."""
+            if isinstance(gicon, self.gio.FileIcon):
+                return gicon.get_file().get_path() or ""
+            if isinstance(gicon, self.gio.ThemedIcon):
+                names = gicon.get_names()
+                return names[0] if names else ""
+            return ""
+
+        def _watch_desktop_entries(self):
+            """Forgets the desktop entries when an application is installed or removed."""
+            if getattr(self, "_apps_monitor", None) is not None:
+                return
+            try:
+                self._apps_monitor = self.gio.AppInfoMonitor.get()
+                self._apps_monitor.connect("changed", self._on_apps_changed)
+            except Exception as e:
+                self.logger.debug(f"Could not watch the desktop entries: {e}")
+
+        def _on_apps_changed(self, *_args):
+            self._desktop_records = None
+            self._desktop_matches = {}
+
+        def desktop_for(self, entry):
+            """The desktop entry of an entry's app, or None (see find_desktop)."""
+            if not entry.app_id:
+                return None
+            titles = (
+                tuple(v.get("title") or "" for v in entry.views)
+                if is_generic_app_id(entry.app_id)
+                else ()
+            )
+            cache_key = (entry.app_id, titles)
+            if cache_key not in self._desktop_matches:
+                self._desktop_matches[cache_key] = find_desktop(
+                    self.desktop_records(), entry.app_id, titles
+                )
+            return self._desktop_matches[cache_key]
+
+        def _theme_has_icon(self, app_id):
+            """Whether the icon theme has an icon named like the app id."""
+            from gi.repository import Gdk, Gtk
+
+            theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+            return any(
+                theme.has_icon(name) for name in dict.fromkeys((app_id, app_id.lower()))
+            )
 
         def name_for(self, entry):
             """Name shown in the tooltip (the bar itself shows no titles)."""
