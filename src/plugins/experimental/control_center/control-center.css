@@ -82,12 +82,36 @@ window.control-center-window,
   color: var(--theme-fg-label-secondary);
 }
 
-.control-center-toggle-switch,
-.control-center-plugin-enable-switch {
+/* Plain Gtk.Switch widgets */
+.control-center-toggle-switch {
   background-color: var(--theme-fg-label-secondary);
 }
 
-.control-center-toggle-switch:checked,
-.control-center-plugin-enable-switch:checked {
+.control-center-toggle-switch:checked {
+  background-color: var(--color-bg-toggle-on);
+}
+
+/* "Enabled" row: it is an Adw.SwitchRow, so style the row as a card and
+   the inner switch separately. Painting the row with a foreground color
+   (the old rule) made it a white card with white text. */
+.control-center-plugin-enable-switch {
+  background-color: var(--theme-bg-view-secondary);
+  border: 1px solid var(--color-separator-line);
+  border-radius: var(--radius-l);
+}
+
+.control-center-plugin-enable-switch .title {
+  color: var(--theme-fg-label-primary);
+}
+
+.control-center-plugin-enable-switch .subtitle {
+  color: var(--theme-fg-label-secondary);
+}
+
+.control-center-plugin-enable-switch switch {
+  background-color: var(--theme-fg-label-secondary);
+}
+
+.control-center-plugin-enable-switch switch:checked {
   background-color: var(--color-bg-toggle-on);
 }

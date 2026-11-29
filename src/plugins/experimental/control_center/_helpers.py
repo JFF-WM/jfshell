@@ -2,6 +2,8 @@ import os
 from gi.repository import Gtk, Adw, Gdk  # pyright: ignore
 from typing import Any, Dict
 
+from . import _values as values
+
 
 class ControlCenterHelpers:
     """
@@ -121,30 +123,53 @@ class ControlCenterHelpers:
         except Exception:
             return ""
 
-    def on_delete_config_clicked(self, button, category_name):
-        """Prompts the user to confirm wiping the plugin configuration."""
-        from gi.repository import Adw
+    def make_dialog(self, heading: str, body: str):
+        """An AlertDialog, or a MessageDialog on a libadwaita older than 1.5."""
+        parent = self.parent.win
+        if hasattr(Adw, "AlertDialog"):
+            dialog = Adw.AlertDialog(heading=heading, body=body)
+            dialog._present = lambda: dialog.present(parent)  # pyright: ignore
+        else:
+            dialog = Adw.MessageDialog(transient_for=parent, heading=heading, body=body)
+            dialog._present = dialog.present  # pyright: ignore
+        return dialog
 
-        dialog = Adw.MessageDialog(
-            transient_for=getattr(self.parent, "main_window", None),
-            heading=f"Wipe {category_name.replace('_', ' ').capitalize()} Config?",
-            body=(
-                f"This will permanently delete the configuration for '{category_name}' "
-                "from config.kdl. This action cannot be undone."
-            ),
-        )
+    def confirm(self, heading, body, accept_label, on_accept, destructive=False):
+        """Asks before doing something that cannot be taken back, or that loses edits."""
+        dialog = self.make_dialog(heading, body)
         dialog.add_response("cancel", "Cancel")
-        dialog.add_response("delete", "Wipe Config")
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.add_response("accept", accept_label)
+        dialog.set_response_appearance(
+            "accept",
+            Adw.ResponseAppearance.DESTRUCTIVE
+            if destructive
+            else Adw.ResponseAppearance.SUGGESTED,
+        )
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
+        dialog.connect(
+            "response", lambda _d, response: on_accept() if response == "accept" else None
+        )
+        dialog._present()
 
-        def handle_response(dialog, response):
-            if response == "delete":
-                self._execute_config_wipe(category_name)
+    @staticmethod
+    def selected_text(widget):
+        """The text of the chosen item of a combo row (or of a combo box)."""
+        if isinstance(widget, Adw.ComboRow):
+            item = widget.get_selected_item()
+            return item.get_string() if item is not None else None
+        return widget.get_active_text()
 
-        dialog.connect("response", handle_response)
-        dialog.present()
+    def on_delete_config_clicked(self, button, category_name):
+        """Asks to confirm removing a plugin's configuration."""
+        self.confirm(
+            f"Reset {values.pretty(category_name)} Settings?",
+            f"This removes the settings of '{category_name}' from config.kdl and "
+            "the plugin goes back to its defaults. This cannot be undone.",
+            "Reset",
+            lambda: self._execute_config_wipe(category_name),
+            destructive=True,
+        )
 
     def _execute_config_wipe(self, category_name: str) -> None:
         """Removes a plugin configuration section and resets to main grid."""
@@ -159,21 +184,18 @@ class ControlCenterHelpers:
             self.parent.config = self.parent.config_handler.config_data
 
             self.display_notify(
-                f"Configuration for {category_name.replace('_', ' ').capitalize()} wiped.",
+                f"{values.pretty(category_name)} settings were reset.",
                 "user-trash-full-symbolic",
             )
 
-            # Rebuild UI state
-            self.parent.logic.setup_categories_grid()
-
-            # Navigate back to search grid
-            # Logic: Using 'category_grid' to match the main_stack child name
-            self.parent.main_stack.set_visible_child_name("category_grid")
+            # Rebuild the sidebar and the pages, and go back to the sidebar
+            self.parent.logic.setup_categories()
+            self.parent.split_view.set_show_content(False)
 
             self.parent.config_handler.save_config()
 
         except Exception as e:
-            self.logger.error(f"Failed to execute config wipe for {category_name}: {e}")
+            self.parent.logger.error(f"Failed to execute config wipe for {category_name}: {e}")
             self.display_notify(f"Error wiping configuration: {e}", "dialog-error")
 
     def display_notify(self, title: str, icon_name: str):
@@ -185,54 +207,71 @@ class ControlCenterHelpers:
             pass
         self.parent.toast_overlay.add_toast(toast)
 
-    def _on_add_field_clicked(self, button, group, category_name):
-        """Adds a new row for a dynamic configuration field."""
+    def _on_add_field_clicked(self, row, group, category_name):
+        """Asks for a path, a name and a value, and adds that setting to the page."""
+        path_row = Adw.EntryRow(title="Path (optional, like layout.options)")
+        key_row = Adw.EntryRow(title="Name")
+        value_row = Adw.EntryRow(title="Value")
+        fields = Gtk.ListBox()
+        fields.add_css_class("boxed-list")
+        fields.set_selection_mode(Gtk.SelectionMode.NONE)
+        for entry_row in (path_row, key_row, value_row):
+            fields.append(entry_row)
 
-        # Ensure the dynamic field tracking list exists for this category
-        if "_dynamic_fields" not in self.parent.widget_map[category_name]:
-            self.parent.widget_map[category_name]["_dynamic_fields"] = []
+        dialog = self.make_dialog(
+            "Add Custom Field", "Adds a setting that is not listed on this page."
+        )
+        dialog.set_extra_child(fields)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("add", "Add")
+        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("add")
+        dialog.set_close_response("cancel")
 
-        # Create the UI components for the new field
-        row_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        row_box.set_margin_top(10)
+        def on_response(_dialog, response):
+            if response != "add":
+                return
+            key = key_row.get_text().strip()
+            if not key:
+                self.display_notify("A custom field needs a name.", "dialog-error")
+                return
+            self._add_dynamic_field(
+                group,
+                category_name,
+                path_row.get_text().strip(),
+                key,
+                value_row.get_text(),
+            )
 
-        path_entry = Gtk.Entry(placeholder_text="Path (e.g. settings.nested)")
-        path_entry.add_css_class("control-center-text-input")
+        dialog.connect("response", on_response)
+        dialog._present()
 
-        key_entry = Gtk.Entry(placeholder_text="Key Name")
-        key_entry.add_css_class("control-center-text-input")
+    def _add_dynamic_field(self, group, category_name, path, key, value):
+        """A row for a field the user added; it is saved with the rest of the page."""
+        fields = self.parent.widget_map[category_name].setdefault("_dynamic_fields", [])
+        row = Adw.EntryRow(title=f"{path}.{key}" if path else key)
+        row.set_text(value)
 
-        value_entry = Gtk.Entry(placeholder_text="Value")
-        value_entry.add_css_class("control-center-text-input")
+        remove_button = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER)
+        remove_button.add_css_class("flat")
+        remove_button.set_tooltip_text("Remove field")
+        row.add_suffix(remove_button)
 
-        # Layout for entries
-        entries_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-        entries_box.append(path_entry)
-        entries_box.append(key_entry)
-        entries_box.append(value_entry)
+        field = (path, key, row)
 
-        # Remove button for this specific row
-        remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
-        remove_btn.add_css_class("destructive-action")
+        def on_remove(_button):
+            group.remove(row)
+            fields.remove(field)
+            self.parent.mark_dirty(category_name)
 
-        field_tuple = (path_entry, key_entry, value_entry)
+        remove_button.connect("clicked", on_remove)
+        group.add(row)
+        fields.append(field)
+        self.parent.ui.watch(row, category_name)
+        self.parent.mark_dirty(category_name)
 
-        def on_remove_clicked(btn):
-            group.remove(row_box)
-            self.parent.widget_map[category_name]["_dynamic_fields"].remove(field_tuple)
-
-        remove_btn.connect("clicked", on_remove_clicked)
-        entries_box.append(remove_btn)
-
-        row_box.append(entries_box)
-        group.add(row_box)
-
-        self.parent.widget_map[category_name]["_dynamic_fields"].append(field_tuple)
-
-    def _on_gsettings_theme_selected(
-        self, combobox: Gtk.ComboBoxText, schema: str, key: str
-    ):
-        selected_theme = combobox.get_active_text()
+    def _on_gsettings_theme_selected(self, combobox, schema: str, key: str):
+        selected_theme = self.selected_text(combobox)
         if not selected_theme or selected_theme == "(No themes found)":
             return
 
@@ -272,12 +311,12 @@ class ControlCenterHelpers:
             f"~/.local/share/jfshell/resources/themes/css/{theme_name}.css"
         )
 
-    def _on_theme_selected(self, combobox: Gtk.ComboBoxText):
+    def _on_theme_selected(self, combobox):
         """
         Handles the combobox selection, applies the theme *live* by reloading
         the JFShell custom CSS via Gtk.CssProvider, and saves the preference.
         """
-        selected_theme = combobox.get_active_text()
+        selected_theme = self.selected_text(combobox)
         if not selected_theme:
             return
         MAIN_CONFIG_KEY = "org.jfshell.panel"
@@ -333,56 +372,27 @@ class ControlCenterHelpers:
                 plugin_map[full_id] = full_id
         return plugin_map
 
-    def save_category(self, category_name):
+    def read_widget_value(self, widget):
+        """The value a control holds, in the type the setting had when it was loaded."""
+        if isinstance(widget, (Adw.SwitchRow, Gtk.Switch)):
+            return widget.get_active()
+        if isinstance(widget, (Adw.SpinRow, Gtk.SpinButton)):
+            val = widget.get_value()
+            if getattr(widget, "value_kind", None) == "float":
+                return float(val)
+            return int(val) if val == int(val) else val
+        if isinstance(widget, (Adw.ComboRow, Gtk.ComboBoxText)):
+            return self.selected_text(widget)
+        if isinstance(widget, (Adw.EntryRow, Gtk.Entry)):
+            return values.cast_text(widget.get_text(), getattr(widget, "value_kind", None))
+        return None
+
+    def _apply_widgets(self, category_name):
+        """Copies what the controls of a category hold into the config in memory."""
         full_config_key = category_name
         plugin_map = self._generate_plugin_map(self.parent.default_config)
         if category_name in plugin_map:
             full_config_key = plugin_map[category_name]
-
-        def get_value_from_widget(widget):
-            if isinstance(widget, Gtk.Entry):
-                text = widget.get_text()
-                if hasattr(widget, "original_type") and getattr(
-                    widget, "original_type", "str"
-                ):
-
-                    def cast_element(s):
-                        s = s.strip()
-                        original_type_str = getattr(widget, "original_type", "str")
-                        if original_type_str == "int":
-                            try:
-                                return int(s)
-                            except ValueError:
-                                return s
-                        elif original_type_str == "float":
-                            try:
-                                return float(s)
-                            except ValueError:
-                                return s
-                        return s
-
-                    return [cast_element(x) for x in text.split(",") if x.strip() != ""]
-                try:
-                    return int(text)
-                except (ValueError, TypeError):
-                    try:
-                        return float(text)
-                    except (ValueError, TypeError):
-                        if text.lower() == "true":
-                            return True
-                        if text.lower() == "false":
-                            return False
-                        return text
-            elif isinstance(widget, Gtk.ComboBoxText):
-                return widget.get_active_text()
-            elif isinstance(widget, Gtk.SpinButton):
-                val = widget.get_value()
-                if val == int(val):
-                    return int(val)
-                return val
-            elif isinstance(widget, Gtk.Switch):
-                return widget.get_active()
-            return None
 
         def update_config_from_widgets(config_dict, widget_dict):
             for key, value in widget_dict.items():
@@ -398,51 +408,51 @@ class ControlCenterHelpers:
                                 cmd_entry = list_item_widgets.get("cmd_entry")
                                 name_entry = list_item_widgets.get("name_entry")
                                 if cmd_entry:
-                                    config_dict[key][i]["cmd"] = get_value_from_widget(
+                                    config_dict[key][i]["cmd"] = self.read_widget_value(
                                         cmd_entry
                                     )
                                 if name_entry:
-                                    config_dict[key][i]["name"] = get_value_from_widget(
+                                    config_dict[key][i]["name"] = self.read_widget_value(
                                         name_entry
                                     )
                 else:
-                    new_value = get_value_from_widget(value)
+                    new_value = self.read_widget_value(value)
                     if new_value is not None:
                         config_dict[key] = new_value
 
-        if category_name in self.parent.widget_map:
-            if self.parent.config:
-                if full_config_key in self.parent.config:
-                    update_config_from_widgets(
-                        self.parent.config[full_config_key],
-                        self.parent.widget_map[category_name],
-                    )
-                    if "_dynamic_fields" in self.parent.widget_map[category_name]:
-                        dynamic_fields = self.parent.widget_map[category_name][
-                            "_dynamic_fields"
-                        ]
-                        for path_widget, key_widget, value_widget in dynamic_fields:
-                            key = key_widget.get_text().strip()
-                            path_str = path_widget.get_text().strip()
-                            if not key:
-                                continue
-                            value = get_value_from_widget(value_widget)
-                            current_level = self.parent.config[full_config_key]
-                            if path_str:
-                                path_parts = path_str.split(".")
-                                for part in path_parts:
-                                    current_level = current_level.setdefault(part, {})
-                            current_level[key] = value
-                else:
-                    return
+        if category_name not in self.parent.widget_map:
+            return
+        if not self.parent.config or full_config_key not in self.parent.config:
+            return
+        widget_map = self.parent.widget_map[category_name]
+        update_config_from_widgets(self.parent.config[full_config_key], widget_map)
+        for path_str, key, value_widget in widget_map.get("_dynamic_fields", []):
+            current_level = self.parent.config[full_config_key]
+            if path_str:
+                for part in path_str.split("."):
+                    current_level = current_level.setdefault(part, {})
+            current_level[key] = self.read_widget_value(value_widget)
+
+    def save_category(self, category_name):
+        """Saves one category."""
+        self._save([category_name])
+
+    def save_dirty(self):
+        """Saves every category that was edited, with a single write of config.kdl."""
+        self._save(sorted(self.parent.dirty))
+
+    def _save(self, categories):
+        if not categories:
+            return
+        for category_name in categories:
+            self._apply_widgets(category_name)
         try:
             self.parent.config_handler.save_config()
-            self.display_notify(
-                f"The {category_name.replace('_', ' ').capitalize()} settings have been saved successfully!",
-                "configure-symbolic",
-            )
         except Exception as e:
-            self.display_notify(
-                f"Error saving {category_name.replace('_', ' ').capitalize()} settings: {e}",
-                "dialog-error",
-            )
+            self.parent.logger.error(f"Failed to save settings: {e}")
+            self.display_notify(f"Could not save the settings: {e}", "dialog-error")
+            return
+        self.parent.dirty.difference_update(categories)
+        if not self.parent.dirty:
+            self.parent.banner.set_revealed(False)
+        self.display_notify("Settings saved.", "configure-symbolic")

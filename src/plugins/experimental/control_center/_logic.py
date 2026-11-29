@@ -1,224 +1,211 @@
 def get_logic_class():
     from gi.repository import Gtk, Adw
     from typing import Dict, Any, List
+    from . import _values as values
 
     class ControlCenterLogic:
         def __init__(self, plugin_instance):
             self.p = plugin_instance
 
-        def setup_categories_grid(self):
-            """Populates the FlowBox with category widgets and the Stack with content pages."""
-            self.p.widget_map = {}
-            self.p.category_widgets = {}
-            self.p.ui_key_to_plugin_id_map = {}
+        def setup_categories(self):
+            """Fills the sidebar with the categories and the stack with their pages."""
+            p = self.p
+            p.widget_map = {}
+            p.category_rows = {}
+            p.ui_key_to_plugin_id_map = {}
+            p.search_index = {}
+            p.dirty.clear()
+            p.banner.set_revealed(False)
 
-            if not self.p.config:
-                label_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                label = Gtk.Label(
-                    label="No configuration data found or loaded via ConfigHandler.\n\n"
-                    "Please ensure config.kdl exists and is valid.",
-                    halign=Gtk.Align.CENTER,
-                    valign=Gtk.Align.CENTER,
-                    justify=Gtk.Justification.CENTER,
+            while child := p.sidebar_list.get_first_child():
+                p.sidebar_list.remove(child)
+            while child := p.content_stack.get_first_child():
+                p.content_stack.remove(child)
+
+            if not p.config:
+                status = Adw.StatusPage(
+                    icon_name="dialog-warning-symbolic",
+                    title="No Configuration Found",
+                    description="Make sure config.kdl exists and is valid.",
                 )
-                label.set_wrap(True)
-                label_box.append(label)
-                self.p.content_stack.add_named(label_box, "no_config")
-                self.p.main_stack.set_visible_child_name("settings_pages")
-                self.p.content_stack.set_visible_child_name("no_config")
+                p.content_stack.add_named(status, "no_config")
+                p.content_stack.set_visible_child_name("no_config")
+                p.content_title.set_title("Settings")
                 return
 
-            # Clear the FlowBox (Grid)
-            while child := self.p.category_flowbox.get_first_child():
-                self.p.category_flowbox.remove(child)
+            self._add_category(
+                values.THEME_KEY,
+                p.ui.create_theme_page(),
+                "theme",
+                "appearance theme style look gtk icon jfshell css",
+            )
 
-            # Clear the Content Stack (The actual settings pages)
-            while child := self.p.content_stack.get_first_child():
-                self.p.content_stack.remove(child)
-
-            # Theme Page
-            THEME_UI_KEY = "theme"
-            category_widget = self.p.ui.create_category_widget(THEME_UI_KEY)
-            self.p.category_flowbox.insert(category_widget, 0)
-            self.p.category_widgets[THEME_UI_KEY] = category_widget
-            content_page = self.p.ui._create_theme_page(THEME_UI_KEY)
-            self.p.content_stack.add_named(content_page, THEME_UI_KEY)
-            self.p.ui_key_to_plugin_id_map[THEME_UI_KEY] = "theme"
-
-            sorted_config_keys = sorted(self.p.config.keys())
-            for full_config_key in sorted_config_keys:
-                category_data = self.p.config[full_config_key]
+            for full_config_key in sorted(p.config.keys()):
                 if full_config_key.startswith("org.jfshell.plugin."):
                     ui_key = full_config_key.split(".")[-1]
                 else:
                     ui_key = full_config_key
-
-                if ui_key == THEME_UI_KEY:
+                if ui_key == values.THEME_KEY:
                     continue
+                data = p.config[full_config_key]
+                p.ui_key_to_plugin_id_map[ui_key] = full_config_key
+                blob = values.build_search_blob(
+                    values.category_title(ui_key),
+                    data,
+                    lambda *keys: p.helper._get_hint_for_path(p.default_config, *keys),
+                    [full_config_key],
+                )
+                self._add_category(
+                    ui_key, self.create_content_page(ui_key, data), full_config_key, blob
+                )
 
-                self.p.ui_key_to_plugin_id_map[ui_key] = full_config_key
-                category_widget = self.p.ui.create_category_widget(ui_key)
-                self.p.category_flowbox.insert(category_widget, -1)
-                self.p.category_widgets[ui_key] = category_widget
+            # Open the first category without leaving the sidebar on a narrow window.
+            first = p.sidebar_list.get_row_at_index(0)
+            if first is not None:
+                p._populating = True
+                try:
+                    p.sidebar_list.select_row(first)
+                finally:
+                    p._populating = False
+                self.show_category(first.ui_key, reveal=False)
 
-                content_page = self.create_content_page(ui_key, category_data)
-                self.p.content_stack.add_named(content_page, ui_key)
+        def _add_category(self, ui_key: str, page, plugin_id: str, blob: str) -> None:
+            p = self.p
+            p.ui_key_to_plugin_id_map.setdefault(ui_key, plugin_id)
+            row = p.ui.create_sidebar_row(ui_key)
+            p.sidebar_list.append(row)
+            p.category_rows[ui_key] = row
+            p.search_index[ui_key] = blob
+            p.content_stack.add_named(page, ui_key)
+
+        def show_category(self, ui_key: str, reveal: bool = True) -> None:
+            """Shows a category's page; on a narrow window it also leaves the sidebar."""
+            p = self.p
+            title = values.category_title(ui_key)
+            p.content_stack.set_visible_child_name(ui_key)
+            p.content_title.set_title(title)
+            p.content_page.set_title(title)
+            if reveal:
+                p.split_view.set_show_content(True)
 
         def create_content_page(
             self, category_name: str, data: Dict[str, Any]
-        ) -> Gtk.ScrolledWindow:
-            """Creates a scrollable content page for a given category."""
-            full_config_key = self.p.helper._generate_plugin_map(
-                self.p.default_config
-            ).get(category_name, category_name)
-
-            scrolled_window = Gtk.ScrolledWindow()
-            scrolled_window.set_policy(
-                Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC
+        ) -> Adw.PreferencesPage:
+            """The page of one plugin: status, its settings, custom fields and reset."""
+            p = self.p
+            full_config_key = p.helper._generate_plugin_map(p.default_config).get(
+                category_name, category_name
             )
+            page = Adw.PreferencesPage()
+            description = p.helper._get_hint_for_path(p.default_config, full_config_key)
+            if description:
+                page.set_description(description)
 
-            main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            main_box.add_css_class("control-center-content-area")
-            main_box.set_margin_top(20)
-            main_box.set_margin_bottom(20)
-            main_box.set_margin_start(20)
-            main_box.set_margin_end(20)
+            plugin_id = p.ui_key_to_plugin_id_map.get(category_name)
+            manageable = bool(plugin_id) and category_name != "control_center"
+            if manageable:
+                page.add(self._create_status_group(category_name, plugin_id))
 
-            if category_name != "control_center":
-                plugin_id = self.p.ui_key_to_plugin_id_map.get(category_name)
-                if plugin_id:
-                    status_group = Adw.PreferencesGroup(
-                        title="Plugin Status",
-                        description="Manage the plugin's runtime state.",
+            p.widget_map[category_name] = {}
+            widget_map = p.widget_map[category_name]
+
+            # Plain settings go in one group, every section gets a group of its own.
+            sections = {
+                key: value
+                for key, value in data.items()
+                if not values.is_hint_key(key)
+                and (
+                    isinstance(value, dict)
+                    or (
+                        isinstance(value, list)
+                        and value
+                        and all(isinstance(item, dict) for item in value)
                     )
-                    disabled_list = self.p.config_handler.get_root_setting(
-                        ["plugins", "disabled"], []
-                    )
-                    plugin_name = plugin_id.split(".")[-1]
-                    is_enabled = plugin_name not in disabled_list
+                )
+            }
+            general = Adw.PreferencesGroup()
+            if sections:
+                general.set_title("General")
+            plain = {
+                key: value
+                for key, value in data.items()
+                if not values.is_hint_key(key) and key not in sections
+            }
+            if plain:
+                p.ui.populate_rows(
+                    general, widget_map, plain, [full_config_key], category_name
+                )
+                page.add(general)
 
-                    toggle_switch = Gtk.Switch()
-                    toggle_switch.add_css_class("control-center-plugin-enable-switch")
-                    toggle_switch.set_active(is_enabled)
-                    toggle_switch.connect(
-                        "notify::active",
-                        self._on_plugin_enable_toggled,
-                        category_name,
-                    )
-
-                    # Wipe Button
-                    wipe_button = Gtk.Button(icon_name="edit-delete-symbolic")
-                    wipe_button.add_css_class("destructive-action")
-                    wipe_button.set_tooltip_text(f"Wipe {category_name} configuration")
-                    wipe_button.set_valign(Gtk.Align.CENTER)
-                    wipe_button.connect(
-                        "clicked",
-                        self.p.helper.on_delete_config_clicked,
-                        category_name,
-                    )
-
-                    toggle_row = Adw.ActionRow(
-                        title="Enable Plugin",
-                        subtitle="Toggle the plugin on or off or wipe all settings.",
-                    )
-                    toggle_row.add_suffix(toggle_switch)
-                    toggle_row.add_suffix(wipe_button)
-                    toggle_row.set_activatable_widget(toggle_switch)
-                    status_group.add(toggle_row)
-                    main_box.append(status_group)
-
-            group_desc = self.p.helper._get_hint_for_path(
-                self.p.default_config, full_config_key
-            )
-            preferences_group = Adw.PreferencesGroup(
-                title=f"{category_name.replace('_', ' ').capitalize()} Settings",
-                description=group_desc,
-            )
-            preferences_group.add_css_class("control-center-config-group")
-            main_box.append(preferences_group)
-
-            self.p.widget_map[category_name] = {}
-            for key, value in data.items():
-                current_path: List[str] = [full_config_key, key]
-                if key.endswith(("_hint", "_section_hint", "_items_hint")):
-                    continue
-
+            for key, value in sections.items():
+                path: List[str] = [full_config_key, key]
+                group = Adw.PreferencesGroup(
+                    title=values.pretty(key),
+                    description=p.helper._get_hint_for_path(p.default_config, *path),
+                )
                 if isinstance(value, dict):
-                    expander = Gtk.Expander.new(
-                        f"<b>{key.replace('_', ' ').capitalize()}</b>"
-                    )
-                    expander.set_use_markup(True)
-                    expander.add_css_class("control-center-config-expander")
-                    self.p.widget_map[category_name][key] = {}
-                    expander_content = self.p.ui.create_nested_widgets(
-                        self.p.widget_map[category_name][key], value, current_path
-                    )
-                    expander.set_child(expander_content)
-                    main_box.append(expander)
-                elif isinstance(value, list) and all(
-                    isinstance(item, dict) for item in value
-                ):
-                    expander = Gtk.Expander.new(
-                        f"<b>{key.replace('_', ' ').capitalize()}</b>"
-                    )
-                    expander.set_use_markup(True)
-                    expander.add_css_class("control-center-config-expander")
-                    self.p.widget_map[category_name][key] = []
-                    list_content_box = self.p.ui.create_list_widgets(
-                        self.p.widget_map[category_name][key], value, current_path
-                    )
-                    expander.set_child(list_content_box)
-                    main_box.append(expander)
+                    widget_map[key] = {}
+                    p.ui.populate_rows(group, widget_map[key], value, path, category_name)
                 else:
-                    widget = self.p.ui.create_widget_for_value(key, value)
-                    if not widget:
-                        continue
+                    widget_map[key] = []
+                    p.ui.create_list_rows(group, widget_map[key], value, path, category_name)
+                page.add(group)
 
-                    hint = self.p.helper._get_hint_for_path(
-                        self.p.default_config, *current_path
-                    )
+            page.add(self._create_custom_fields_group(category_name))
+            if manageable:
+                page.add(self._create_reset_group(category_name))
+            return page
 
-                    action_row = Adw.ActionRow(
-                        title=key.replace("_", " ").capitalize(), subtitle=hint
-                    )
-                    action_row.add_css_class("control-center-setting-row")
-
-                    if isinstance(
-                        widget,
-                        (Gtk.Switch, Gtk.Entry, Gtk.SpinButton, Gtk.ComboBoxText),
-                    ):
-                        action_row.add_suffix(widget)
-                        action_row.set_activatable_widget(widget)
-                    else:
-                        action_row.set_child(widget)
-
-                    preferences_group.add(action_row)
-                    self.p.widget_map[category_name][key] = widget
-
-            add_button = Gtk.Button(label="Add New Field")
-            add_button.connect(
-                "clicked",
-                self.p._on_add_field_clicked,
-                preferences_group,
-                category_name,
+        def _create_status_group(self, category_name: str, plugin_id: str):
+            group = Adw.PreferencesGroup()
+            disabled_list = self.p.config_handler.get_root_setting(
+                ["plugins", "disabled"], []
             )
-            main_box.append(add_button)
+            is_enabled = plugin_id.split(".")[-1] not in disabled_list
 
-            scrolled_window.set_child(main_box)
-            return scrolled_window
+            row = Adw.SwitchRow(
+                title="Enabled", subtitle="Turn this plugin on or off right away."
+            )
+            row.add_css_class("control-center-plugin-enable-switch")
+            row.set_active(is_enabled)
+            row.connect("notify::active", self._on_plugin_enable_toggled, category_name)
+            group.add(row)
+            return group
+
+        def _create_custom_fields_group(self, category_name: str):
+            group = Adw.PreferencesGroup(
+                title="Custom Fields",
+                description="Settings that are not listed above.",
+            )
+            add_row = Adw.ActionRow(title="Add Custom Field…")
+            add_row.add_prefix(Gtk.Image.new_from_icon_name("list-add-symbolic"))
+            add_row.set_activatable(True)
+            add_row.connect(
+                "activated", self.p._on_add_field_clicked, group, category_name
+            )
+            group.add(add_row)
+            return group
+
+        def _create_reset_group(self, category_name: str):
+            group = Adw.PreferencesGroup()
+            row = Adw.ActionRow(
+                title="Reset Settings",
+                subtitle="Remove this plugin's section from config.kdl. "
+                "Its defaults are used again.",
+            )
+            button = Gtk.Button(label="Reset…", valign=Gtk.Align.CENTER)
+            button.add_css_class("destructive-action")
+            button.connect(
+                "clicked", self.p.helper.on_delete_config_clicked, category_name
+            )
+            row.add_suffix(button)
+            group.add(row)
+            return group
 
         def on_search_changed(self, search_entry):
-            """Filters and re-sorts the grid based on user input."""
-            query = search_entry.get_text().strip().lower()
-            if self.p.main_stack.get_visible_child_name() != "category_grid":
-                self.p.on_back_clicked(None)
-
-            for category_name, widget in self.p.category_widgets.items():
-                display_name = category_name.replace("_", " ").lower()
-                widget.set_visible(query in display_name)
-
-            self.p.category_flowbox.invalidate_filter()
-            self.p.category_flowbox.invalidate_sort()
+            """Hides the categories that have nothing for the search words."""
+            self.p.sidebar_list.invalidate_filter()
+            self.p.sidebar_list.invalidate_headers()
 
         def _on_plugin_enable_toggled(self, switch, gparam, category_name):
             """Handles persistent plugin state changes."""
@@ -245,7 +232,8 @@ def get_logic_class():
                     self.p.plugin_loader.disable_plugin(plugin_name)
 
                 toast = Adw.Toast.new(
-                    f"Plugin '{category_name.capitalize()}' {'enabled' if is_enabled else 'disabled'}."
+                    f"{values.pretty(category_name)} "
+                    f"{'enabled' if is_enabled else 'disabled'}."
                 )
                 self.p.toast_overlay.add_toast(toast)
             except Exception as e:

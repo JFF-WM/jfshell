@@ -1,9 +1,18 @@
 def get_ui_class():
-    from gi.repository import Gtk, Adw
-    from typing import Any, List, Dict, Union
+    from gi.repository import Gtk, Adw, GObject, Pango
+    from typing import Any, List, Dict
     from ._helpers import ControlCenterHelpers
+    from . import _values as values
 
     class ControlCenterUI:
+        """Builds the window: a sidebar of categories and a page of settings.
+
+        The layout follows the GNOME Human Interface Guidelines: an
+        AdwNavigationSplitView that folds into one pane on narrow windows,
+        AdwPreferencesPage/Group/Row for the settings, a banner for unsaved
+        changes and dialogs for anything that asks a question.
+        """
+
         def __init__(self, plugin_instance):
             self.p = plugin_instance
             self.gtk = Gtk
@@ -11,92 +20,138 @@ def get_ui_class():
             self._helpers = ControlCenterHelpers(plugin_instance)
             self.parent = self._helpers.parent
 
+        # ------------------------------------------------------------------ window
+
         def create_window(self):
-            """Initializes the main application window and its base layout."""
+            """Initializes the main window: sidebar on the left, settings on the right."""
             win = self.adw.ApplicationWindow()
             win.add_css_class("control-center-window")
             win.set_title("JFShell Control Center")
-            win.set_default_size(800, 600)
+            win.set_default_size(900, 640)
+            # Small enough to be usable on a narrow screen.
+            win.set_size_request(360, 360)
 
-            main_vbox = self.gtk.Box(
-                orientation=self.gtk.Orientation.VERTICAL, spacing=30
+            split_view = self.adw.NavigationSplitView()
+            split_view.set_min_sidebar_width(220)
+            split_view.set_max_sidebar_width(300)
+            split_view.set_sidebar_width_fraction(0.3)
+            split_view.set_sidebar(self._create_sidebar_page())
+            split_view.set_content(self._create_content_page())
+            self.p.split_view = split_view
+
+            # Narrow windows show one pane at a time, with a back button.
+            narrow = self.adw.Breakpoint.new(
+                self.adw.BreakpointCondition.parse("max-width: 600sp")
             )
-
-            # Header
-            header_bar = self.adw.HeaderBar()
-            header_bar.add_css_class("control-center-header")
-
-            # Back Button
-            self.p.back_button = self.gtk.Button(icon_name="go-previous-symbolic")
-            self.p.back_button.add_css_class("flat")
-            self.p.back_button.connect("clicked", self.p.on_back_clicked)
-
-            self.p.back_button_stack = self.gtk.Stack()
-            self.p.back_button_stack.add_named(self.gtk.Box(), "empty")
-            self.p.back_button_stack.add_named(self.p.back_button, "back_button")
-            header_bar.pack_start(self.p.back_button_stack)
-
-            # Save Button
-            self.p.save_button = self.gtk.Button(label="Save")
-            self.p.save_button.add_css_class("suggested-action")
-            self.p.save_button.connect("clicked", self.p.on_save_clicked)
-
-            self.p.save_button_stack = self.gtk.Stack()
-            self.p.save_button_stack.add_named(self.gtk.Box(), "empty")
-            self.p.save_button_stack.add_named(self.p.save_button, "save_button")
-            header_bar.pack_end(self.p.save_button_stack)
-
-            main_vbox.append(header_bar)
-
-            # Search
-            search_container = self.gtk.Box(margin_top=40, margin_bottom=20)
-            search_container.set_halign(self.gtk.Align.CENTER)
-            self.p.search_entry = self.gtk.SearchEntry(
-                placeholder_text="Search settings or category..."
-            )
-            self.p.search_entry.set_width_chars(60)
-            self.p.search_entry.set_max_width_chars(80)
-            self.p.search_entry.connect("search-changed", self.p.on_search_changed)
-            search_container.append(self.p.search_entry)
-            main_vbox.append(search_container)
-
-            # FlowBox Setup
-            self.p.category_flowbox = self.gtk.FlowBox()
-            self.p.category_flowbox.set_homogeneous(True)
-            self.p.category_flowbox.set_filter_func(self._flowbox_filter_func)
-            self.p.category_flowbox.set_selection_mode(self.gtk.SelectionMode.NONE)
-            self.p.category_flowbox.set_row_spacing(20)
-            self.p.category_flowbox.set_column_spacing(20)
-
-            # Anchor items to top-left of the FlowBox area
-            self.p.category_flowbox.set_halign(self.gtk.Align.START)
-            self.p.category_flowbox.set_valign(self.gtk.Align.START)
-            self.p.category_flowbox.add_css_class("control-center-category-grid")
-
-            # This keeps the grid in the middle without restricting its width to one column
-            centering_box = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL)
-            centering_box.set_halign(self.gtk.Align.CENTER)
-            centering_box.append(self.p.category_flowbox)
-
-            flowbox_scrolled = self.gtk.ScrolledWindow(vexpand=True, hexpand=True)
-            flowbox_scrolled.set_child(centering_box)
-            flowbox_scrolled.set_policy(
-                self.gtk.PolicyType.NEVER, self.gtk.PolicyType.AUTOMATIC
-            )
-
-            self.p.content_stack = self.gtk.Stack(vexpand=True, hexpand=True)
-            self.p.main_stack = self.gtk.Stack(vexpand=True, hexpand=True)
-            self.p.main_stack.add_named(flowbox_scrolled, "category_grid")
-            self.p.main_stack.add_named(self.p.content_stack, "settings_pages")
-
-            main_vbox.append(self.p.main_stack)
+            narrow.add_setter(split_view, "collapsed", True)
+            win.add_breakpoint(narrow)
 
             self.p.toast_overlay = self.adw.ToastOverlay.new()
-            self.p.toast_overlay.set_child(main_vbox)
+            self.p.toast_overlay.set_child(split_view)
             win.set_content(self.p.toast_overlay)
-            win.connect("map", self.sync_color_scheme)
 
+            self._install_shortcuts(win)
+            win.connect("map", self.sync_color_scheme)
             return win
+
+        def _create_sidebar_page(self):
+            header = self.adw.HeaderBar()
+            header.set_title_widget(self.adw.WindowTitle.new("Settings", ""))
+
+            search_button = self.gtk.ToggleButton(icon_name="edit-find-symbolic")
+            search_button.set_tooltip_text("Search (Ctrl+F)")
+            header.pack_start(search_button)
+
+            self.p.search_entry = self.gtk.SearchEntry(
+                placeholder_text="Search settings"
+            )
+            self.p.search_entry.set_hexpand(True)
+            self.p.search_entry.connect("search-changed", self.p.on_search_changed)
+            self.p.search_bar = self.gtk.SearchBar()
+            self.p.search_bar.set_child(self.p.search_entry)
+            self.p.search_bar.connect_entry(self.p.search_entry)
+            search_button.bind_property(
+                "active",
+                self.p.search_bar,
+                "search-mode-enabled",
+                GObject.BindingFlags.BIDIRECTIONAL,
+            )
+            self.p.search_bar.connect(
+                "notify::search-mode-enabled", self._on_search_mode_changed
+            )
+
+            listbox = self.gtk.ListBox()
+            listbox.add_css_class("navigation-sidebar")
+            listbox.set_selection_mode(self.gtk.SelectionMode.SINGLE)
+            listbox.set_filter_func(self._row_filter)
+            listbox.set_header_func(self._row_header)
+            listbox.set_placeholder(self._create_no_results())
+            listbox.connect("row-selected", self.p.on_row_selected)
+            self.p.sidebar_list = listbox
+
+            scrolled = self.gtk.ScrolledWindow(vexpand=True)
+            scrolled.set_policy(self.gtk.PolicyType.NEVER, self.gtk.PolicyType.AUTOMATIC)
+            scrolled.set_child(listbox)
+
+            toolbar = self.adw.ToolbarView()
+            toolbar.add_top_bar(header)
+            toolbar.add_top_bar(self.p.search_bar)
+            toolbar.set_content(scrolled)
+            return self.adw.NavigationPage.new(toolbar, "Settings")
+
+        def _create_content_page(self):
+            header = self.adw.HeaderBar()
+            self.p.content_title = self.adw.WindowTitle.new("", "")
+            header.set_title_widget(self.p.content_title)
+
+            # Edits wait here until they are saved; a banner says so.
+            self.p.banner = self.adw.Banner.new("You have unsaved changes")
+            self.p.banner.set_button_label("Save")
+            self.p.banner.set_revealed(False)
+            self.p.banner.connect("button-clicked", lambda _b: self.p.save_dirty())
+
+            self.p.content_stack = self.gtk.Stack(vexpand=True, hexpand=True)
+            self.p.content_stack.set_transition_type(
+                self.gtk.StackTransitionType.CROSSFADE
+            )
+
+            toolbar = self.adw.ToolbarView()
+            toolbar.add_top_bar(header)
+            toolbar.add_top_bar(self.p.banner)
+            toolbar.set_content(self.p.content_stack)
+            self.p.content_page = self.adw.NavigationPage.new(toolbar, "Settings")
+            return self.p.content_page
+
+        def _create_no_results(self):
+            status = self.adw.StatusPage(
+                icon_name="system-search-symbolic",
+                title="No Results",
+                description="Try a different search term.",
+            )
+            status.add_css_class("compact")
+            return status
+
+        def _install_shortcuts(self, win):
+            controller = self.gtk.ShortcutController.new()
+            for accel, callback in (
+                ("<Control>s", lambda *_: self.p.save_dirty() or True),
+                ("<Control>f", lambda *_: self._open_search() or True),
+            ):
+                controller.add_shortcut(
+                    self.gtk.Shortcut.new(
+                        self.gtk.ShortcutTrigger.parse_string(accel),
+                        self.gtk.CallbackAction.new(callback),
+                    )
+                )
+            win.add_controller(controller)
+
+        def _open_search(self):
+            self.p.search_bar.set_search_mode(True)
+            self.p.search_entry.grab_focus()
+
+        def _on_search_mode_changed(self, search_bar, _pspec):
+            if not search_bar.get_search_mode():
+                self.p.search_entry.set_text("")
 
         def sync_color_scheme(self, win: Gtk.Widget) -> bool:
             """Match libadwaita's light/dark palette to the active JFShell theme.
@@ -125,40 +180,77 @@ def get_ui_class():
             )
             return False
 
-        def _flowbox_filter_func(self, child):
-            """Internal GTK filter to ensure the FlowBox handles hidden children correctly."""
-            return child.get_child().get_visible()
+        # ----------------------------------------------------------------- sidebar
 
-        def _create_theme_selector_widget(self) -> Adw.ActionRow:
+        def create_sidebar_row(self, ui_key: str) -> Gtk.ListBoxRow:
+            """An icon and a name; ``row.ui_key`` says which page it opens."""
+            row = self.gtk.ListBoxRow()
+            row.ui_key = ui_key  # pyright: ignore
+
+            box = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=12)
+            box.set_margin_top(6)
+            box.set_margin_bottom(6)
+            icon = self.gtk.Image.new_from_icon_name(self.p.get_icon_for_category(ui_key))
+            label = self.gtk.Label(label=values.category_title(ui_key), xalign=0)
+            label.set_hexpand(True)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            box.append(icon)
+            box.append(label)
+            row.set_child(box)
+            return row
+
+        def _row_filter(self, row) -> bool:
+            query = self.p.search_entry.get_text() if self.p.search_entry else ""
+            if not query.strip():
+                return True
+            return values.matches(query, self.p.search_index.get(row.ui_key, ""))
+
+        def _row_header(self, row, before) -> None:
+            """Appearance stands alone, the plugins get a heading of their own."""
+            first_plugin = row.ui_key != values.THEME_KEY and (
+                before is None or before.ui_key == values.THEME_KEY
+            )
+            if not first_plugin:
+                row.set_header(None)
+                return
+            heading = self.gtk.Label(label="Plugins", xalign=0)
+            heading.add_css_class("heading")
+            heading.set_margin_top(12)
+            heading.set_margin_bottom(6)
+            heading.set_margin_start(12)
+            row.set_header(heading)
+
+        # --------------------------------------------------------- appearance page
+
+        def _create_choice_row(
+            self, title: str, subtitle: str, options: List[str], current: str, on_selected
+        ) -> Adw.ComboRow:
+            row = self.adw.ComboRow(title=title, subtitle=subtitle)
+            row.set_model(self.gtk.StringList.new(options))
+            if current in options:
+                row.set_selected(options.index(current))
+            # Connected last: choosing the current value above must not apply it.
+            row.connect("notify::selected", lambda r, _p: on_selected(r))
+            return row
+
+        def _create_theme_selector_widget(self) -> Adw.ComboRow:
             theme_names = self._helpers._get_available_themes()
-            MAIN_CONFIG_KEY = "org.jfshell.panel"
-            NESTED_CONFIG_KEY = "theme"
-            DEFAULT_KEY = "default"
             current_theme = (
-                self.parent.config.get(MAIN_CONFIG_KEY, {})  # pyright: ignore
-                .get(NESTED_CONFIG_KEY, {})
-                .get(DEFAULT_KEY, None)
+                self.parent.config.get("org.jfshell.panel", {})  # pyright: ignore
+                .get("theme", {})
+                .get("default", None)
             )
             if not current_theme or current_theme not in theme_names:
                 current_theme = theme_names[0] if theme_names else "default"
-            combobox = Gtk.ComboBoxText.new()
-            active_index = -1
-            for i, theme in enumerate(theme_names):
-                combobox.append_text(theme)
-                if theme == current_theme:
-                    active_index = i
-            if active_index != -1:
-                combobox.set_active(active_index)
-            combobox.set_halign(Gtk.Align.END)
-            combobox.connect("changed", self._helpers._on_theme_selected)
-            action_row = Adw.ActionRow(
-                title="JFShell CSS Theme",
-                subtitle="Select the theme for JFShell's internal components.",
+            row = self._create_choice_row(
+                "JFShell Theme",
+                "The look of the panel, the dock and the other JFShell windows.",
+                theme_names or ["default"],
+                current_theme,
+                self._helpers._on_theme_selected,
             )
-            action_row.add_suffix(combobox)
-            action_row.set_activatable_widget(combobox)
-            action_row.add_css_class("control-center-setting-row")
-            return action_row
+            row.add_css_class("control-center-setting-row")
+            return row
 
         def _create_gsettings_theme_row(
             self,
@@ -167,342 +259,222 @@ def get_ui_class():
             schema: str,
             key: str,
             theme_dirs: list[str],
-        ) -> Adw.ActionRow:
+        ) -> Adw.ComboRow:
             theme_names = self._helpers._list_fs_themes(theme_dirs)
             current_theme = self._helpers._get_current_gsettings_theme(schema, key)
-            if not theme_names:
-                theme_names = ["(No themes found)"]
-                current_theme = theme_names[0]
-            combobox = Gtk.ComboBoxText.new()
-            active_index = -1
-            for i, theme in enumerate(theme_names):
-                combobox.append_text(theme)
-                if theme == current_theme:
-                    active_index = i
-            if active_index != -1:
-                combobox.set_active(active_index)
-            elif theme_names and theme_names[0] != "(No themes found)":
-                combobox.set_active(0)
-            combobox.set_halign(Gtk.Align.END)
-            combobox.connect(
-                "changed", self._helpers._on_gsettings_theme_selected, schema, key
+            found = bool(theme_names)
+            row = self._create_choice_row(
+                title,
+                subtitle,
+                theme_names or ["(No themes found)"],
+                current_theme,
+                lambda r: self._helpers._on_gsettings_theme_selected(r, schema, key),
             )
-            action_row = Adw.ActionRow(
-                title=title,
-                subtitle=subtitle,
-            )
-            action_row.add_suffix(combobox)
-            action_row.set_activatable_widget(combobox)
-            action_row.add_css_class("control-center-setting-row")
-            if current_theme == "(No themes found)":
-                combobox.set_sensitive(False)
-            return action_row
+            row.add_css_class("control-center-setting-row")
+            if not found:
+                row.set_sensitive(False)
+            return row
 
-        def _create_theme_page(self, ui_key: str) -> Gtk.ScrolledWindow:
-            scrolled_window = Gtk.ScrolledWindow()
-            scrolled_window.set_policy(
-                Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC
+        def create_theme_page(self) -> Adw.PreferencesPage:
+            """Appearance: changes apply at once, there is nothing to save."""
+            page = self.adw.PreferencesPage()
+            group = self.adw.PreferencesGroup(
+                title="Style",
+                description="Choose how JFShell and your GTK applications look. "
+                "Changes apply right away.",
             )
-            main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            main_box.add_css_class("control-center-content-area")
-            main_box.set_margin_top(20)
-            main_box.set_margin_bottom(20)
-            main_box.set_margin_start(20)
-            main_box.set_margin_end(20)
-            preferences_group = Adw.PreferencesGroup(
-                title="Appearance Settings",
-                description="Change the look and feel of JFShell and GTK applications.",
+            group.add(self._create_theme_selector_widget())
+            group.add(
+                self._create_gsettings_theme_row(
+                    title="GTK Theme",
+                    subtitle="Used by GTK 3 and GTK 4 applications.",
+                    schema="org.gnome.desktop.interface",
+                    key="gtk-theme",
+                    theme_dirs=["/usr/share/themes", "~/.local/share/themes", "~/.themes"],
+                )
             )
-            preferences_group.add_css_class("control-center-config-group")
-            jfshell_theme_row = self._create_theme_selector_widget()
-            preferences_group.add(jfshell_theme_row)
-            gtk_theme_dirs = ["/usr/share/themes", "~/.local/share/themes", "~/.themes"]
-            gtk_theme_row = self._create_gsettings_theme_row(
-                title="GTK Theme",
-                subtitle="Select the theme for GTK 4/3 applications (applied via gsettings).",
-                schema="org.gnome.desktop.interface",
-                key="gtk-theme",
-                theme_dirs=gtk_theme_dirs,
+            group.add(
+                self._create_gsettings_theme_row(
+                    title="Icon Theme",
+                    subtitle="Used by applications for their icons.",
+                    schema="org.gnome.desktop.interface",
+                    key="icon-theme",
+                    theme_dirs=["/usr/share/icons", "~/.local/share/icons", "~/.icons"],
+                )
             )
-            preferences_group.add(gtk_theme_row)
-            icon_theme_dirs = ["/usr/share/icons", "~/.local/share/icons", "~/.icons"]
-            icon_theme_row = self._create_gsettings_theme_row(
-                title="Icon Theme",
-                subtitle="Select the icon theme for applications (applied via gsettings).",
-                schema="org.gnome.desktop.interface",
-                key="icon-theme",
-                theme_dirs=icon_theme_dirs,
-            )
-            preferences_group.add(icon_theme_row)
-            main_box.append(preferences_group)
-            scrolled_window.set_child(main_box)
-            return scrolled_window
+            page.add(group)
+            return page
 
-        def create_nested_widgets(
+        # ----------------------------------------------------------- settings rows
+
+        def _default_at(self, path: List[str]) -> Any:
+            """The value a setting has in the default config, or None."""
+            node: Any = self.parent.default_config
+            try:
+                for key in path:
+                    node = node[key]
+            except (KeyError, TypeError, IndexError):
+                return None
+            return node
+
+        def watch(self, widget, category_name: str) -> None:
+            """Marks the category as edited whenever the control changes."""
+
+            def changed(*_args):
+                self.p.mark_dirty(category_name)
+
+            if isinstance(widget, self.adw.SwitchRow):
+                widget.connect("notify::active", changed)
+            elif isinstance(widget, self.adw.SpinRow):
+                widget.connect("notify::value", changed)
+            elif isinstance(widget, self.adw.ComboRow):
+                widget.connect("notify::selected", changed)
+            else:
+                widget.connect("changed", changed)
+
+        def _add_to(self, container, row) -> None:
+            if isinstance(container, self.adw.ExpanderRow):
+                container.add_row(row)
+            else:
+                container.add(row)
+
+        def create_setting_row(self, key: str, value: Any, path: List[str]):
+            """One setting as a row. Returns ``(row, control)``; control is None if read-only."""
+            hint = self._helpers._get_hint_for_path(self.parent.default_config, *path)
+            title = values.pretty(key)
+            value = values.bool_like(value, self._default_at(path))
+            kind = values.setting_kind(key, value)
+
+            if kind == "switch":
+                row = self.adw.SwitchRow(title=title, subtitle=hint)
+                row.set_active(bool(value))
+                return row, row
+
+            if kind == "spin":
+                is_int = isinstance(value, int)
+                adjustment = self.gtk.Adjustment.new(
+                    float(value), -10000.0, 10000.0, 1.0 if is_int else 0.1, 10.0, 0.0
+                )
+                digits = 0 if is_int else max(1, len(str(value).split(".")[-1]))
+                row = self.adw.SpinRow.new(adjustment, 1.0, digits)
+                row.set_title(title)
+                row.set_subtitle(hint)
+                row.value_kind = "int" if is_int else "float"  # pyright: ignore
+                return row, row
+
+            if kind == "combo":
+                options = values.combo_options(value)
+                row = self.adw.ComboRow(title=title, subtitle=hint)
+                row.set_model(self.gtk.StringList.new(options))
+                if value in options:
+                    row.set_selected(options.index(value))
+                return row, row
+
+            if kind in ("entry", "list"):
+                is_list = kind == "list"
+                row = self.adw.EntryRow(
+                    title=f"{title} (separated by commas)" if is_list else title
+                )
+                row.set_text(", ".join(map(str, value)) if is_list else value)
+                row.value_kind = values.list_kind(value) if is_list else "str"  # pyright: ignore
+                if hint:
+                    row.set_tooltip_text(hint)
+                return row, row
+
+            row = self.adw.ActionRow(title=title, subtitle=str(value))
+            row.set_use_markup(False)
+            return row, None
+
+        def create_list_rows(
             self,
-            widget_dict: Dict[str, Any],
-            subdict: Dict[str, Any],
-            current_path: List[str],
-        ) -> Gtk.Box:
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            box.add_css_class("control-center-nested-group-box")
-            group_title = current_path[-1].replace("_", " ").capitalize()
-            group_desc = self._helpers._get_hint_for_path(
-                self.parent.default_config, *current_path
-            )
-            preferences_group = Adw.PreferencesGroup(
-                title=group_title, description=group_desc
-            )
-            preferences_group.add_css_class("control-center-config-group")
-            for key, value in subdict.items():
-                new_path = current_path + [key]
-                if key.endswith(("_hint", "_section_hint", "_items_hint")):
-                    continue
-                if isinstance(value, dict):
-                    expander = Gtk.Expander.new(
-                        f"<b>{key.replace('_', ' ').capitalize()}</b>"
-                    )
-                    expander.set_use_markup(True)
-                    expander.add_css_class("control-center-config-expander")
-                    widget_dict[key] = {}
-                    nested_box = self.create_nested_widgets(
-                        widget_dict[key], value, new_path
-                    )
-                    expander.set_child(nested_box)
-                    preferences_group.add(expander)
-                elif isinstance(value, list) and all(
-                    isinstance(item, dict) for item in value
-                ):
-                    expander = Gtk.Expander.new(
-                        f"<b>{key.replace('_', ' ').capitalize()}</b>"
-                    )
-                    expander.set_use_markup(True)
-                    expander.add_css_class("control-center-config-expander")
-                    widget_dict[key] = []
-                    list_content_box = self.create_list_widgets(
-                        widget_dict[key], value, new_path
-                    )
-                    expander.set_child(list_content_box)
-                    preferences_group.add(expander)
-                else:
-                    if isinstance(value, int) and value in (0, 1):
-                        try:
-                            default_val_container = self.parent.default_config
-                            for k in new_path:
-                                default_val_container = default_val_container[k]
-                            if isinstance(default_val_container, bool):
-                                value = bool(value)
-                        except (KeyError, TypeError):
-                            pass
-                    widget = self.create_widget_for_value(key, value)
-                    if not widget:
-                        continue
-                    hint = self._helpers._get_hint_for_path(
-                        self.parent.default_config, *new_path
-                    )
-                    if not isinstance(widget, Gtk.Label):
-                        widget.set_tooltip_text(hint)
-                    action_row = Adw.ActionRow(
-                        title=key.replace("_", " ").capitalize(),
-                        subtitle=hint,
-                    )
-                    action_row.add_css_class("control-center-setting-row")
-                    if isinstance(widget, (Gtk.Switch, Gtk.Entry, Gtk.SpinButton)):
-                        action_row.add_suffix(widget)
-                        action_row.set_activatable_widget(widget)
-                    else:
-                        action_row.set_child(widget)
-                    preferences_group.add(action_row)
-                    widget_dict[key] = widget
-            box.append(preferences_group)
-            return box
-
-        def create_list_widgets(
-            self,
+            container,
             widget_list: List[Dict[str, Any]],
             data_list: List[Dict[str, Any]],
             current_path: List[str],
-        ) -> Gtk.Box:
-            list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            list_box.add_css_class("control-center-list-editor")
-            group_title = current_path[-1].replace("_", " ").capitalize()
-            group_desc = self._helpers._get_hint_for_path(
-                self.parent.default_config, *current_path
+            category_name: str,
+        ) -> None:
+            """A list of items with a name and a command: one expandable row each."""
+            name_hint = self._helpers._get_hint_for_path(
+                self.parent.default_config, *current_path, "name"
             )
-            preferences_group = Adw.PreferencesGroup(
-                title=group_title, description=group_desc
+            cmd_hint = self._helpers._get_hint_for_path(
+                self.parent.default_config, *current_path, "cmd"
             )
-            preferences_group.add_css_class("control-center-config-group")
             for i, item_dict in enumerate(data_list):
-                item_key = list(item_dict.keys())[0] if item_dict else f"Item_{i + 1}"
-                item_name = item_dict.get(
-                    "name", item_key.replace("_", " ").capitalize()
-                )
-                item_name_path = current_path + ["name"]
-                item_cmd_path = current_path + ["cmd"]
-                name_hint = self._helpers._get_hint_for_path(
-                    self.parent.default_config, *item_name_path
-                )
-                cmd_hint = self._helpers._get_hint_for_path(
-                    self.parent.default_config, *item_cmd_path
-                )
-                name_row = Adw.ActionRow(
-                    title=f"{item_name} - Name",
-                    subtitle=name_hint,
-                )
-                name_row.add_css_class("control-center-setting-row")
-                name_row.add_css_class("control-center-list-item-row")
-                cmd_row = Adw.ActionRow(
-                    title=f"{item_name} - Command",
-                    subtitle=cmd_hint,
-                )
-                cmd_row.add_css_class("control-center-setting-row")
-                cmd_row.add_css_class("control-center-list-item-row")
-                cmd_entry = Gtk.Entry()
-                cmd_entry.set_text(item_dict.get("cmd", ""))
-                cmd_entry.set_tooltip_text(cmd_hint)
-                cmd_entry.add_css_class("control-center-text-input")
-                name_entry = Gtk.Entry()
-                name_entry.set_text(item_dict.get("name", ""))
-                name_entry.set_tooltip_text(name_hint)
-                name_entry.add_css_class("control-center-text-input")
-                name_row.add_suffix(name_entry)
-                name_row.set_activatable_widget(name_entry)
-                cmd_row.add_suffix(cmd_entry)
-                cmd_row.set_activatable_widget(cmd_entry)
-                preferences_group.add(name_row)
-                preferences_group.add(cmd_row)
-                widget_list.append({"name_entry": name_entry, "cmd_entry": cmd_entry})
-            list_box.append(preferences_group)
-            return list_box
+                item_key = list(item_dict.keys())[0] if item_dict else f"item_{i + 1}"
+                fallback = values.pretty(item_key)
 
-        def create_widget_for_value(self, key: str, value: Any) -> Gtk.Widget:
-            container_options = [
-                "top-panel",
-                "top-panel-left",
-                "top-panel-box-widgets-left",
-                "top-panel-center",
-                "top-panel-right",
-                "top-panel-systray",
-                "top-panel-after-systray",
-                "bottom-panel",
-                "bottom-panel-left",
-                "bottom-panel-box-widgets-left",
-                "bottom-panel-center",
-                "bottom-panel-right",
-                "bottom-panel-box-systray",
-                "bottom-panel-box-for-buttons",
-                "background",
-            ]
+                expander = self.adw.ExpanderRow(
+                    title=item_dict.get("name") or fallback,
+                    subtitle=str(item_dict.get("cmd", "")),
+                )
+                expander.set_use_markup(False)
 
-            if key.lower() in ["container", "position", "target_container"]:
-                combo = self.gtk.ComboBoxText()
-                for option in container_options:
-                    combo.append_text(option)
-                if value in container_options:
-                    combo.set_active(container_options.index(value))
+                name_row = self.adw.EntryRow(title="Name")
+                name_row.set_text(item_dict.get("name", ""))
+                name_row.value_kind = "str"  # pyright: ignore
+                cmd_row = self.adw.EntryRow(title="Command")
+                cmd_row.set_text(item_dict.get("cmd", ""))
+                cmd_row.value_kind = "str"  # pyright: ignore
+                if name_hint:
+                    name_row.set_tooltip_text(name_hint)
+                if cmd_hint:
+                    cmd_row.set_tooltip_text(cmd_hint)
+
+                # The row shows what is typed, so it stays accurate before saving.
+                name_row.connect(
+                    "changed",
+                    lambda r, e=expander, f=fallback: e.set_title(r.get_text() or f),
+                )
+                cmd_row.connect("changed", lambda r, e=expander: e.set_subtitle(r.get_text()))
+                self.watch(name_row, category_name)
+                self.watch(cmd_row, category_name)
+
+                expander.add_row(name_row)
+                expander.add_row(cmd_row)
+                self._add_to(container, expander)
+                widget_list.append({"name_entry": name_row, "cmd_entry": cmd_row})
+
+        def populate_rows(
+            self,
+            container,
+            widget_dict: Dict[str, Any],
+            data: Dict[str, Any],
+            current_path: List[str],
+            category_name: str,
+        ) -> None:
+            """Adds a row for every setting in ``data``; sections nest as expander rows."""
+            for key, value in data.items():
+                if values.is_hint_key(key):
+                    continue
+                new_path = current_path + [key]
+                hint = self._helpers._get_hint_for_path(
+                    self.parent.default_config, *new_path
+                )
+                if isinstance(value, dict):
+                    expander = self.adw.ExpanderRow(title=values.pretty(key), subtitle=hint)
+                    expander.set_use_markup(False)
+                    widget_dict[key] = {}
+                    self.populate_rows(
+                        expander, widget_dict[key], value, new_path, category_name
+                    )
+                    self._add_to(container, expander)
+                elif isinstance(value, list) and value and all(
+                    isinstance(item, dict) for item in value
+                ):
+                    expander = self.adw.ExpanderRow(title=values.pretty(key), subtitle=hint)
+                    expander.set_use_markup(False)
+                    widget_dict[key] = []
+                    self.create_list_rows(
+                        expander, widget_dict[key], value, new_path, category_name
+                    )
+                    self._add_to(container, expander)
                 else:
-                    combo.set_active(0)
-                combo.set_hexpand(True)
-                combo.set_valign(self.gtk.Align.CENTER)
-                return combo
-
-            if isinstance(value, str):
-                entry = self.gtk.Entry()
-                entry.add_css_class("control-center-text-input")
-                entry.set_text(value)
-                entry.set_width_chars(5)
-                entry.set_max_width_chars(50)
-                entry.set_valign(self.gtk.Align.CENTER)
-                return entry
-
-            elif isinstance(value, bool):
-                switch = self.gtk.Switch()
-                switch.add_css_class("control-center-toggle-switch")
-                switch.set_active(value)
-                switch.set_halign(self.gtk.Align.END)
-                switch.set_valign(self.gtk.Align.CENTER)
-                return switch
-
-            elif isinstance(value, (int, float)):
-                entry = self.gtk.SpinButton()
-                entry.add_css_class("control-center-numeric-input")
-                adjustment = self.gtk.Adjustment.new(
-                    value=float(value),
-                    lower=-10000.0,
-                    upper=10000.0,
-                    step_increment=1.0 if isinstance(value, int) else 0.1,
-                    page_increment=10.0,
-                    page_size=0.0,
-                )
-                entry.set_adjustment(adjustment)
-                entry.set_width_chars(5)
-                entry.set_max_width_chars(10)
-                entry.set_valign(self.gtk.Align.CENTER)
-                if isinstance(value, float):
-                    entry.set_digits(max(1, len(str(value).split(".")[-1])))
-                return entry
-
-            elif isinstance(value, list):
-                entry = self.gtk.Entry()
-                entry.add_css_class("control-center-text-input")
-                entry.set_text(", ".join(map(str, value)))
-                entry.set_sensitive(True)
-                entry.set_width_chars(10)
-                entry.set_max_width_chars(100)
-                entry.set_valign(self.gtk.Align.CENTER)
-                if value:
-                    first_element_type = type(value[0])
-                    if first_element_type is int:
-                        entry.original_type = "int"  # pyright: ignore
-                    elif first_element_type is float:
-                        entry.original_type = "float"  # pyright: ignore
-                    else:
-                        entry.original_type = "str"  # pyright: ignore
-                else:
-                    entry.original_type = "str"  # pyright: ignore
-                return entry
-
-            else:
-                value_label = self.gtk.Label(label=str(value), xalign=0)
-                value_label.add_css_class("control-center-value-display")
-                value_label.set_valign(self.gtk.Align.CENTER)
-                return value_label
-
-        def create_category_widget(self, category_name: str) -> Gtk.Widget:
-            """Creates a centered, clickable icon-and-label widget."""
-            display_name = category_name.replace("_", " ").capitalize()
-            icon_name = self.p.get_icon_for_category(category_name)
-
-            vbox = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=5)
-            vbox.set_hexpand(True)
-            vbox.set_vexpand(True)
-            vbox.set_halign(self.gtk.Align.CENTER)
-            vbox.set_valign(self.gtk.Align.CENTER)
-            vbox.add_css_class("control-center-vbox-item")
-
-            icon = self.gtk.Image.new_from_icon_name(icon_name)
-            icon.set_pixel_size(64)
-            icon.add_css_class("control-center-category-icon")
-
-            label = self.gtk.Label(label=display_name)
-            label.set_halign(self.gtk.Align.CENTER)
-
-            vbox.append(icon)
-            vbox.append(label)
-
-            container = self.gtk.Box()
-            container.set_size_request(150, 120)
-            container.set_halign(self.gtk.Align.CENTER)
-            container.add_css_class("control-center-category-widget")
-            container.append(vbox)
-
-            gesture = self.gtk.GestureClick.new()
-            gesture.connect(
-                "released", self.p.on_category_widget_clicked, category_name
-            )
-            container.add_controller(gesture)
-
-            return container
+                    row, control = self.create_setting_row(key, value, new_path)
+                    row.add_css_class("control-center-setting-row")
+                    self._add_to(container, row)
+                    if control is not None:
+                        widget_dict[key] = control
+                        self.watch(control, category_name)
 
     return ControlCenterUI

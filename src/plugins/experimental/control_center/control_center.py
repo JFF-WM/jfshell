@@ -54,14 +54,20 @@ def get_plugin_class():
             # Attributes populated by UI class
             self.win = None
             self.toast_overlay: Adw.ToastOverlay = None  # pyright: ignore
-            self.back_button = None
-            self.back_button_stack = None
-            self.save_button = None
-            self.save_button_stack = None
-            self.search_entry = None
-            self.category_flowbox = None
+            self.split_view = None
+            self.sidebar_list = None
+            self.content_page = None
+            self.content_title = None
             self.content_stack = None
-            self.main_stack = None
+            self.banner = None
+            self.search_bar = None
+            self.search_entry = None
+            # ui key -> sidebar row, and the text a search is matched against
+            self.category_rows = {}
+            self.search_index = {}
+            # Categories with edits that are not saved yet
+            self.dirty = set()
+            self._populating = False
 
             # CSS Provider stored here for UI access
             self.current_wp_css_provider = None
@@ -98,69 +104,88 @@ def get_plugin_class():
 
                 self.load_config()
                 # Delegated to logic.py
-                self.logic.setup_categories_grid()
-
-                self.main_stack.set_visible_child_name("category_grid")  # pyright: ignore
-                self.save_button_stack.set_visible_child_name("empty")  # pyright: ignore
-                self.back_button_stack.set_visible_child_name("empty")  # pyright: ignore
+                self.logic.setup_categories()
 
             self.win.present()
 
-        def create_category_widget(self, category_name: str) -> Gtk.Widget:
-            """Bridge to UI widget construction."""
-            return self.ui.create_category_widget(category_name)
-
         def create_content_page(
             self, category_name: str, data: Dict[str, Any]
-        ) -> Gtk.ScrolledWindow:
+        ) -> Adw.PreferencesPage:
             """Bridge to Logic content generation."""
             return self.logic.create_content_page(category_name, data)
 
-        def on_category_widget_clicked(self, gesture, n_press, x, y, category_name):
-            """Handles navigation to settings pages."""
-            self.content_stack.set_visible_child_name(category_name)  # pyright: ignore
-            self.main_stack.set_visible_child_name("settings_pages")  # pyright: ignore
-
-            if category_name != "theme":
-                self.save_button_stack.set_visible_child_name("save_button")  # pyright: ignore
-            else:
-                self.save_button_stack.set_visible_child_name("empty")  # pyright: ignore
-
-            self.back_button_stack.set_visible_child_name("back_button")  # pyright: ignore
-
-        def on_back_clicked(self, button):
-            """Returns to the primary grid view."""
-            self.main_stack.set_visible_child_name("category_grid")  # pyright: ignore
-            self.save_button_stack.set_visible_child_name("empty")  # pyright: ignore
-            self.back_button_stack.set_visible_child_name("empty")  # pyright: ignore
-            self.search_entry.set_text("")  # pyright: ignore
+        def on_row_selected(self, listbox, row):
+            """Opens the page of the category picked in the sidebar."""
+            if row is None or self._populating:
+                return
+            self.logic.show_category(row.ui_key)
 
         def on_search_changed(self, search_entry):
             """Bridge to search filtering logic."""
             self.logic.on_search_changed(search_entry)
 
-        def on_save_clicked(self, button):
-            """Delegates save operation to helper."""
-            current_category = self.content_stack.get_visible_child_name()  # pyright: ignore
-            if current_category:
-                self.helper.save_category(current_category)
+        def mark_dirty(self, category_name: str):
+            """Remembers that a category has edits that are not saved yet."""
+            self.dirty.add(category_name)
+            if self.banner is not None:
+                self.banner.set_revealed(True)
 
-        def _on_add_field_clicked(self, button, group, category_name):
+        def save_dirty(self):
+            """Saves the edited categories."""
+            self.helper.save_dirty()
+
+        def _on_add_field_clicked(self, row, group, category_name):
             """Bridge to dynamic field logic."""
-            self.helper._on_add_field_clicked(button, group, category_name)  # pyright: ignore
+            self.helper._on_add_field_clicked(row, group, category_name)  # pyright: ignore
 
         def _on_plugin_enable_toggled(self, switch, gparam, category_name):
             """Bridge to plugin runtime management logic."""
             self.logic._on_plugin_enable_toggled(switch, gparam, category_name)
 
         def on_close_request(self, window):
-            """Cleans up window reference on close."""
-            window.destroy()
-            self.win = None
+            """Asks what to do with unsaved edits before the window closes."""
+            if not self.dirty:
+                self._destroy_window()
+                return True
+
+            dialog = self.helper.make_dialog(
+                "Save Changes?",
+                "Some settings have changed and are not saved yet.",
+            )
+            dialog.add_response("cancel", "Cancel")
+            dialog.add_response("discard", "Discard")
+            dialog.add_response("save", "Save")
+            dialog.set_response_appearance(
+                "discard", Adw.ResponseAppearance.DESTRUCTIVE
+            )
+            dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+            dialog.set_default_response("save")
+            dialog.set_close_response("cancel")
+
+            def on_response(_dialog, response):
+                if response == "save":
+                    self.save_dirty()
+                    if self.dirty:  # saving failed: keep the window and the edits
+                        return
+                elif response != "discard":
+                    return
+                self._destroy_window()
+
+            dialog.connect("response", on_response)
+            dialog._present()
             return True
+
+        def _destroy_window(self):
+            """Cleans up window reference on close."""
+            self.dirty.clear()
+            if self.win is not None:
+                self.win.destroy()
+            self.win = None
 
         def get_icon_for_category(self, category_name: str) -> str:
             """Logic for icon resolution."""
+            if category_name == "theme":
+                return "preferences-desktop-appearance-symbolic"
             norm_name = category_name.replace("_", " ").split()[0].lower()
             icon_theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())  # pyright: ignore
 
