@@ -2,7 +2,7 @@ import sys
 import lazy_loader as lazy
 from typing import Any
 import gc
-from gi.repository import Adw, Gio, GLib  # pyright: ignore
+from gi.repository import Adw, Gio, GLib, Gtk  # pyright: ignore
 from src.shared.config_handler import ConfigHandler
 
 IPC_MODULE = lazy.load("src.core.compositor.ipc")
@@ -44,6 +44,27 @@ class Panel(Adw.Application):
         self.plugin_metadata = None
         GLib.idle_add(self.start_plugin_loader)
         self._gc_started = False
+        self._sync_icon_theme()
+
+    def _sync_icon_theme(self):
+        """Apply org.gnome.desktop.interface icon-theme to GTK and follow changes."""
+        source = Gio.SettingsSchemaSource.get_default()
+        if not source or not source.lookup("org.gnome.desktop.interface", True):
+            return
+        gtk_settings = Gtk.Settings.get_default()
+        if gtk_settings is None:
+            return
+        gsettings = Gio.Settings.new("org.gnome.desktop.interface")
+
+        def apply(*_args):
+            name = gsettings.get_string("icon-theme")
+            if name and gtk_settings.props.gtk_icon_theme_name != name:
+                gtk_settings.props.gtk_icon_theme_name = name
+                self.logger.info(f"Icon theme set from gsettings: {name}")
+
+        apply()
+        gsettings.connect("changed::icon-theme", apply)
+        self._icon_gsettings = gsettings  # keep alive
 
     def run_gc_cleanup(self):
         """Called ONCE during core startup, NOT by plugins."""
@@ -108,7 +129,9 @@ class Panel(Adw.Application):
             display = Gdk.Display.get_default()
             monitors = display.get_monitors() if display else []
             monitor = None
-            primary_name = self.get_config(["org.jfshell.panel", "primary_output", "name"])
+            primary_name = self.get_config(
+                ["org.jfshell.panel", "primary_output", "name"]
+            )
             for m in monitors:
                 if primary_name and m.get_connector() == primary_name:
                     monitor = m
