@@ -18,7 +18,8 @@ def get_plugin_metadata(_):
             "Home page of the clock popover: user card, now playing, clock and "
             "weather location, quick toggles (Wi-Fi, Bluetooth, caffeine, night "
             "light, Do Not Disturb, power profile) and buttons for the panel "
-            "settings, the power menu and closing the popover."
+            "settings, the jff compositor settings, the power menu and closing "
+            "the popover."
         ),
     }
 
@@ -155,6 +156,11 @@ def get_plugin_class():
                 ),
             )
             self.commands = {
+                "jff_settings": setting(
+                    ["commands", "jff_settings"],
+                    "jff-settings",
+                    "Command of the Compositor settings button (the jff control center). The button is hidden when the program is not installed.",
+                ),
                 "lock": setting(
                     ["commands", "lock_screen"],
                     "swaylock",
@@ -226,7 +232,11 @@ def get_plugin_class():
             return button
 
         def _build_header(self):
-            """Title with the settings, power and close buttons."""
+            """Title with the panel and compositor settings, power and close buttons.
+
+            The two settings buttons use different icons and tooltips: a gear
+            for the panel (JFShell) and a display for the compositor (jff).
+            """
             Gtk = self.gtk
             header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             header.add_css_class("home-header")
@@ -241,10 +251,22 @@ def get_plugin_class():
                         "preferences-system-symbolic",
                         "settings-configure-symbolic",
                     ],
-                    "Panel settings",
+                    "Panel settings (JFShell)",
                     self._on_settings_clicked,
                 )
             )
+            if self._command_available("jff_settings"):
+                header.append(
+                    self._icon_button(
+                        [
+                            "preferences-desktop-display-symbolic",
+                            "video-display-symbolic",
+                            "display-symbolic",
+                        ],
+                        "Compositor settings (jff)",
+                        self._on_jff_settings_clicked,
+                    )
+                )
             header.append(self._build_power_button())
             header.append(
                 self._icon_button(
@@ -747,6 +769,16 @@ def get_plugin_class():
                 return
             self._close_popover()
             control_center.do_activate()
+
+        def _on_jff_settings_clicked(self, *_) -> None:
+            """Opens jff-settings, the control center of the jff compositor."""
+            self._close_popover()
+            try:
+                self.subprocess.Popen(
+                    shlex.split(self.commands["jff_settings"]), start_new_session=True
+                )
+            except (OSError, ValueError) as e:
+                self.logger.error(f"Home: jff settings failed: {e}")
 
         def _on_power_clicked(self, _button, action: str) -> None:
             """Runs the command of a power menu entry."""
