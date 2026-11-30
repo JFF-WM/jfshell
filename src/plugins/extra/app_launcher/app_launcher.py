@@ -26,6 +26,7 @@ def get_plugin_class():
     import os
     import gi
     import shlex
+    import shutil
     import gc
 
     gi.require_version("WebKit", "6.0")
@@ -123,14 +124,21 @@ def get_plugin_class():
                 "swaylock",
                 "The full command used to lock the screen.",
             )
+            self.jff_settings_command = self.get_plugin_setting_add_hint(
+                ["commands", "jff_settings"],
+                "jff-settings",
+                "Command of the jff Settings button (the jff compositor's control center). The button is hidden when the program is not installed.",
+            )
             self.get_plugin_setting_add_hint(
                 ["behavior", "only_flatpak"],
                 False,
                 "Only show Flatpak applications in the launcher",
             )
-            # Customizable System Action Icons
+            # Customizable System Action Icons. "label" is the text shown when
+            # it differs from the action name.
             self.system_button_config = {
                 "Settings": {
+                    "label": "Panel Settings",
                     "icons": self.get_plugin_setting(
                         ["buttons", "icons", "settings"],
                         [
@@ -140,6 +148,21 @@ def get_plugin_class():
                         ],
                     ),
                 },
+            }
+            if self._jff_settings_available():
+                # The compositor's settings, told apart from the panel's by
+                # the label and a display icon instead of a gear.
+                self.system_button_config["jff Settings"] = {
+                    "icons": self.get_plugin_setting(
+                        ["buttons", "icons", "jff_settings"],
+                        [
+                            "preferences-desktop-display-symbolic",
+                            "video-display-symbolic",
+                            "display-symbolic",
+                        ],
+                    ),
+                }
+            self.system_button_config |= {
                 "Lock": {
                     "icons": self.get_plugin_setting(
                         ["buttons", "icons", "lock"],
@@ -327,7 +350,7 @@ def get_plugin_class():
                 img.set_pixel_size(22)
                 img.add_css_class("app-launcher-system-button-icon")
 
-                lbl = self.gtk.Label.new(action_label)
+                lbl = self.gtk.Label.new(config.get("label", action_label))
                 lbl.add_css_class("app-launcher-system-button-label")
                 lbl.set_halign(self.gtk.Align.START)
 
@@ -337,7 +360,13 @@ def get_plugin_class():
                 btn.connect("clicked", self.on_system_action_clicked, action_label)
                 self.sidebar_vbox.append(btn)
 
-                if action_label == "Settings":
+                # The Flathub Store follows the settings buttons.
+                last_settings = (
+                    "jff Settings"
+                    if "jff Settings" in self.system_button_config
+                    else "Settings"
+                )
+                if action_label == last_settings:
                     f_btn = self.gtk.Button()
                     f_btn.add_css_class("app-launcher-sidebar-button")
                     self.gtk_helper.add_cursor_effect(f_btn)
@@ -464,6 +493,14 @@ def get_plugin_class():
             if self.popover_launcher:
                 self.popover_launcher.popdown()  # pyright: ignore
 
+        def _jff_settings_available(self) -> bool:
+            """Whether the program of the jff Settings command is installed."""
+            try:
+                program = shlex.split(self.jff_settings_command)[0]
+            except (IndexError, ValueError):
+                return False
+            return shutil.which(program) is not None
+
         def view_id_found(self, title="Configuration"):
             return [
                 i["id"]
@@ -511,6 +548,13 @@ def get_plugin_class():
                 control_center = self.plugins.get("control_center")
                 if control_center:
                     control_center.do_activate()
+            elif action == "jff Settings":
+                try:
+                    self.subprocess.Popen(
+                        shlex.split(self.jff_settings_command), start_new_session=True
+                    )
+                except (OSError, ValueError) as e:
+                    self.logger.error(f"AppLauncher: jff Settings failed: {e}")
 
             if self.popover_launcher:
                 self.popover_launcher.popdown()
