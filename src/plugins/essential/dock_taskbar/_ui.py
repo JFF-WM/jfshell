@@ -3,7 +3,7 @@
 import os
 from typing import Any
 
-from ._model import state_flags
+from ._model import frozen_flags, state_flags
 
 
 class DockBar:
@@ -37,7 +37,9 @@ class DockTaskbarUI:
     # side by side take 24px, which leaves the top-right corner of a 40px icon
     # (the default icon_size) to the 16px audio badge.
     #
-    # The same provider carries the look of an icon being dragged.
+    # The same provider carries the look of an icon being dragged, and of an
+    # app whose windows jff froze: the icon (not its badges) and the thumbnail
+    # of a frozen window lose their colour.
     # How long the revealer of the hidden launchers takes to open or close.
     STASH_TRANSITION_MS = 200
 
@@ -67,6 +69,16 @@ class DockTaskbarUI:
 
 .dock-taskbar-button.dragging {
   opacity: 0.7;
+}
+
+.dock-taskbar-button.frozen .dock-taskbar-icon {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+.dock-preview-card.frozen .dock-preview-picture,
+.dock-preview-card.frozen .dock-preview-placeholder {
+  filter: grayscale(1);
 }
 """
 
@@ -253,6 +265,7 @@ class DockTaskbarUI:
         button.entry_key = entry.key  # pyright: ignore
 
         button.icon = Gtk.Image()  # pyright: ignore
+        button.icon.add_css_class("dock-taskbar-icon")  # pyright: ignore
         button.icon.set_pixel_size(self.config.icon_size)  # pyright: ignore
         button.dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)  # pyright: ignore
         button.dots.add_css_class("dock-taskbar-dots")  # pyright: ignore
@@ -288,6 +301,8 @@ class DockTaskbarUI:
         for attr, icon_name, css in (
             ("badge_atop", "go-top-symbolic", "dock-taskbar-badge-atop"),
             ("badge_sticky", "pin-symbolic", "dock-taskbar-badge-sticky"),
+            # Some, not all, windows frozen; all of them grey the icon instead.
+            ("badge_frozen", "media-playback-pause-symbolic", "dock-taskbar-badge-frozen"),
         ):
             image = Gtk.Image.new_from_icon_name(icon_name)
             image.set_pixel_size(12)
@@ -637,6 +652,7 @@ class DockTaskbarUI:
             if self.config.show_state_badges
             else (False, False)
         )
+        all_frozen, any_frozen = frozen_flags(entry.views)
         state = (
             icon,
             self.config.icon_size,
@@ -647,6 +663,8 @@ class DockTaskbarUI:
             entry.pinned,
             atop,
             sticky,
+            all_frozen,
+            any_frozen,
         )
         if getattr(button, "_dock_state", None) == state:
             return
@@ -661,13 +679,14 @@ class DockTaskbarUI:
             ("focused", entry.focused),
             ("grouped", count > 1),
             ("pinned", entry.pinned),
+            ("frozen", all_frozen),
         ):
             if on:
                 button.add_css_class(css)
             else:
                 button.remove_css_class(css)
         self._set_dots(button, dots)
-        self.set_state_badges(button, atop, sticky)
+        self.set_state_badges(button, atop, sticky, any_frozen and not all_frozen)
 
     @staticmethod
     def _set_icon(image, icon, size):
@@ -709,12 +728,15 @@ class DockTaskbarUI:
             badge.remove_css_class("muted")
 
     @staticmethod
-    def set_state_badges(button: Any, atop: bool, sticky: bool) -> None:
-        """Shows the always-on-top and sticky badges, skipping no-op updates."""
-        state = (bool(atop), bool(sticky))
+    def set_state_badges(
+        button: Any, atop: bool, sticky: bool, frozen: bool = False
+    ) -> None:
+        """Shows the always-on-top, sticky and frozen badges, skipping no-op updates."""
+        state = (bool(atop), bool(sticky), bool(frozen))
         if getattr(button, "_state_badges", None) == state:
             return
         button._state_badges = state  # pyright: ignore
         button.badge_atop.set_visible(atop)
         button.badge_sticky.set_visible(sticky)
-        button.state_badges.set_visible(atop or sticky)
+        button.badge_frozen.set_visible(frozen)
+        button.state_badges.set_visible(atop or sticky or frozen)

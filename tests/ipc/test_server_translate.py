@@ -150,3 +150,43 @@ class OverviewOutputTests(unittest.TestCase):
     def test_an_old_jff_without_the_field_gives_no_monitor(self):
         (msg,) = _run([{"event": "overview", "open": True}])
         assert msg["output"] is None
+
+
+def _win(wid=5, **flags):
+    return {"id": wid, "app_id": "game.exe", **flags}
+
+
+class FrozenStateTests(unittest.TestCase):
+    def test_a_freeze_event_reports_the_window_frozen(self):
+        state = _state()
+        _run([{"event": "window-opened", **_win()}], state)
+        (msg,) = _run([{"event": "frozen", "id": 5, "on": True}], state)
+        assert msg["event"] == "view-state-changed"
+        assert msg["view"]["frozen"] is True
+        (msg,) = _run([{"event": "frozen", "id": 5, "on": False}], state)
+        assert msg["view"]["frozen"] is False
+
+    def test_the_freeze_spelling_and_a_frozen_field_work_too(self):
+        state = _state()
+        _run([{"event": "window-opened", **_win()}], state)
+        (msg,) = _run([{"event": "freeze", "id": 5, "frozen": True}], state)
+        assert msg["view"]["frozen"] is True
+
+    def test_a_snapshot_reports_a_window_that_froze(self):
+        state = _state()
+        _run([{"event": "snapshot", "windows": [_win(frozen=False)]}], state)
+        out = _run([{"event": "snapshot", "windows": [_win(frozen=True)]}], state)
+        assert [m["event"] for m in out] == ["view-state-changed"]
+        assert out[0]["view"]["frozen"] is True
+
+    def test_an_unchanged_snapshot_reports_nothing(self):
+        state = _state()
+        snap = {"event": "snapshot", "windows": [_win(frozen=True)]}
+        _run([snap], state)
+        assert _run([snap], state) == []
+
+    def test_the_window_list_carries_the_flag(self):
+        from src.core.compositor.ipc import IPC
+
+        assert IPC._window_to_jfshell(_win(frozen=True))["frozen"] is True
+        assert IPC._window_to_jfshell(_win())["frozen"] is False

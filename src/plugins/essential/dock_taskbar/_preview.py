@@ -251,6 +251,8 @@ class DockTaskbarPreview:
         card.add_css_class("dock-preview-card")
         if view.get("is_focused"):
             card.add_css_class("focused")
+        if view.get("frozen"):
+            card.add_css_class("frozen")
         card.set_cursor_from_name("pointer")
 
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)

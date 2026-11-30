@@ -234,6 +234,19 @@ def state_flags(views: list) -> tuple[bool, bool]:
     return atop, sticky
 
 
+def frozen_flags(views: list) -> tuple[bool, bool]:
+    """Whether every window of a group is frozen, and whether any is.
+
+    jff pauses the process of a window it freezes and reports that as the
+    boolean key ``frozen`` of the window dict. A missing key or a ``None``
+    value counts as not frozen, and items that are not dicts are ignored, so
+    an empty group gives ``(False, False)``.
+    """
+    items = [v for v in views or () if isinstance(v, dict)]
+    flags = [bool(v.get("frozen")) for v in items]
+    return bool(flags) and all(flags), any(flags)
+
+
 def container_id(view):
     """The jff container id of a window dict, or None when it is in no container."""
     container = view.get("container") if isinstance(view, dict) else None

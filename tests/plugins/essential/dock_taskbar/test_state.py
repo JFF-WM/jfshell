@@ -1,4 +1,4 @@
-"""Tests: always-on-top / sticky flags of an icon group (state_flags in _model.py).
+"""Tests: always-on-top / sticky / frozen flags of an icon group (_model.py).
 
 _model.py is loaded by file path because the plugin folder has no __init__.py.
 """
@@ -88,6 +88,36 @@ class StateFlagsTest(unittest.TestCase):
     def test_works_on_an_entry(self):
         entry = model.Entry(key="app:x", views=[win(sticky=True)])
         self.assertEqual(model.state_flags(entry.views), (False, True))
+
+
+class FrozenFlagsTest(unittest.TestCase):
+    def test_empty_and_none_group(self):
+        self.assertEqual(model.frozen_flags([]), (False, False))
+        self.assertEqual(model.frozen_flags(None), (False, False))
+
+    def test_no_window_frozen(self):
+        views = [win(frozen=False), win()]
+        self.assertEqual(model.frozen_flags(views), (False, False))
+
+    def test_every_window_frozen(self):
+        views = [win(frozen=True), win(frozen=True)]
+        self.assertEqual(model.frozen_flags(views), (True, True))
+
+    def test_some_windows_frozen(self):
+        views = [win(frozen=True), win(frozen=False)]
+        self.assertEqual(model.frozen_flags(views), (False, True))
+
+    def test_none_value_is_not_frozen(self):
+        self.assertEqual(model.frozen_flags([win(frozen=None)]), (False, False))
+
+    def test_ignores_items_that_are_not_dicts(self):
+        self.assertEqual(model.frozen_flags([None, "x", win(frozen=True)]), (True, True))
+        self.assertEqual(model.frozen_flags([None, "x"]), (False, False))
+
+    def test_jff_window_dict(self):
+        view = {"id": 5, "app_id": "doomthedarkages.exe", "minimized": True,
+                "hidden": True, "frozen": True, "pid": 4752}
+        self.assertEqual(model.frozen_flags([view]), (True, True))
 
 
 if __name__ == "__main__":
