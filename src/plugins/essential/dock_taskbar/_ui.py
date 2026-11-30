@@ -82,6 +82,32 @@ class DockTaskbarUI:
 }
 """
 
+    # Compact layout: icons sit close together, as on a dock, instead of
+    # carrying the wide padding GTK and the panel themes give every button.
+    # GTK takes each property from the highest-priority provider that sets it,
+    # whatever the selector, so this sits one step above the APPLICATION
+    # priority of the themes and dock_taskbar.css; the padding comes from the
+    # ``layout.button_padding`` setting instead. ``{pad}`` is filled in.
+    LAYOUT_PRIORITY_OFFSET = 1
+    LAYOUT_CSS = """
+.dock-taskbar-button,
+.dock-taskbar-stash-toggle {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: {pad}px;
+  border-radius: 10px;
+}
+
+.dock-taskbar-stash-toggle {
+  padding: {pad}px 0;
+}
+
+.dock-taskbar-separator {
+  margin: 6px 2px;
+}
+"""
+
     def __init__(self, plugin_instance):
         """Initializes the UI handler.
 
@@ -91,6 +117,7 @@ class DockTaskbarUI:
         self.plugin = plugin_instance
         self.config = plugin_instance.config
         self._badge_provider = None
+        self._layout_provider = None
         # The icon drag in progress (see _on_drag_begin), or None.
         self._drag = None
 
@@ -223,31 +250,47 @@ class DockTaskbarUI:
         bar.dock.prepend(button)
         bar.launcher_button = button
 
-    def _install_badge_css(self):
-        """Registers the built-in badge style once for the whole display."""
-        from gi.repository import Gdk, Gtk
+    @staticmethod
+    def _add_provider(display, css, priority):
+        from gi.repository import Gtk
 
-        display = Gdk.Display.get_default()
-        if display is None or self._badge_provider is not None:
-            return
         provider = Gtk.CssProvider()
         if hasattr(provider, "load_from_string"):
-            provider.load_from_string(self.BADGE_CSS)
+            provider.load_from_string(css)
         else:
-            provider.load_from_data(self.BADGE_CSS.encode())
-        Gtk.StyleContext.add_provider_for_display(
-            display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-        self._badge_provider = provider
+            provider.load_from_data(css.encode())
+        Gtk.StyleContext.add_provider_for_display(display, provider, priority)
+        return provider
 
-    def remove_badge_css(self):
-        """Unregisters the built-in badge style (plugin disabled)."""
+    def _install_badge_css(self):
+        """Registers the built-in badge and layout styles once for the whole display."""
         from gi.repository import Gdk, Gtk
 
         display = Gdk.Display.get_default()
-        if display is not None and self._badge_provider is not None:
-            Gtk.StyleContext.remove_provider_for_display(display, self._badge_provider)
-        self._badge_provider = None
+        if display is None:
+            return
+        if self._badge_provider is None:
+            self._badge_provider = self._add_provider(
+                display, self.BADGE_CSS, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        if self._layout_provider is None:
+            css = self.LAYOUT_CSS.replace("{pad}", str(self.config.button_padding))
+            self._layout_provider = self._add_provider(
+                display,
+                css,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + self.LAYOUT_PRIORITY_OFFSET,
+            )
+
+    def remove_badge_css(self):
+        """Unregisters the built-in badge and layout styles (plugin disabled)."""
+        from gi.repository import Gdk, Gtk
+
+        display = Gdk.Display.get_default()
+        for attr in ("_badge_provider", "_layout_provider"):
+            provider = getattr(self, attr)
+            if display is not None and provider is not None:
+                Gtk.StyleContext.remove_provider_for_display(display, provider)
+            setattr(self, attr, None)
 
     # --- widget factories ---
 

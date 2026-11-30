@@ -56,6 +56,14 @@ class DockTaskbarConfig:
         self.spacing = _as_int(
             h(["layout", "spacing"], 6, "Spacing in pixels between the icons."), 6
         )
+        self.button_padding = _as_int(
+            h(
+                ["layout", "button_padding"],
+                2,
+                "Padding in pixels around each icon, inside its hover highlight.",
+            ),
+            2,
+        )
         self.show_indicators = bool(
             h(
                 ["layout", "show_indicators"],
