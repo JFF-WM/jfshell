@@ -26,6 +26,7 @@ def get_plugin_class():
         details_text,
         group_entries,
         signal_icon,
+        status_tooltip,
     )
 
     ICON_WIFI_CONNECTED = "wifi"
@@ -41,6 +42,9 @@ def get_plugin_class():
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
             self.panel = panel_instance
+            # Callbacks (icon, tooltip) of other widgets that show the network
+            # icon, e.g. the systray button of network_icon. GTK thread only.
+            self.icon_listeners = []
 
         def on_start(self):
             self.calendar = None
@@ -86,6 +90,7 @@ def get_plugin_class():
                 ["preferences-system-symbolic", "gnome-control-center-symbolic"],
             )
             self.icon = self.icon_wired_disconnected
+            self.icon_tooltip = "Network"
             self.network_disconnected = None
             self.notify_was_sent = False
             # Model: everything the page shows is derived from this state.
@@ -293,12 +298,32 @@ def get_plugin_class():
             """Take the page out of the clock popover."""
             if self.calendar:
                 self.calendar.remove_page(PAGE_ID)
+            self.icon_listeners.clear()
+
+        def add_icon_listener(self, callback) -> None:
+            """Call ``callback(icon, tooltip)`` now and on every icon change (GTK thread)."""
+            if callback not in self.icon_listeners:
+                self.icon_listeners.append(callback)
+            icon = getattr(self, "icon", None)
+            if icon:
+                callback(icon, getattr(self, "icon_tooltip", "Network"))
+
+        def remove_icon_listener(self, callback) -> None:
+            """Stop calling a callback given to add_icon_listener."""
+            if callback in self.icon_listeners:
+                self.icon_listeners.remove(callback)
 
         def _update_sidebar_icon(self) -> bool:
-            """Show the current connection icon on the Network sidebar button."""
+            """Show the current connection icon on the Network sidebar button
+            and on every widget that listens for it."""
             page = self.calendar.pages.get(PAGE_ID) if self.calendar else None
             if page:
                 page["button"].set_child(self.gtk.Image.new_from_icon_name(self.icon))
+            for callback in list(self.icon_listeners):
+                try:
+                    callback(self.icon, self.icon_tooltip)
+                except Exception as e:
+                    self.logger.error(f"Network icon listener failed: {e}")
             return False
 
         def _is_wireless_interface(self, interface: str) -> bool:
@@ -309,7 +334,11 @@ def get_plugin_class():
             """Update the icon based on current connection status and type."""
             is_connected = await self.cli_backend.is_internet_connected_async()
             default_interface = await self.cli_backend.get_default_interface_async()
-            if default_interface and self._is_wireless_interface(default_interface):
+            wireless = bool(
+                default_interface and self._is_wireless_interface(default_interface)
+            )
+            connected_ssid = None
+            if wireless:
                 if is_connected:
                     connected_ssid = (
                         await self.cli_backend.get_connected_wifi_ssid_async()
@@ -336,6 +365,7 @@ def get_plugin_class():
                     if is_connected
                     else self.icon_wired_disconnected
                 )
+            self.icon_tooltip = status_tooltip(wireless, is_connected, connected_ssid)
             self.glib.idle_add(self._update_sidebar_icon)
 
         async def periodic_check_async(self):

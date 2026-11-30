@@ -294,3 +294,12 @@ def details_text(active: ActiveConnection) -> str:
         ("Security", active.security),
     ]
     return "\n".join(f"{label}: {value}" for label, value in rows if value)
+
+
+def status_tooltip(wireless: bool, connected: bool, ssid: Optional[str] = None) -> str:
+    """Tooltip of the network icon: the Wi-Fi name, or what kind of link is down."""
+    if wireless:
+        if connected and ssid:
+            return f"Wi-Fi: {ssid}"
+        return "Wi-Fi disconnected"
+    return "Wired connection" if connected else "Disconnected"

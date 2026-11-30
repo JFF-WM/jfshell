@@ -12,6 +12,7 @@ from src.plugins.experimental.network_manager._network_parse import (
     property_value,
     signal_icon,
     split_terse,
+    status_tooltip,
     with_ssid,
 )
 
@@ -169,3 +170,11 @@ def test_details_text_skips_empty_values():
         kind="wifi", device="wlan0", name="Matrix", gateway="192.168.50.1"
     )
     assert details_text(active) == "Device: wlan0\nGateway: 192.168.50.1"
+
+
+def test_status_tooltip():
+    assert status_tooltip(True, True, "Matrix") == "Wi-Fi: Matrix"
+    assert status_tooltip(True, True, None) == "Wi-Fi disconnected"
+    assert status_tooltip(True, False, "Matrix") == "Wi-Fi disconnected"
+    assert status_tooltip(False, True) == "Wired connection"
+    assert status_tooltip(False, False) == "Disconnected"
