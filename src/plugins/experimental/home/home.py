@@ -17,7 +17,8 @@ def get_plugin_metadata(_):
         "description": (
             "Home page of the clock popover: user card, now playing, clock and "
             "weather location, quick toggles (Wi-Fi, Bluetooth, caffeine, night "
-            "light, Do Not Disturb, power profile) and buttons for the panel "
+            "light, Do Not Disturb, power profile), screen brightness sliders "
+            "(jff brightness IPC) and buttons for the panel "
             "settings, the jff compositor settings, the power menu and closing "
             "the popover."
         ),
@@ -41,6 +42,16 @@ def get_plugin_class():
 
     from src.plugins.core._base import BasePlugin
     from src.shared.dbus_helpers import DbusHelpers
+    from ._brightness import (
+        BACKLIGHT,
+        DDC,
+        ERROR,
+        clamp_percent,
+        parse_reply,
+        percent_label,
+        short_monitor_name,
+        slider_monitors,
+    )
     from ._home_info import (
         PROFILE_ICONS,
         location_text,
@@ -64,6 +75,8 @@ def get_plugin_class():
     UPTIME_EVERY_TICKS = 30
     TILE_ORDER = ("wifi", "bluetooth", "caffeine", "night_light", "dnd", "profile")
     PR_SET_PDEATHSIG = 1
+    # A slider drag sends ``brightness set`` this long after the last move.
+    BRIGHTNESS_DEBOUNCE_MS = 150
 
     try:
         libc = ctypes.CDLL("libc.so.6", use_errno=True)
@@ -99,6 +112,12 @@ def get_plugin_class():
             self._procs = {"caffeine": None, "night_light": None}
             self._dbus = None
             self._timers = {"clock": 0, "state": 0}
+            # Brightness: the backend is None until a monitor answered, then
+            # BACKLIGHT or DDC, rows are keyed by monitor name (None = no
+            # MONITOR argument). See the brightness section.
+            self._brightness_backend = None
+            self._brightness_rows = {}
+            self._brightness_busy = False
             if "calendar" not in self.plugins:
                 self.logger.error(
                     "Calendar plugin is not loaded. Cannot add Home page."
@@ -144,6 +163,13 @@ def get_plugin_class():
             )
             self.clock_24h = setting(
                 ["clock_24h"], True, "Show the time in 24-hour format."
+            )
+            self.show_brightness = bool(
+                setting(
+                    ["brightness", "enabled"],
+                    True,
+                    "Show the screen brightness sliders (jff brightness IPC): one per monitor over DDC/CI, or one for a laptop backlight.",
+                )
             )
             self.refresh_seconds = max(
                 2,
@@ -218,6 +244,205 @@ def get_plugin_class():
             body.append(left)
             body.append(self._build_tiles())
             self.page_root.append(body)
+            if self.show_brightness:
+                self.page_root.append(self._build_brightness_card())
+
+        # ------------------------------------------------------- brightness
+        # One row per monitor (names from jff's ``outputs``, passed as
+        # MONITOR), or a single row for a laptop backlight, which ignores the
+        # monitor. Each row keeps its own state:
+        #   monitor  output name, or None (backlight / no names known)
+        #   kind     BACKLIGHT, DDC or None until jff answered for it
+        #   level    real level (backlight) or our own guess (DDC), or None
+        #   serial   bumped by every user move, older replies are ignored
+        #   timer    pending debounce source, 0 when none
+        def _build_brightness_card(self):
+            """Card holding the brightness rows, filled once jff answered."""
+            Gtk = self.gtk
+            self.brightness_card = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL, spacing=6
+            )
+            self.brightness_card.add_css_class("home-card")
+            self.brightness_card.add_css_class("home-brightness")
+            self.brightness_card.set_visible(False)
+            return self.brightness_card
+
+        def _build_brightness_row(self, monitor):
+            """Label (monitor name), icon, slider (1..100), level and an error line."""
+            Gtk = self.gtk
+            row = {
+                "monitor": monitor,
+                "kind": None,
+                "level": None,
+                "serial": 0,
+                "timer": 0,
+                "syncing": False,
+            }
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            icon = Gtk.Image.new_from_icon_name(
+                self.calendar.resolve_icon(
+                    ["display-brightness-symbolic", "brightness-display-symbolic"]
+                )
+            )
+            icon.set_pixel_size(18)
+            line.append(icon)
+            if monitor is not None:
+                name = Gtk.Label(label=short_monitor_name(monitor), xalign=0)
+                name.set_width_chars(8)
+                name.set_tooltip_text(monitor)
+                name.add_css_class("home-brightness-monitor")
+                line.append(name)
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
+            scale.set_draw_value(False)
+            scale.set_hexpand(True)
+            scale.set_value(100)
+            scale.set_tooltip_text(
+                f"Brightness of {monitor}" if monitor else "Screen brightness"
+            )
+            scale.add_css_class("home-brightness-scale")
+            scale.connect("value-changed", self._on_brightness_moved, row)
+            value = Gtk.Label(label=percent_label(None, None))
+            value.set_width_chars(5)
+            value.set_xalign(1)
+            value.add_css_class("home-brightness-value")
+            line.append(scale)
+            line.append(value)
+            error = Gtk.Label(xalign=0)
+            error.set_wrap(True)
+            error.add_css_class("home-brightness-error")
+            error.add_css_class("dim-label")
+            error.set_visible(False)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            box.append(line)
+            box.append(error)
+            row.update(box=box, scale=scale, value=value, error=error)
+            return row
+
+        def _request_brightness(self) -> None:
+            """Page opened: list the monitors and read what is cheap to read.
+
+            The monitor list is fetched every time (hotplug). Until the backend
+            is known, monitors are probed with ``get`` one by one until one
+            answers; a DDC answer ends the probing, since every further DDC
+            read would only make jff show a toast. A backlight is read on
+            every opening, as its reply is quick and exact.
+            """
+            if not self.show_brightness or self._brightness_busy:
+                return
+            self._brightness_busy = True
+            self.run_in_thread(self._brightness_discover, self._brightness_backend)
+
+        def _brightness_discover(self, backend) -> None:
+            """Thread: monitor names plus the probe/refresh replies."""
+            names = self.ipc.brightness_monitors()
+            replies = {}
+            if backend == BACKLIGHT:
+                replies[None] = parse_reply(self.ipc.brightness("get"))
+            elif backend is None:
+                for monitor in names or [None]:
+                    reply = parse_reply(self.ipc.brightness("get", None, monitor))
+                    replies[monitor] = reply
+                    if reply.kind != ERROR:
+                        break
+            self.schedule_in_gtk_thread(self._apply_discovery, names, replies)
+
+        def _apply_discovery(self, names: list, replies: dict) -> None:
+            self._brightness_busy = False
+            kinds = {r.kind for r in replies.values()} - {ERROR}
+            if BACKLIGHT in kinds:
+                self._brightness_backend = BACKLIGHT
+            elif DDC in kinds:
+                self._brightness_backend = DDC
+            self._sync_brightness_rows(slider_monitors(self._brightness_backend, names))
+            for monitor, reply in replies.items():
+                key = None if self._brightness_backend == BACKLIGHT else monitor
+                row = self._brightness_rows.get(key)
+                if row is not None:
+                    self._apply_brightness_reply(row, "get", reply, row["serial"])
+
+        def _sync_brightness_rows(self, monitors: list) -> None:
+            """Rebuilds the rows when the monitor list changed, keeping the state
+            of the monitors still there."""
+            if list(self._brightness_rows) == monitors:
+                return
+            for monitor, row in list(self._brightness_rows.items()):
+                if monitor not in monitors:
+                    if row["timer"]:
+                        self.glib.source_remove(row["timer"])
+                    del self._brightness_rows[monitor]
+            child = self.brightness_card.get_first_child()
+            while child is not None:
+                following = child.get_next_sibling()
+                self.brightness_card.remove(child)
+                child = following
+            rows = {}
+            for monitor in monitors:
+                row = self._brightness_rows.get(monitor) or self._build_brightness_row(
+                    monitor
+                )
+                rows[monitor] = row
+                self.brightness_card.append(row["box"])
+            self._brightness_rows = rows
+            self.brightness_card.set_visible(bool(rows))
+
+        def _brightness_call(self, row, action: str, percent, serial: int) -> None:
+            """Thread: one jff brightness command; the reply goes to the GTK thread."""
+            reply = parse_reply(self.ipc.brightness(action, percent, row["monitor"]))
+            self.schedule_in_gtk_thread(
+                self._apply_brightness_reply, row, action, reply, serial
+            )
+
+        def _apply_brightness_reply(self, row, action: str, reply, serial: int) -> None:
+            if reply.kind == ERROR:
+                row["error"].set_text(reply.error)
+                row["error"].set_visible(True)
+                if action == "get":
+                    # Nothing to control there (no ddcutil, no DDC/CI answer...).
+                    row["scale"].set_sensitive(False)
+                return
+            row["error"].set_visible(False)
+            row["scale"].set_sensitive(True)
+            row["kind"] = reply.kind
+            # A move made after this command was sent wins over its answer.
+            if reply.kind == BACKLIGHT and serial == row["serial"]:
+                row["level"] = reply.percent
+                row["syncing"] = True
+                try:
+                    row["scale"].set_value(reply.percent)
+                finally:
+                    row["syncing"] = False
+            row["value"].set_text(percent_label(row["level"], row["kind"]))
+
+        def _on_brightness_moved(self, scale, row) -> None:
+            """Slider moved by the user: update at once, send after a pause."""
+            if row["syncing"]:
+                return
+            row["level"] = clamp_percent(scale.get_value())
+            row["serial"] += 1
+            kind = row["kind"] or self._brightness_backend or BACKLIGHT
+            row["value"].set_text(percent_label(row["level"], kind))
+            if row["timer"]:
+                self.glib.source_remove(row["timer"])
+            row["timer"] = self.glib.timeout_add(
+                BRIGHTNESS_DEBOUNCE_MS, self._send_brightness, row
+            )
+
+        def _send_brightness(self, row) -> bool:
+            row["timer"] = 0
+            if row["level"] is not None:
+                self.run_in_thread(
+                    self._brightness_call, row, "set", row["level"], row["serial"]
+                )
+            return False
+
+        def _flush_brightness(self, send: bool) -> None:
+            """Ends every pending debounce, sending its value when ``send``."""
+            for row in self._brightness_rows.values():
+                if row["timer"]:
+                    self.glib.source_remove(row["timer"])
+                    if send:
+                        self._send_brightness(row)
+                    row["timer"] = 0
 
         def _icon_button(self, icons, tooltip, callback):
             """Flat icon button of the header."""
@@ -611,6 +836,7 @@ def get_plugin_class():
             self._refresh_clock()
             self._refresh_uptime()
             self._request_state()
+            self._request_brightness()
             if not self._timers["clock"]:
                 self._timers["clock"] = self.glib.timeout_add_seconds(1, self._on_tick)
             if not self._timers["state"]:
@@ -619,7 +845,9 @@ def get_plugin_class():
                 )
 
         def _on_page_hide(self) -> None:
-            """Page hidden: stop polling."""
+            """Page hidden: stop polling; a brightness move still waiting for
+            its debounce is sent now instead of being dropped."""
+            self._flush_brightness(send=True)
             self._stop_timers()
 
         def _stop_timers(self) -> None:
@@ -867,6 +1095,7 @@ def get_plugin_class():
         def on_disable(self) -> None:
             """Stops polling and helpers and takes the page out of the popover."""
             self._stop_timers()
+            self._flush_brightness(send=False)
             for key in self._procs:
                 if self._process_running(key):
                     self._procs[key].terminate()

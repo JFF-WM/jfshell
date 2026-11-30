@@ -457,6 +457,86 @@ class IPC:
         )
         return bool(jff_msg(cmd).get("ok"))
 
+    BRIGHTNESS_ACTIONS = ("get", "up", "down", "set")
+
+    @classmethod
+    def brightness_command(
+        cls,
+        action: str = "get",
+        percent: Optional[int] = None,
+        monitor: Optional[str] = None,
+    ) -> str:
+        """The ``brightness [get|up [N]|down [N]|set N] [MONITOR]`` line for jff.
+
+        ``up``/``down`` take an optional step and ``set`` a required level, all
+        percents in 1..100. ``monitor`` is an output name as ``outputs`` lists
+        it and goes last; without it jff uses the monitor under the pointer.
+        Raises ValueError for anything jff would refuse.
+        """
+        if action not in cls.BRIGHTNESS_ACTIONS:
+            raise ValueError(f"unknown brightness action {action!r}")
+        words = ["brightness", action]
+        if action == "get":
+            if percent is not None:
+                raise ValueError("brightness get takes no value")
+        elif percent is None:
+            if action == "set":
+                raise ValueError("brightness set needs a value")
+        else:
+            if isinstance(percent, bool) or not isinstance(percent, int):
+                raise ValueError("brightness value must be an int")
+            if not 1 <= percent <= 100:
+                raise ValueError("brightness value must be 1..100")
+            words.append(str(percent))
+        if monitor is not None:
+            # jff reads an all-digit last word as the value, never as a name.
+            if not monitor or monitor.isdigit() or any(c.isspace() for c in monitor):
+                raise ValueError(f"{monitor!r} is not a monitor name")
+            words.append(monitor)
+        return " ".join(words)
+
+    @staticmethod
+    def output_names(reply: Any) -> List[str]:
+        """Monitor names of an ``outputs`` reply, in jff's order."""
+        if not isinstance(reply, dict) or not reply.get("ok"):
+            return []
+        outputs = reply.get("outputs")
+        if not isinstance(outputs, list):
+            return []
+        return [
+            o["name"]
+            for o in outputs
+            if isinstance(o, dict) and isinstance(o.get("name"), str) and o["name"]
+        ]
+
+    def brightness_monitors(self) -> List[str]:
+        """Names to pass as ``MONITOR`` (from ``outputs``); empty when jff is unreachable."""
+        try:
+            return self.output_names(jff_msg("outputs"))
+        except (OSError, json.JSONDecodeError):
+            return []
+
+    def brightness(
+        self,
+        action: str = "get",
+        percent: Optional[int] = None,
+        monitor: Optional[str] = None,
+    ) -> dict:
+        """Run jff's ``brightness`` command and return its JSON reply.
+
+        Never raises: a bad argument or an unreachable jff comes back as
+        ``{"ok": False, "error": ...}`` like a refusal from jff. A backlight
+        reply carries ``percent``; a DDC/CI reply carries ``"pending": True``,
+        the chosen ``output`` and no level (jff shows the result as a toast).
+        """
+        try:
+            reply = jff_msg(self.brightness_command(action, percent, monitor))
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        except (OSError, json.JSONDecodeError) as e:
+            return {"ok": False, "error": f"jff did not answer: {e}"}
+        return reply if isinstance(reply, dict) else {"ok": False, "error": "bad reply"}
+
     @handle_ipc_error
     def move_window_to_monitor(self, window_id=None, target: str = "next") -> bool:
         """Send a window to another monitor with jff's ``move-to-monitor``.
