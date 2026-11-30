@@ -408,8 +408,16 @@ class DockTaskbarUI:
             return 8
 
     def _bar_of(self, widget):
+        """The bar whose dock or revealer holds ``widget``, or None."""
         parent = widget.get_parent()
-        return next((b for b in self.plugin.all_bars() if b.dock is parent), None)
+        return next(
+            (
+                b
+                for b in self.plugin.all_bars()
+                if parent is b.dock or parent is b.stash_box
+            ),
+            None,
+        )
 
     def _on_drag_begin(self, gesture, x, y):
         button = gesture.get_widget()
@@ -422,6 +430,8 @@ class DockTaskbarUI:
         self._drag = {
             "button": button,
             "bar": bar,
+            # The dock, or the revealer: an icon is moved inside its own.
+            "container": button.get_parent(),
             "start_x": x,
             "start_y": y,
             "active": False,
@@ -433,7 +443,7 @@ class DockTaskbarUI:
         drag = self._drag
         if drag is None or drag["button"] is not gesture.get_widget():
             return
-        button, bar = drag["button"], drag["bar"]
+        button, bar, container = drag["button"], drag["bar"], drag["container"]
         if not drag["active"]:
             if abs(off_x) < self._drag_threshold() and abs(off_y) < self._drag_threshold():
                 return
@@ -445,41 +455,42 @@ class DockTaskbarUI:
             button.add_css_class("dragging")
         # start + offset is the pointer in the button's current coordinates,
         # even after the button has moved.
-        ok, rect = button.compute_bounds(bar.dock)
+        ok, rect = button.compute_bounds(container)
         if ok:
-            self._move_to(bar, button, rect.get_x() + drag["start_x"] + off_x)
+            self._move_to(bar, container, button, rect.get_x() + drag["start_x"] + off_x)
 
     @staticmethod
-    def _move_to(bar, button, x):
-        """Puts ``button`` in the gap of the bar nearest to ``x``.
+    def _move_to(bar, container, button, x):
+        """Puts ``button`` in the gap of its box (the dock or the revealer) nearest to ``x``.
 
         The gap is before the first other item whose middle is right of the
-        pointer (or after the last item). The launcher button stays first.
+        pointer (or after the last item). On the dock the launcher button stays
+        first and the revealer last; an icon never leaves its own box.
         """
-        previous = bar.launcher_button
-        child = bar.dock.get_first_child()
+        in_dock = container is bar.dock
+        previous = bar.launcher_button if in_dock else None
+        child = container.get_first_child()
         while child is not None:
-            if (
-                child is not button
-                and child is not bar.launcher_button
-                and child is not bar.stash_group
+            if child is not button and not (
+                in_dock and (child is bar.launcher_button or child is bar.stash_group)
             ):
-                ok, rect = child.compute_bounds(bar.dock)
+                ok, rect = child.compute_bounds(container)
                 if ok and x < rect.get_x() + rect.get_width() / 2:
                     break
                 previous = child
             child = child.get_next_sibling()
         if button.get_prev_sibling() is not previous:
-            bar.dock.reorder_child_after(button, previous)
+            container.reorder_child_after(button, previous)
 
     def _on_drag_end(self, gesture, off_x, off_y):
         drag, self._drag = self._drag, None
         if drag is None or not drag["active"]:
             return
-        button, bar = drag["button"], drag["bar"]
+        button = drag["button"]
         button.remove_css_class("dragging")
-        if button.get_parent() is not bar.dock:
+        if button.get_parent() is not drag["container"]:
             return
+        bar = drag["bar"]
         keys = {id(w): k for k, w in bar.widgets.items()}
         nxt = button.get_next_sibling()
         prev = button.get_prev_sibling()
@@ -579,7 +590,8 @@ class DockTaskbarUI:
         while child is not None:
             current.append(child)
             child = child.get_next_sibling()
-        if current != stashed:
+        # A dragged icon follows the pointer; the drop decides its place.
+        if current != stashed and not self.dragging:
             previous = None
             for widget in stashed:
                 bar.stash_box.reorder_child_after(widget, previous)

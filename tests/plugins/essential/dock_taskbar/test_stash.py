@@ -103,6 +103,8 @@ class Widget:
         self.revealed = False
         self.icon = None
         self.tooltip = None
+        self.bounds = (0.0, 40.0)  # x and width inside the parent
+        self.css = set()
 
     def __repr__(self):
         return self.name
@@ -153,6 +155,16 @@ class Widget:
     def get_reveal_child(self):
         return self.revealed
 
+    def compute_bounds(self, parent):
+        x, width = self.bounds
+        return True, SimpleNamespace(get_x=lambda: x, get_width=lambda: width)
+
+    def add_css_class(self, name):
+        self.css.add(name)
+
+    def remove_css_class(self, name):
+        self.css.discard(name)
+
     def set_reveal_child(self, value):
         self.revealed = value
 
@@ -176,6 +188,12 @@ def make_bar():
     return bar
 
 
+def _button(entry):
+    widget = Widget(entry.key)
+    widget.entry_key = entry.key
+    return widget
+
+
 def make_ui():
     ui = ui_module.DockTaskbarUI.__new__(ui_module.DockTaskbarUI)
     ui.plugin = SimpleNamespace(
@@ -183,7 +201,7 @@ def make_ui():
         menu=SimpleNamespace(forget=lambda w: None),
     )
     ui._drag = None
-    ui.create_button = lambda entry: Widget(entry.key)
+    ui.create_button = lambda entry: _button(entry)
     ui.create_separator = lambda: Widget("separator")
     ui.update_button = lambda widget, entry: None
     return ui
@@ -270,6 +288,111 @@ class ApplyTest(unittest.TestCase):
         self.ui.close_stash()
         self.assertFalse(self.bar.stash_revealer.revealed)
         self.assertIsNone(self.bar.stash_toggle.icon)
+
+    # --- drag and drop inside the revealer
+
+    def hidden_three(self):
+        pinned = [
+            launcher("a", hidden=True),
+            launcher("b", hidden=True),
+            launcher("c", hidden=True),
+        ]
+        self.apply(pinned, [])
+        a, b, c = self.bar.stash_box.kids
+        for i, widget in enumerate((a, b, c)):
+            widget.bounds = (i * 50.0, 40.0)  # middles at 20, 70 and 120
+        return a, b, c
+
+    def test_move_to_reorders_inside_the_revealer(self):
+        a, b, c = self.hidden_three()
+        self.ui._move_to(self.bar, self.bar.stash_box, c, 10.0)
+        self.assertEqual(names(self.bar.stash_box), [c.name, a.name, b.name])
+
+        self.ui._move_to(self.bar, self.bar.stash_box, c, 80.0)
+        self.assertEqual(names(self.bar.stash_box), [a.name, b.name, c.name])
+
+        self.ui._move_to(self.bar, self.bar.stash_box, a, 500.0)
+        self.assertEqual(names(self.bar.stash_box), [b.name, c.name, a.name])
+
+    def test_move_to_leaves_the_dock_alone(self):
+        self.hidden_three()
+        before = names(self.bar.dock)
+        _a, _b, c = self.bar.stash_box.kids
+        self.ui._move_to(self.bar, self.bar.stash_box, c, 10.0)
+        self.assertEqual(names(self.bar.dock), before)
+
+    def test_move_to_on_the_dock_keeps_launcher_first_and_revealer_last(self):
+        pinned = [launcher("a"), launcher("b"), launcher("c"), launcher("d", hidden=True)]
+        self.apply(pinned, [])
+        a, b, c = self.bar.dock.kids[1:4]
+        for i, widget in enumerate((a, b, c)):
+            widget.bounds = (i * 50.0, 40.0)
+        self.ui._move_to(self.bar, self.bar.dock, c, 0.0)
+        self.assertEqual(
+            names(self.bar.dock), ["launcher", c.name, a.name, b.name, "group"]
+        )
+        self.ui._move_to(self.bar, self.bar.dock, c, 900.0)
+        self.assertEqual(
+            names(self.bar.dock), ["launcher", a.name, b.name, c.name, "group"]
+        )
+
+    def test_dragging_an_icon_of_the_revealer_asks_for_the_move(self):
+        a, b, c = self.hidden_three()
+        moves = []
+        self.ui.plugin.glib = SimpleNamespace(idle_add=lambda fn, *args: fn(*args))
+        self.ui.plugin.move_entry = lambda *args: moves.append(args)
+        self.ui._drag = {
+            "button": c,
+            "bar": self.bar,
+            "container": self.bar.stash_box,
+            "start_x": 0.0,
+            "start_y": 0.0,
+            "active": True,
+        }
+        self.ui._move_to(self.bar, self.bar.stash_box, c, 10.0)  # before a
+        self.ui._on_drag_end(None, 0.0, 0.0)
+        self.assertEqual(moves, [(c.name, a.name, False)])
+        self.assertIsNone(self.ui._drag)
+        self.assertNotIn("dragging", c.css)
+
+    def test_dropping_where_it_was_is_still_reported_next_to_a_neighbour(self):
+        a, b, c = self.hidden_three()
+        moves = []
+        self.ui.plugin.glib = SimpleNamespace(idle_add=lambda fn, *args: fn(*args))
+        self.ui.plugin.move_entry = lambda *args: moves.append(args)
+        self.ui._drag = {
+            "button": b,
+            "bar": self.bar,
+            "container": self.bar.stash_box,
+            "start_x": 0.0,
+            "start_y": 0.0,
+            "active": True,
+        }
+        self.ui._on_drag_end(None, 0.0, 0.0)
+        self.assertEqual(moves, [(b.name, c.name, False)])
+
+    def test_the_revealer_keeps_its_order_while_an_icon_is_dragged(self):
+        a, b, c = self.hidden_three()
+        self.ui._drag = {"active": True}
+        self.ui._move_to(self.bar, self.bar.stash_box, c, 10.0)
+        moved = names(self.bar.stash_box)
+        entries, _ = model.build_entries(
+            [launcher("a", hidden=True), launcher("b", hidden=True), launcher("c", hidden=True)],
+            [],
+            [],
+        )
+        self.ui.apply(entries, self.bar)  # a sync in the middle of the drag
+        self.assertEqual(names(self.bar.stash_box), moved)
+        self.ui._drag = None
+        self.ui.apply(entries, self.bar)
+        self.assertEqual(names(self.bar.stash_box), [a.name, b.name, c.name])
+
+    def test_bar_of_knows_the_revealer(self):
+        a, _b, _c = self.hidden_three()
+        self.ui.plugin.all_bars = lambda: [self.bar]
+        self.assertIs(self.ui._bar_of(a), self.bar)
+        self.assertIs(self.ui._bar_of(self.bar.dock.kids[0]), self.bar)
+        self.assertIsNone(self.ui._bar_of(Widget("loose")))
 
     def test_removed_launcher_leaves_the_revealer(self):
         self.apply([launcher("a", hidden=True)], [])
