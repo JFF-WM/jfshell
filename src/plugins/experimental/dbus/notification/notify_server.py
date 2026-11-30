@@ -25,6 +25,7 @@ def get_plugin_class():
     from src.plugins.core._event_loop import get_global_loop
     from ._notify_server_db import Database
     from ._notify_server_ui import get_plugin_class as get_ui_class
+    from ._activate import oldest_over_limit
 
     def run_server_in_background(panel_instance):
         server = NotificationDaemon(panel_instance)
@@ -119,6 +120,10 @@ def get_plugin_class():
                 "expire_timeout": expire_timeout,
             }
             self.notifications[notification_id] = notification_ui
+            # Notifications stay open while they are in the history: do not
+            # keep an unbounded number of them.
+            for oldest in oldest_over_limit(self.notifications):
+                self.emit_closed(oldest, 1)
 
             try:
                 # MANDATORY: Sanitize EVERY field that goes into the DB to strip dbus-fast Variants

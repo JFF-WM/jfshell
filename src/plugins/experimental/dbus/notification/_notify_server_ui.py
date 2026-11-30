@@ -72,20 +72,30 @@ def get_plugin_class():
         def _get_server(self):
             return self.server
 
-        def dismiss_notification(self, notification_id, reason=2):
-            """Close the toast. reason: 1 expired, 2 dismissed by the user."""
+        def dismiss_notification(self, notification_id, reason=2, notify_app=True):
+            """Close the toast. reason: 1 expired, 2 dismissed by the user.
+
+            ``notify_app`` says whether the app is told that the notification
+            closed (NotificationClosed). It is not when the toast only timed out.
+            """
             window = self.active_popups.pop(notification_id, None)
             if window is None:
                 return False  # already closed (e.g. timer fired after a click)
             window.destroy()
 
             server = self._get_server()
-            if server:
+            if server and notify_app:
                 server.emit_closed(notification_id, reason)
             return False
 
         def _expire_notification(self, notification_id):
-            return self.dismiss_notification(notification_id, reason=1)
+            # The toast goes away but the notification stays in the panel
+            # history, and a click there must still reach the app. An app that
+            # was told it closed (Firefox, for a web notification) forgets it
+            # and ignores that click, so it is told when the history drops it.
+            return self.dismiss_notification(
+                notification_id, reason=1, notify_app=False
+            )
 
         def on_notification_click(self, gesture, n_press, x, y, notification, *args):
             nid = notification.get("id", 0)

@@ -713,6 +713,7 @@ class IPC:
             "output-id": v.get("output"),
             "always-on-top": bool(v.get("always_on_top")),
             "sticky": bool(v.get("sticky")),
+            "urgent": bool(v.get("urgent")),
             "container": v.get("container"),
             "icon": v.get("icon"),  # {"name", "path"} the client gave its window
             "geometry": {

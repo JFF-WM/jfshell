@@ -17,7 +17,7 @@ def get_plugin_metadata(_):
 def get_plugin_class():
     import re
     from ._utils import NotifyUtils
-    from ._activate import activate_notification
+    from ._activate import activate_notification, close_for_apps
     from src.plugins.core._base import BasePlugin
 
     PAGE_ID = "notifications"
@@ -347,6 +347,9 @@ def get_plugin_class():
                 conn = self.sqlite3.connect(self.db_path)
                 cursor = conn.cursor()
 
+                cleared_ids = [
+                    row[0] for row in cursor.execute("SELECT id FROM notifications")
+                ]
                 cursor.execute("DELETE FROM notifications")
                 conn.commit()  # Explicitly end the transaction
 
@@ -364,6 +367,8 @@ def get_plugin_class():
 
                 self.notification_on_popover = {}
                 self.cached_notifications = []
+                # The history no longer holds them: the apps can let go.
+                close_for_apps(getattr(self, "notification_server", None), cleared_ids)
                 self.logger.info("All notifications cleared and database vacuumed.")
             except Exception as e:
                 self.logger.error(f"Error clearing notifications: {e}")
@@ -404,6 +409,10 @@ def get_plugin_class():
                 self.cached_notifications = [
                     n for n in self.cached_notifications if n["id"] != notification_id
                 ]
+                # The history no longer holds it: the app can let go.
+                close_for_apps(
+                    getattr(self, "notification_server", None), [notification_id]
+                )
 
                 self.logger.info(
                     f"Notification {notification_id} deleted and database vacuumed."
