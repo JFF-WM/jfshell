@@ -345,6 +345,11 @@ def get_plugin_class():
                 button = self.gtk.Button(label=entry.label)
                 button.add_css_class("global-menu-button")
                 button.add_css_class("flat")
+                # Fit the button now: the top panel only does it on its 1 s timer, and
+                # until then the button keeps the theme height, which stretches the
+                # panel row and moves the centered clock.
+                button.add_css_class("panel-fit-keep")
+                button.set_valign(self.gtk.Align.CENTER)
                 button.set_sensitive(entry.enabled)
                 button.connect("clicked", self._on_top_clicked, entry, generation)
                 self.gtk_helper.add_cursor_effect(button)
