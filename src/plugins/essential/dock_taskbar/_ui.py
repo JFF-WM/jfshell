@@ -1,9 +1,73 @@
 """Widgets of the dock taskbar: the bar, its icon buttons and the window dots."""
 
+import functools
 import os
 from typing import Any
 
 from ._model import frozen_flags, state_flags
+
+
+def _glyph_bounds(path):
+    """Box (left, top, right, bottom), as 0..1 fractions, of what an icon file draws.
+
+    Symbolic icons keep an empty margin inside their square, so they look smaller
+    than a full colour icon of the same size. Returns None when it cannot tell.
+    """
+    from gi.repository import GdkPixbuf
+
+    pix = GdkPixbuf.Pixbuf.new_from_file_at_size(path, 128, 128)
+    if pix is None or not pix.get_has_alpha():
+        return None
+    width, height = pix.get_width(), pix.get_height()
+    stride, channels, data = pix.get_rowstride(), pix.get_n_channels(), pix.get_pixels()
+    left, top, right, bottom = width, height, -1, -1
+    for y in range(height):
+        row = y * stride
+        for x in range(width):
+            if data[row + x * channels + channels - 1] > 8:
+                left, right = min(left, x), max(right, x)
+                top, bottom = min(top, y), max(bottom, y)
+    if right < left or bottom < top:
+        return None
+    return (left / width, top / height, (right + 1) / width, (bottom + 1) / height)
+
+
+@functools.cache
+def _crop_paintable_class():
+    """The paintable that draws an icon enlarged so its glyph fills the whole square."""
+    import gi
+
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Graphene", "1.0")
+    from gi.repository import GObject, Gdk, Graphene
+
+    class CropPaintable(GObject.Object, Gdk.Paintable):
+        def __init__(self, source, box, color):
+            super().__init__()
+            self.source = source
+            self.box = box
+            self.color = color
+
+        def do_get_intrinsic_aspect_ratio(self):
+            return 1.0
+
+        def do_snapshot(self, snapshot, width, height):
+            left, top, right, bottom = self.box
+            side = min(width, height)
+            full = side / max(right - left, bottom - top)
+            dx = width / 2 - (left + right) / 2 * full
+            dy = height / 2 - (top + bottom) / 2 * full
+            snapshot.push_clip(Graphene.Rect().init(0, 0, width, height))
+            snapshot.save()
+            snapshot.translate(Graphene.Point().init(dx, dy))
+            if hasattr(self.source, "snapshot_symbolic"):
+                self.source.snapshot_symbolic(snapshot, full, full, [self.color])
+            else:
+                self.source.snapshot(snapshot, full, full)
+            snapshot.restore()
+            snapshot.pop()
+
+    return CropPaintable
 
 
 class DockBar:
@@ -86,7 +150,7 @@ class DockTaskbarUI:
     # carrying the wide padding GTK and the panel themes give every button.
     # GTK takes each property from the highest-priority provider that sets it,
     # whatever the selector, so this sits one step above the APPLICATION
-    # priority of the themes and dock_taskbar.css; the padding comes from the
+    # priority of the themes and dock_taskbar.css, the padding comes from the
     # ``layout.button_padding`` setting instead. ``{pad}`` is filled in.
     LAYOUT_PRIORITY_OFFSET = 1
     LAYOUT_CSS = """
@@ -227,8 +291,7 @@ class DockTaskbarUI:
             button.connect("clicked", lambda b: p.open_launcher(b))
             p.gtk_helper.add_cursor_effect(button)
         icon_name = p.launcher_icon
-        image = Gtk.Image.new_from_icon_name(icon_name)
-        image.set_pixel_size(self.config.icon_size)
+        image = self._launcher_image(icon_name)
         dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
         dots.add_css_class("dock-taskbar-dots")
         dots.set_halign(Gtk.Align.CENTER)
@@ -241,6 +304,7 @@ class DockTaskbarUI:
             inner.append(dots)
             inner.append(image)
         button.set_child(inner)
+        button.launcher_image = image  # pyright: ignore
         button.add_css_class("dock-taskbar-button")
         button.set_halign(Gtk.Align.CENTER)
         button.set_valign(Gtk.Align.CENTER)
@@ -249,6 +313,43 @@ class DockTaskbarUI:
         # First child: the revealer was added to the dock when the layout was built.
         bar.dock.prepend(button)
         bar.launcher_button = button
+
+    def _launcher_image(self, icon_name):
+        """The launcher icon, sized like the app icons.
+
+        A symbolic icon is cropped to its glyph and scaled to fill the icon size,
+        since its own margin would make it look smaller than the app icons.
+        """
+        from gi.repository import Gdk, Gtk
+
+        size = self.config.icon_size
+        size = size - 10
+        image = Gtk.Image.new_from_icon_name(icon_name)
+        image.add_css_class("dock-taskbar-icon")
+        image.set_pixel_size(size)
+        try:
+            theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+            icon = theme.lookup_icon(
+                icon_name,
+                None,
+                128,
+                1,
+                Gtk.TextDirection.NONE,
+                Gtk.IconLookupFlags.FORCE_SYMBOLIC,
+            )
+            gfile = icon.get_file()
+            box = _glyph_bounds(gfile.get_path()) if gfile is not None else None
+            if box is None:
+                return image
+            image.set_from_paintable(
+                _crop_paintable_class()(icon, box, image.get_color())
+            )
+            image.set_size_request(size, size)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+        except Exception:
+            self.plugin.logger.debug("Launcher icon crop failed", exc_info=True)
+        return image
 
     @staticmethod
     def _add_provider(display, css, priority):
@@ -344,8 +445,12 @@ class DockTaskbarUI:
         for attr, icon_name, css in (
             ("badge_atop", "go-top-symbolic", "dock-taskbar-badge-atop"),
             ("badge_sticky", "pin-symbolic", "dock-taskbar-badge-sticky"),
-            # Some, not all, windows frozen; all of them grey the icon instead.
-            ("badge_frozen", "media-playback-pause-symbolic", "dock-taskbar-badge-frozen"),
+            # Some, not all, windows frozen, all of them grey the icon instead.
+            (
+                "badge_frozen",
+                "media-playback-pause-symbolic",
+                "dock-taskbar-badge-frozen",
+            ),
         ):
             image = Gtk.Image.new_from_icon_name(icon_name)
             image.set_pixel_size(12)
@@ -503,7 +608,10 @@ class DockTaskbarUI:
             return
         button, bar, container = drag["button"], drag["bar"], drag["container"]
         if not drag["active"]:
-            if abs(off_x) < self._drag_threshold() and abs(off_y) < self._drag_threshold():
+            if (
+                abs(off_x) < self._drag_threshold()
+                and abs(off_y) < self._drag_threshold()
+            ):
                 return
             # Claiming the sequence cancels the button's own click.
             gesture.set_state(Gtk.EventSequenceState.CLAIMED)
@@ -515,7 +623,9 @@ class DockTaskbarUI:
         # even after the button has moved.
         ok, rect = button.compute_bounds(container)
         if ok:
-            self._move_to(bar, container, button, rect.get_x() + drag["start_x"] + off_x)
+            self._move_to(
+                bar, container, button, rect.get_x() + drag["start_x"] + off_x
+            )
 
     @staticmethod
     def _move_to(bar, container, button, x):
@@ -614,7 +724,7 @@ class DockTaskbarUI:
             if child is not bar.launcher_button and child is not bar.stash_group:
                 current.append(child)
             child = child.get_next_sibling()
-        # A dragged button follows the pointer; the drop decides its place.
+        # A dragged button follows the pointer, the drop decides its place.
         if not self.dragging:
             if current != desired:
                 # The launcher button stays first.
@@ -628,6 +738,21 @@ class DockTaskbarUI:
                 bar.dock.reorder_child_after(bar.stash_group, last)
 
         self._apply_stash(bar, stashed)
+        self._refresh_launcher(bar)
+
+    def _refresh_launcher(self, bar):
+        """Keeps the launcher icon at ``layout.icon_size``, like the app icons."""
+        from gi.repository import Gtk
+
+        image = getattr(bar.launcher_button, "launcher_image", None)
+        if image is None:
+            return
+        size = self.config.icon_size
+        if image.get_storage_type() == Gtk.ImageType.PAINTABLE:
+            if image.get_size_request() != (size, size):
+                image.set_size_request(size, size)
+        elif image.get_pixel_size() != size:
+            image.set_pixel_size(size)
 
     def _place(self, widget, home):
         """Puts a button into ``home`` (the dock or the revealer) when it is elsewhere."""
@@ -648,7 +773,7 @@ class DockTaskbarUI:
         while child is not None:
             current.append(child)
             child = child.get_next_sibling()
-        # A dragged icon follows the pointer; the drop decides its place.
+        # A dragged icon follows the pointer, the drop decides its place.
         if current != stashed and not self.dragging:
             previous = None
             for widget in stashed:
