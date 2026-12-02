@@ -145,7 +145,8 @@ def get_plugin_class():
                 cursor = conn.cursor()
                 limit_int = int(limit_val)
                 cursor.execute(f"""
-                    SELECT id, app_name, summary, body, app_icon, actions, hints, timestamp
+                    SELECT id, app_name, summary, body, app_icon, actions, hints, timestamp,
+                           dbus_id
                     FROM notifications
                     ORDER BY timestamp DESC
                     LIMIT {limit_int}
@@ -163,6 +164,7 @@ def get_plugin_class():
                         actions,
                         hints,
                         timestamp,
+                        dbus_id,
                     ) = row
                     notifications.append(
                         {
@@ -174,6 +176,7 @@ def get_plugin_class():
                             "actions": actions,
                             "hints": self.json.loads(hints) if hints else {},
                             "timestamp": timestamp,
+                            "dbus_id": dbus_id,
                         }
                     )
                 return notifications
@@ -228,11 +231,14 @@ def get_plugin_class():
             self.logger.info(f"Notification clicked: {notification.get('id')}")
             try:
                 server = getattr(self, "notification_server", None)
-                activate_notification(
-                    self,
-                    notification,
-                    emit_action=getattr(server, "emit_action", None),
-                )
+                emit_action = getattr(server, "emit_action", None)
+                # Only a notification the app still holds open can take the
+                # click; a stale id could even hit another app's notification.
+                live = getattr(server, "notifications", None) or {}
+                held = live.get(notification.get("dbus_id"))
+                if not held or held.get("app_name") != notification.get("app_name"):
+                    emit_action = None
+                activate_notification(self, notification, emit_action=emit_action)
             except Exception as e:
                 self.logger.error(f"Failed to open notification: {e}")
             self._close_popover()
@@ -348,7 +354,10 @@ def get_plugin_class():
                 cursor = conn.cursor()
 
                 cleared_ids = [
-                    row[0] for row in cursor.execute("SELECT id FROM notifications")
+                    row[0]
+                    for row in cursor.execute(
+                        "SELECT dbus_id FROM notifications WHERE dbus_id IS NOT NULL"
+                    )
                 ]
                 cursor.execute("DELETE FROM notifications")
                 conn.commit()  # Explicitly end the transaction
@@ -385,6 +394,10 @@ def get_plugin_class():
                 conn = self.sqlite3.connect(self.db_path)
                 cursor = conn.cursor()
 
+                row = cursor.execute(
+                    "SELECT dbus_id FROM notifications WHERE id = ?", (notification_id,)
+                ).fetchone()
+                dbus_id = row[0] if row else None
                 cursor.execute(
                     "DELETE FROM notifications WHERE id = ?", (notification_id,)
                 )
@@ -410,9 +423,10 @@ def get_plugin_class():
                     n for n in self.cached_notifications if n["id"] != notification_id
                 ]
                 # The history no longer holds it: the app can let go.
-                close_for_apps(
-                    getattr(self, "notification_server", None), [notification_id]
-                )
+                if dbus_id is not None:
+                    close_for_apps(
+                        getattr(self, "notification_server", None), [dbus_id]
+                    )
 
                 self.logger.info(
                     f"Notification {notification_id} deleted and database vacuumed."

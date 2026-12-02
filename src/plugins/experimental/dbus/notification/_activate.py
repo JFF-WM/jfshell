@@ -200,7 +200,10 @@ def _launch_app(plugin, notification, candidates: List[str]) -> bool:
     app_info = None
     if Gio is not None:
         for cand in candidates:
-            app_info = Gio.DesktopAppInfo.new(f"{cand}.desktop")
+            try:
+                app_info = Gio.DesktopAppInfo.new(f"{cand}.desktop")
+            except TypeError:
+                app_info = None  # PyGObject raises when there is no such file
             if app_info:
                 break
         if not app_info:
@@ -225,7 +228,9 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
     Returns True when something was opened/triggered.
     """
     hints = notification.get("hints") or {}
-    nid = notification.get("id", 0)
+    # History rows carry the id the app was given as "dbus_id" (their "id" is
+    # the database row); None means unknown, so nothing can be sent to the app.
+    nid = notification["dbus_id"] if "dbus_id" in notification else notification.get("id", 0)
 
     # 1. explicit link from the sender
     uri = get_hint(hints, "uri", "url")
@@ -234,6 +239,7 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
         return True
 
     handled = False
+    delivered = False
     default_registered = has_default_action(notification.get("actions"))
     candidates = app_candidates(notification)
     plugin.logger.info(
@@ -243,10 +249,11 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
     )
 
     # 2. let the app handle its own activation
-    if default_registered and emit_action is not None:
+    if default_registered and emit_action is not None and nid is not None:
         try:
             emit_action(nid, "default")
             handled = True
+            delivered = True
         except Exception as e:
             plugin.logger.error(f"Could not emit default action for {nid}: {e}")
 
@@ -260,9 +267,11 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
         elif _focus_view(plugin, views[0]):
             handled = True
 
-    # 4. nothing running: start it (an app that registered "default" is alive
-    #    and handles it itself, so never double-launch that case)
-    if not handled and not default_registered and candidates:
+    # 4. nothing running: start it (an app that got the "default" action is
+    #    alive and handles it itself, so never double-launch that case; a
+    #    click the app could not receive, e.g. a stale history entry, still
+    #    launches it)
+    if not handled and not delivered and candidates:
         handled = _launch_app(plugin, notification, candidates)
 
     # 5. a link in the text is better than doing nothing

@@ -28,6 +28,10 @@ class Database:
                     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            columns = [r[1] for r in cursor.execute("PRAGMA table_info(notifications)")]
+            if "dbus_id" not in columns:
+                # The id the app was given; "id" is only the history row.
+                cursor.execute("ALTER TABLE notifications ADD COLUMN dbus_id INTEGER")
             conn.commit()
             conn.close()
         except Exception as e:
@@ -48,8 +52,9 @@ class Database:
             cursor.execute(
                 """
                 INSERT INTO notifications (
-                    app_name, summary, body, app_icon, actions, hints, expire_timeout
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    app_name, summary, body, app_icon, actions, hints, expire_timeout,
+                    dbus_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     notification["app_name"],
@@ -59,6 +64,7 @@ class Database:
                     json.dumps(list(notification["actions"])).decode(),
                     json.dumps(hints),
                     notification["expire_timeout"],
+                    notification.get("id"),
                 ),
             )
             conn.commit()
