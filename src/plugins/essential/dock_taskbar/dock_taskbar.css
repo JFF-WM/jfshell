@@ -31,7 +31,7 @@
 }
 
 .dock-taskbar > .dock-taskbar-button:first-child {
-  padding: 4px !important;
+  padding: 4px;
   margin: 0;
 }
 

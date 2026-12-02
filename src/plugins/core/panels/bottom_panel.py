@@ -11,7 +11,7 @@ def get_plugin_metadata(_):
 
 
 def get_plugin_class():
-    from gi.repository import Gdk
+    from gi.repository import Gdk, Gtk
 
     from src.core.create_panel import CreatePanel
     from src.plugins.core._base import BasePlugin
@@ -197,6 +197,7 @@ def get_plugin_class():
                 return
             box = self._new_box()
             box.add_css_class("bottom-panel-box-full")
+            box.set_overflow(Gtk.Overflow.HIDDEN)  # clip to the rounded corners
             window.set_child(box)
             self._mirrors[output] = (window, box)
             window.present()
@@ -229,6 +230,7 @@ def get_plugin_class():
 
             if self.gtk_helper.is_widget_ready(box):
                 box.add_css_class("bottom-panel-box-full")
+                box.set_overflow(Gtk.Overflow.HIDDEN)  # clip to the rounded corners
                 return False
             else:
                 self.glib.idle_add(self.add_css_class)

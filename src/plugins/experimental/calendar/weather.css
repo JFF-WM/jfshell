@@ -29,7 +29,7 @@
 .weather-humidity-value-label {
   color: var(--theme-fg-label-primary);
   font-weight: var(--font-weight-bold);
-  -gtk-font-features: "tnum" 1;
+  font-feature-settings: "tnum" 1;
 }
 
 .weather-temp-value-label {

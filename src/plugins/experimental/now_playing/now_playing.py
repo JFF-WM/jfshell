@@ -219,6 +219,7 @@ def get_plugin_class():
             self.art_button = Gtk.Button()
             self.art_button.add_css_class("flat")
             self.art_button.add_css_class("player-art-btn")
+            self.art_button.set_overflow(Gtk.Overflow.HIDDEN)  # clip to rounded corners
             self.add_cursor_effect(self.art_button)
             self.art_button.connect("clicked", self._on_art_clicked)
 

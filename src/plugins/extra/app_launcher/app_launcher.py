@@ -670,7 +670,10 @@ def get_plugin_class():
             self.scrolled_window.set_min_content_width(width)
             self.scrolled_window.set_min_content_height(self.min_app_grid_height)
             if self.popover_launcher:
-                self.popover_launcher.set_parent(self.appmenu)  # pyright: ignore
+                # create_popover already parented it to the button; parenting a
+                # popover twice is a Gtk-CRITICAL.
+                if self.popover_launcher.get_parent() is not self.appmenu:  # pyright: ignore
+                    self.popover_launcher.set_parent(self.appmenu)  # pyright: ignore
                 if not is_initial_setup:
                     self.popover_launcher.popup()  # pyright: ignore
 

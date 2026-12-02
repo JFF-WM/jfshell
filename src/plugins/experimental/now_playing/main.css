@@ -68,7 +68,6 @@
 /* Artwork: clip to rounded corners, no button padding around it */
 .player-art-btn {
   padding: 0;
-  overflow: hidden;
   border-radius: var(--radius-l);
   box-shadow: 0 4px 12px var(--shadow-dark);
 }
