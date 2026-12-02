@@ -26,7 +26,6 @@ class CommandRunner:
     def _get_active_display(self) -> str:
         current_display = os.getenv("DISPLAY")
         if current_display:
-            print(current_display)
             return current_display
 
         for proc in psutil.process_iter(["name"]):

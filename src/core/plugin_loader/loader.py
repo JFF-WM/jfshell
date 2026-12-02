@@ -324,6 +324,16 @@ class PluginLoader:
         if not isinstance(widgets, (list, tuple)):
             widgets = [widgets]
 
+        # A widget that still has a parent makes gtk_widget_set_parent fail
+        # (Gtk-CRITICAL) when it is appended again.
+        for w in widgets:
+            parent = w.get_parent() if w is not None else None
+            if parent is not None:
+                if hasattr(parent, "remove"):
+                    parent.remove(w)
+                else:
+                    w.unparent()
+
         icon = self.config_handler.get_root_setting([plugin_id, "main_icon"])
         if icon and widgets[0]:
             self.gtk_helpers.set_plugin_main_icon(widgets[0], plugin_id, icon)

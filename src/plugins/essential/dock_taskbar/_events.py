@@ -33,6 +33,8 @@ class DockTaskbarEvents:
 
     def add_bar(self, output, bar):
         """Hides the window of a bar on another monitor during an overview drag."""
+        from src.shared.overview_drag import OverviewDragHider
+
         self._mirror_hiders[output] = OverviewDragHider(
             lambda: getattr(bar, "dock", None),
             lambda: bool(self.plugin.config.hide_on_overview_drag),

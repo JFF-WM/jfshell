@@ -187,8 +187,16 @@ def manage_virtual_environment(config, req_file) -> None:
 
     os.environ["PATH"] = f"{config.venv_dir}/bin{os.pathsep}{os.environ['PATH']}"
 
-    if config.requirements_flag.exists():
-        return
+    import hashlib
+
+    req_hash = (
+        hashlib.sha256(req_file.read_bytes()).hexdigest() if req_file.is_file() else ""
+    )
+    try:
+        if config.requirements_flag.read_text().strip() == req_hash:
+            return
+    except OSError:
+        pass
 
     try:
         pip_check = subprocess.run(
@@ -213,7 +221,7 @@ def manage_virtual_environment(config, req_file) -> None:
                 ],
                 check=True,
             )
-        config.requirements_flag.touch()
+        config.requirements_flag.write_text(req_hash)
     except Exception as e:
         logging.critical("Failed to install dependencies: %s", e)
         sys.exit(1)
