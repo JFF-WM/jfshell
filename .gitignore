@@ -1,4 +1,55 @@
+# Root: allow only directories and current root files
+/*
+!/*/
+!/.gitignore
+!/CONTRIBUTING.md
+!/__init__.py
+!/jfshell.in
+!/LICENSE
+!/Makefile
+!/main.py
+!/MANIFEST.in
+!/pyproject.toml
+!/README.md
+!/requirements.txt
+!/run.py
+!/setup.cfg
+
+# Ignore everything else across the tree, then allow directory traversal
+/**
+!**/
+!*.gitignore
+
+# Allowed filetypes
+!*.py
+!*.css
+!*.md
+!*.in
+!*.txt
+!*.toml
+!*.png
+!*.cfg
+
+# Block caches, virtualenvs, and build/dist artifacts
 __pycache__/
-*.pyc
-__pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
