@@ -101,8 +101,8 @@ def get_plugin_class():
             )
             self.logout_command = self.get_plugin_setting_add_hint(
                 ["commands", "logout"],
-                "wayland-logout",
-                "Command to end the Wayland session.",
+                "jff msg quit",
+                "Command to end the Wayland session (quits jff).",
             )
             self.shutdown_command = self.get_plugin_setting_add_hint(
                 ["commands", "shutdown"],

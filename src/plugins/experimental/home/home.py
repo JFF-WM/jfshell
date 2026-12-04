@@ -194,8 +194,8 @@ def get_plugin_class():
                 ),
                 "logout": setting(
                     ["commands", "logout"],
-                    "wayland-logout",
-                    "Command of the Log Out entry in the power menu.",
+                    "jff msg quit",
+                    "Command of the Log Out entry in the power menu (quits jff).",
                 ),
                 "suspend": setting(
                     ["commands", "suspend"],
