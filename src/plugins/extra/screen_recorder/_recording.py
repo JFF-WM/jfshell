@@ -137,6 +137,45 @@ def find_encoder(
     return lookup(HELPER_NAME)
 
 
+def data_home() -> str:
+    """The user's jfshell data folder: ``$XDG_DATA_HOME/jfshell`` or ``~/.local/share/jfshell``."""
+    base = os.environ.get("XDG_DATA_HOME") or "~/.local/share"
+    return os.path.join(os.path.expanduser(base), "jfshell")
+
+
+def local_encoder_path(prefix: Optional[str] = None) -> str:
+    """Where the helper built by the plugin is installed.
+
+    Args:
+        prefix: Install prefix, the jfshell data folder when omitted.
+
+    Returns:
+        ``prefix/bin/jff-desktop-encode``.
+    """
+    base = prefix if prefix is not None else data_home()
+    return os.path.join(base, "bin", HELPER_NAME)
+
+
+def find_helper(
+    which: Optional[Callable[[str], Optional[str]]] = None,
+    prefix: Optional[str] = None,
+) -> Optional[str]:
+    """Locate the GPU encoder helper in PATH, then where the plugin builds it.
+
+    Args:
+        which: Lookup function, ``shutil.which`` when omitted.
+        prefix: Install prefix of the built helper, the jfshell data folder when omitted.
+
+    Returns:
+        The path of the helper, or None when it is in neither place.
+    """
+    found = find_encoder(which)
+    if found:
+        return found
+    built = local_encoder_path(prefix)
+    return built if os.access(built, os.X_OK) else None
+
+
 def output_path(directory: str, now: datetime) -> str:
     """Name of the file for a recording that starts at ``now``.
 

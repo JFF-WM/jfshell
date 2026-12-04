@@ -1,21 +1,14 @@
 def get_plugin_metadata(panel):
-    from ._recording import find_encoder
-
     id = "org.jfshell.plugin.screen_recorder"
     description = (
         "Systray button that records the whole desktop to a video file on the "
-        "GPU. Needs the jff-desktop-encode helper in PATH; without it the "
-        "plugin does not load."
+        "GPU. Needs the jff-desktop-encode helper: when it is not in PATH the "
+        "button offers to build it from the source that comes with the plugin."
     )
-    if find_encoder() is None:
-        return {
-            "id": id,
-            "name": "Screen Recorder",
-            "version": "1.0.0",
-            "enabled": False,
-            "description": description,
-        }
     container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
+    # Starts in the overflow revealer. The setting stays in the config, so it can be turned off.
+    if panel.config_handler.get_root_setting([id, "hide_in_systray"]) is None:
+        panel.config_handler.set_root_setting([id, "hide_in_systray"], True)
     return {
         "id": id,
         "name": "Screen Recorder",
@@ -34,11 +27,18 @@ def get_plugin_class():
 
     from src.plugins.core._base import BasePlugin
     from ._audio import NO_AUDIO, default_audio, list_audio_choices
+    from ._build import (
+        INSTALL_HINT,
+        build_encoder,
+        missing_requirements,
+        restart_command,
+    )
     from ._recording import (
         RecorderError,
         RecordingSettings,
         build_settings,
-        find_encoder,
+        data_home,
+        find_helper,
         output_names,
         output_path,
     )
@@ -46,8 +46,10 @@ def get_plugin_class():
 
     ICON_IDLE = "media-record-symbolic"
     ICON_RECORDING = "media-playback-stop-symbolic"
+    ICON_SETUP = "dialog-warning-symbolic"
     TIP_IDLE = "Start screen recording"
     TIP_RECORDING = "Stop screen recording"
+    TIP_SETUP = "Screen recording needs its encoder, click to build it"
     ALL_OUTPUTS = "All outputs"
 
     class ScreenRecorderPlugin(BasePlugin):
@@ -63,16 +65,124 @@ def get_plugin_class():
             self.audio_default = ""
             self.audio_choices = [(NO_AUDIO, None)]
             self.popover = None
+            self.building = False
+            self.needs_build = find_helper() is None
             self.btn = self.gtk.Button()
             self.btn.add_css_class("panel-button")
             self.btn.add_css_class("screen-recorder-button")
-            self.btn.set_icon_name(ICON_IDLE)
-            self.btn.set_tooltip_text(TIP_IDLE)
+            self.btn.set_icon_name(ICON_SETUP if self.needs_build else ICON_IDLE)
+            self.btn.set_tooltip_text(TIP_SETUP if self.needs_build else TIP_IDLE)
             self.btn.connect("clicked", self.on_clicked)
             self.add_cursor_effect(self.btn)
             self.main_widget = (self.btn, "append")
-            self.read_settings()
-            self.build_popover()
+            try:
+                self.read_settings()
+            except RecorderError:
+                # Without the encoder the settings are only read to register their hints.
+                if not self.needs_build:
+                    raise
+            if self.needs_build:
+                self.logger.warning(
+                    "Screen recorder: jff-desktop-encode is not installed, "
+                    "the button offers to build it."
+                )
+                self.build_setup_popover()
+            else:
+                self.build_popover()
+
+        def build_setup_popover(self) -> None:
+            """The popover that asks to build the encoder, and later to reload the panel."""
+            text = (
+                "Recording needs the GPU encoder, jff-desktop-encode, and it is not "
+                "installed. It can be built from the source that comes with this "
+                "plugin. That needs a C compiler, make, pkg-config and the ffmpeg "
+                "development files. Nothing is installed system-wide: the program "
+                f"goes to {data_home()}/bin."
+            )
+            self.setup_status = self.gtk.Label(
+                label="", xalign=0, wrap=True, max_width_chars=48, selectable=True
+            )
+            self.build_button = self.gtk.Button(label="Build the encoder")
+            self.build_button.add_css_class("suggested-action")
+            self.build_button.connect("clicked", self.on_build_clicked)
+            self.reload_button = self.gtk.Button(label="Reload the panel")
+            self.reload_button.add_css_class("suggested-action")
+            self.reload_button.connect("clicked", self.on_reload_clicked)
+            self.reload_button.set_visible(False)
+            box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
+            for margin in ("top", "bottom", "start", "end"):
+                getattr(box, f"set_margin_{margin}")(12)
+            box.append(
+                self.gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=48)
+            )
+            box.append(self.setup_status)
+            box.append(self.build_button)
+            box.append(self.reload_button)
+            self.popover = self.gtk.Popover()
+            self.popover.set_child(box)
+            self.popover.set_parent(self.btn)
+
+        def on_build_clicked(self, *_) -> None:
+            """The user agreed: build the encoder on a worker thread."""
+            if self.building:
+                return
+            self.building = True
+            self.build_button.set_sensitive(False)
+            self.setup_status.set_label("Building, this takes a little while...")
+            self.run_in_thread(self.build_helper)
+
+        def build_helper(self) -> None:
+            """Worker thread: check the tools, build, then report on the GTK thread."""
+            path = None
+            error = None
+            try:
+                missing = missing_requirements()
+                if missing:
+                    raise RecorderError(
+                        "Missing: " + "; ".join(missing) + ".\n" + INSTALL_HINT
+                    )
+                path = build_encoder()
+            except RecorderError as err:
+                error = str(err)
+            except Exception as err:
+                self.logger.exception("Screen recorder build crashed")
+                error = str(err)
+            self.schedule_in_gtk_thread(self.build_finished, path, error)
+
+        def build_finished(self, path, error) -> None:
+            """Show how the build went: a retry, or the button that reloads the panel."""
+            self.building = False
+            if self.popover is None:
+                return
+            if error:
+                self.logger.error(f"Screen recorder build: {error}")
+                self.setup_status.set_label(error)
+                self.build_button.set_label("Try again")
+                self.build_button.set_sensitive(True)
+                return
+            self.logger.info(f"Screen recorder: built {path}")
+            self.setup_status.set_label(
+                "The encoder is built. Reload the panel to start recording."
+            )
+            self.build_button.set_visible(False)
+            self.reload_button.set_visible(True)
+            self.btn.set_tooltip_text("Reload the panel to start recording")
+
+        def on_reload_clicked(self, *_) -> None:
+            """Start the panel again, which also loads the plugin with the encoder."""
+            self.popover.popdown()
+            command = restart_command(
+                self.path_handler.get_root_path(), os.path.exists("/.flatpak-info")
+            )
+            try:
+                self.run_cmd(command)
+            except Exception as err:
+                self.logger.error(f"Screen recorder: panel reload failed: {err}")
+                self.notify_send(
+                    "Screen recorder",
+                    f"Could not reload the panel: {err}",
+                    "dialog-error",
+                )
 
         def build_popover(self) -> None:
             """The popover that picks what to record: every output or one, and the audio."""
@@ -205,9 +315,9 @@ def get_plugin_class():
                 "of the default output), mic (the default input) or a source name "
                 "from pactl list sources short.",
             )
-            encoder = find_encoder()
+            encoder = find_helper()
             if encoder is None:
-                raise RecorderError("jff-desktop-encode is not in PATH")
+                raise RecorderError("jff-desktop-encode is not installed")
             folder = os.path.expanduser(out_dir) if out_dir else self.videos_dir()
             try:
                 os.makedirs(folder, exist_ok=True)
@@ -226,7 +336,10 @@ def get_plugin_class():
             )
 
         def on_clicked(self, *_):
-            """Ask the running recording to stop, or open the popover to start one."""
+            """Ask the running recording to stop, or open the popover to start one or to build the encoder."""
+            if self.needs_build:
+                self.popover.popup()
+                return
             if self.recording:
                 self.btn.set_sensitive(False)
                 self.stop_event.set()
