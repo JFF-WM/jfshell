@@ -4,6 +4,8 @@ A robust application launcher for JFShell.
 """
 
 import socket
+import subprocess
+from pathlib import Path
 
 
 def setup_logging() -> None:
@@ -156,7 +158,97 @@ def _find_system_library(lib_name: str) -> str:
     return find_lib if find_lib else ""
 
 
-def manage_virtual_environment(config, req_file) -> None:
+def _start_splash(install_root: Path) -> "subprocess.Popen[str] | None":
+    """
+    Starts the first-setup splash window as a separate process.
+
+    The splash is best effort: when it cannot be started, setup goes on without
+    one and None is returned. It runs with the system Python because the
+    virtualenv does not exist yet on a first run.
+    """
+    import os
+    import sys
+    import logging
+
+    script = install_root / "src" / "core" / "splash.py"
+    if not script.is_file() or not os.environ.get("WAYLAND_DISPLAY"):
+        return None
+    try:
+        return subprocess.Popen(
+            [sys.executable, str(script)], stdin=subprocess.PIPE, text=True
+        )
+    except OSError as e:
+        logging.warning("Could not start the splash window: %s", e)
+        return None
+
+
+def _splash_send(
+    splash: "subprocess.Popen[str] | None", command: str, text: str = ""
+) -> None:
+    """Sends one command line to the splash. A missing or closed splash is ignored."""
+    if splash is None or splash.stdin is None:
+        return
+    line = f"{command} {text.replace(chr(10), ' ')}".rstrip()
+    try:
+        splash.stdin.write(line + "\n")
+        splash.stdin.flush()
+    except (OSError, ValueError):
+        pass
+
+
+def _pip_detail(line: str) -> str:
+    """Turns a pip output line into a short status for the splash, or ''."""
+    text = line.strip()
+    words = text.split()
+    if text.startswith("Collecting ") and len(words) > 1:
+        return f"Downloading {words[1]}"
+    if text.startswith("Building wheel for ") and len(words) > 3:
+        return f"Building {words[3]}"
+    if text.startswith("Installing collected packages"):
+        return "Installing packages"
+    if text.startswith("Successfully installed"):
+        return "Finishing up"
+    return ""
+
+
+def _pip_install(venv_python, req_file, splash=None) -> None:
+    """
+    Installs the requirements into the venv.
+
+    With a splash, pip's output is still echoed to stdout but also read line by
+    line so the splash can show which package is being handled.
+    """
+    import sys
+
+    cmd = [
+        str(venv_python),
+        "-m",
+        "pip",
+        "install",
+        "--no-cache-dir",
+        "-r",
+        str(req_file),
+    ]
+    if splash is None:
+        subprocess.run(cmd, check=True)
+        return
+    with subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+    ) as proc:
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            detail = _pip_detail(line)
+            if detail:
+                _splash_send(splash, "detail", detail)
+    if proc.returncode != 0:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
+
+
+def manage_virtual_environment(config, req_file, splash=None) -> None:
     """Ensures the venv exists and all dependencies are installed."""
     import os
     import sys
@@ -173,6 +265,8 @@ def manage_virtual_environment(config, req_file) -> None:
 
     if not config.venv_dir.is_dir():
         logging.info("Creating virtual environment...")
+        _splash_send(splash, "step", "Step 2 of 4 · Creating the Python environment")
+        _splash_send(splash, "detail")
         config.venv_dir.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [
@@ -198,6 +292,8 @@ def manage_virtual_environment(config, req_file) -> None:
     except OSError:
         pass
 
+    _splash_send(splash, "step", "Step 3 of 4 · Installing dependencies")
+    _splash_send(splash, "detail", "This is the slowest step")
     try:
         pip_check = subprocess.run(
             [str(venv_python), "-m", "pip", "--version"], capture_output=True
@@ -209,18 +305,7 @@ def manage_virtual_environment(config, req_file) -> None:
             )
 
         if req_file.is_file():
-            subprocess.run(
-                [
-                    str(venv_python),
-                    "-m",
-                    "pip",
-                    "install",
-                    "--no-cache-dir",
-                    "-r",
-                    str(req_file),
-                ],
-                check=True,
-            )
+            _pip_install(venv_python, req_file, splash)
         config.requirements_flag.write_text(req_hash)
     except Exception as e:
         logging.critical("Failed to install dependencies: %s", e)
@@ -374,11 +459,19 @@ def main() -> None:
     os.environ["PYTHONPATH"] = str(install_root)
     os.environ["JFSHELL_VENV"] = str(config.venv_python)
 
+    first_run = not config.requirements_flag.is_file()
+    splash = _start_splash(install_root) if first_run else None
+    _splash_send(splash, "step", "Step 1 of 4 · Preparing your configuration")
     ensure_initial_setup(config)
-    manage_virtual_environment(config, install_root / "requirements.txt")
+    manage_virtual_environment(config, install_root / "requirements.txt", splash)
 
     if os.access(str(install_root), os.W_OK):
+        _splash_send(splash, "detail", "Compiling jfshell")
         compileall.compile_dir(str(install_root), quiet=1)
+
+    _splash_send(splash, "step", "Step 4 of 4 · Starting jfshell")
+    _splash_send(splash, "detail", "Loading plugins")
+    _splash_send(splash, "ready")
 
     main_py = install_root / "main.py"
     cmd = [str(config.venv_python), "-O", str(main_py)]
