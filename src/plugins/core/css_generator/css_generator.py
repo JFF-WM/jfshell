@@ -164,6 +164,10 @@ def get_plugin_class():
             self._debounce_id = 0
             return False
 
+        def has_pending_write(self) -> bool:
+            """True while a debounced styles.css regeneration is still queued."""
+            return bool(self._debounce_id)
+
         def _get_css_files_to_import(self):
             theme = self._config_handler.get_root_setting(
                 ["org.jfshell.panel", "theme", "default"], DEFAULT_THEME

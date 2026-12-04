@@ -13,6 +13,12 @@ DATA_HELPERS_MODULE = lazy.load("src.shared.data_helpers")
 PATH_HELPERS_MODULE = lazy.load("src.shared.path_handler")
 GLOBAL_LOOP_MODULE = lazy.load("src.plugins.core._event_loop")
 
+# Panel windows stay transparent while plugins, CSS and layout are still
+# settling, so the bar appears once, fully built, instead of visibly growing.
+REVEAL_POLL_MS = 50  # how often the startup state is checked
+REVEAL_QUIET_TICKS = 3  # consecutive unchanged checks needed before revealing
+REVEAL_MAX_WAIT_MS = 8000  # never keep the panel hidden longer than this
+
 
 class Panel(Adw.Application):
     def __init__(self, logger, ipc_server, application_id=None):
@@ -44,6 +50,11 @@ class Panel(Adw.Application):
         self.plugin_metadata = None
         GLib.idle_add(self.start_plugin_loader)
         self._gc_started = False
+        self._hidden_windows: list[Gtk.Window] = []
+        self._reveal_timeout_id = 0
+        self._reveal_started_at = 0
+        self._reveal_quiet_ticks = 0
+        self._reveal_last_layout: tuple[int, ...] = ()
         self._sync_icon_theme()
 
     def _sync_icon_theme(self):
@@ -92,6 +103,75 @@ class Panel(Adw.Application):
         self.plugins = self.plugin_loader.plugins
         self.plugin_metadata = self.plugin_loader.plugin_metadata_map
         return False
+
+    def _hide_until_ready(self, window: Gtk.Window) -> None:
+        """
+        Keeps a freshly created panel window fully transparent until startup is
+        done. The window is still mapped (exclusive zone and layout work as
+        usual); only its drawing is suppressed, so nothing visibly moves while
+        plugins add their widgets and the stylesheet is regenerated and reloaded.
+        """
+        window.set_opacity(0.0)
+        self._hidden_windows.append(window)
+        if self._reveal_timeout_id == 0:
+            self._reveal_started_at = GLib.get_monotonic_time()
+            self._reveal_quiet_ticks = 0
+            self._reveal_timeout_id = GLib.timeout_add(
+                REVEAL_POLL_MS, self._reveal_tick
+            )
+
+    def _css_is_settled(self) -> bool:
+        """True when no stylesheet write or reload is queued."""
+        if self.gtk_helpers.css_load_id is not None:
+            return False
+        try:
+            generator = self.plugin_loader.plugins["css_generator"]
+        except Exception:
+            return True
+        has_pending = getattr(generator, "has_pending_write", None)
+        return not (callable(has_pending) and has_pending())
+
+    def _layout_signature(self) -> tuple[int, ...]:
+        """Widths of the top panel sections; they change while plugins load."""
+        names = (
+            "top_panel_box_left",
+            "top_panel_box_center",
+            "top_panel_grid_right",
+        )
+        widths = []
+        for name in names:
+            widget = getattr(self, name, None)
+            widths.append(widget.get_width() if widget is not None else 0)
+        return tuple(widths)
+
+    def _reveal_tick(self) -> bool:
+        """
+        Timer callback: reveals the panels once plugins finished loading, the CSS
+        is settled and the layout stopped changing for REVEAL_QUIET_TICKS checks
+        in a row, or when REVEAL_MAX_WAIT_MS has passed.
+        """
+        elapsed_ms = (GLib.get_monotonic_time() - self._reveal_started_at) / 1000
+        if elapsed_ms < REVEAL_MAX_WAIT_MS:
+            layout = self._layout_signature()
+            quiet = (
+                getattr(self, "plugins_startup_finished", False)
+                and self._css_is_settled()
+                and layout == self._reveal_last_layout
+            )
+            self._reveal_last_layout = layout
+            self._reveal_quiet_ticks = self._reveal_quiet_ticks + 1 if quiet else 0
+            if self._reveal_quiet_ticks < REVEAL_QUIET_TICKS:
+                return True
+        self._reveal_windows()
+        return False
+
+    def _reveal_windows(self) -> None:
+        """Makes every panel window held back by _hide_until_ready visible."""
+        self._reveal_timeout_id = 0
+        for window in self._hidden_windows:
+            window.set_opacity(1.0)
+        self._hidden_windows.clear()
+        self.logger.info("Panels revealed after startup settled.")
 
     def get_config(self, key_path: list[str] | str, default: Any = None) -> Any:
         """Safely retrieves a configuration value using a list of keys."""
@@ -269,6 +349,7 @@ class Panel(Adw.Application):
             margin_bottom=margin_bottom,  # pyright: ignore
         )
         if config.get("enabled", True):
+            self._hide_until_ready(self.top_panel)
             self.top_panel.present()
         self.logger.info("Top panel setup completed.")
 
@@ -313,5 +394,6 @@ class Panel(Adw.Application):
             namespace,
         )
         if config.get("enabled", True):
+            self._hide_until_ready(self.bottom_panel)
             self.bottom_panel.present()
         self.logger.info("Bottom panel setup completed.")
