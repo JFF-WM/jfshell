@@ -4,6 +4,7 @@ import importlib.util
 from gi.repository import GLib, Gtk  # pyright: ignore
 import sys
 import gc
+import time
 from src.core.plugin_loader.helper import PluginLoaderHelpers, PluginResolver
 from typing import Any, Dict, Tuple, Set
 
@@ -78,6 +79,11 @@ class PluginLoader:
         self.plugin_icons = {}
 
         self._sys_path_cache: Set[str] = set(sys.path)
+
+        # (plugin_id, total, build_class, hooks) in seconds, filled during startup.
+        # Set JFSHELL_PROFILE_STARTUP=1 to log the slowest plugins once they are up.
+        self._init_timings = []
+        self._init_started_at = None
 
     def _smart_scan(self, current_dir, package_prefix=""):
         """
@@ -236,7 +242,8 @@ class PluginLoader:
 
         try:
             if not chunk and start >= len(self.plugins_to_process):
-                gc.enable()
+                # The collector stays off through plugin initialization (that is
+                # where most objects are created); _finish_startup_gc turns it on.
                 self.plugins = PluginResolver(
                     self._plugins_instance_map,
                     id_map=self.short_name_to_id,
@@ -383,6 +390,7 @@ class PluginLoader:
         Performs a topological sort on plugins based on dependencies and priority.
         """
         if not self.plugin_metadata:
+            self._finish_startup_gc()
             return False
 
         all_plugins = {m[4]: m for m in self.plugin_metadata}
@@ -433,35 +441,80 @@ class PluginLoader:
         Initializes plugin instances in small batches to prevent UI freezes.
         """
         CHUNK = 5
-        for _ in range(CHUNK):
-            if self.plugins_to_initialize_index >= len(self.plugins_to_initialize):
-                GLib.idle_add(
-                    lambda: setattr(
-                        self.panel_instance, "plugins_startup_finished", True
+        if self._init_started_at is None:
+            self._init_started_at = time.perf_counter()
+        try:
+            for _ in range(CHUNK):
+                if self.plugins_to_initialize_index >= len(self.plugins_to_initialize):
+                    self._finish_startup_gc()
+                    self._report_startup_timings()
+                    GLib.idle_add(
+                        lambda: setattr(
+                            self.panel_instance, "plugins_startup_finished", True
+                        )
                     )
-                )
-                return False
+                    return False
 
-            m, c, p, o, pid = self.plugins_to_initialize[
-                self.plugins_to_initialize_index
-            ]
-            self._initialize_single_plugin(m, c, o, p, pid)
-            self.plugins_to_initialize_index += 1
+                m, c, p, o, pid = self.plugins_to_initialize[
+                    self.plugins_to_initialize_index
+                ]
+                self._initialize_single_plugin(m, c, o, p, pid)
+                self.plugins_to_initialize_index += 1
+        except Exception:
+            # An escaping error removes this idle source; never leave gc off.
+            self._finish_startup_gc()
+            raise
 
         return True
+
+    def _finish_startup_gc(self):
+        """
+        Re-enables the garbage collector after startup. Everything that exists now
+        (modules, plugin classes and instances) lives for the whole session, so it
+        is moved to the permanent generation and later collections skip it.
+        """
+        try:
+            gc.collect()
+            gc.freeze()
+        finally:
+            gc.enable()
+
+    def _report_startup_timings(self):
+        """
+        Logs the slowest plugin initializations when JFSHELL_PROFILE_STARTUP is set.
+        """
+        if not os.environ.get("JFSHELL_PROFILE_STARTUP"):
+            return
+        rows = sorted(self._init_timings, key=lambda r: r[1], reverse=True)
+        total = sum(r[1] for r in rows)
+        wall = time.perf_counter() - (self._init_started_at or time.perf_counter())
+        self.logger.info(
+            f"Startup profile: {len(rows)} plugins, {total * 1000:.0f} ms in "
+            f"initialization ({wall * 1000:.0f} ms wall, includes idle gaps)"
+        )
+        for pid, tot, build, hooks in rows[:10]:
+            self.logger.info(
+                f"  {tot * 1000:7.1f} ms  {pid}  "
+                f"(class {build * 1000:.1f} ms, on_start/on_enable {hooks * 1000:.1f} ms)"
+            )
 
     def _initialize_single_plugin(self, module, container, order, priority, plugin_id):
         """
         Instantiates a single plugin, executes lifecycle hooks, and places its widget.
         """
         meta = self._meta_cache.get(plugin_id, {})
+        t_begin = time.perf_counter()
+        t_build = t_hooks = 0.0
         try:
             instance = module.get_plugin_class()(self.panel_instance)
+            t_mark = time.perf_counter()
+            t_build = t_mark - t_begin
 
             if hasattr(instance, "on_start"):
                 instance.on_start()
             if hasattr(instance, "on_enable"):
                 instance.on_enable()
+            t_hooks = time.perf_counter() - t_mark
 
             self.plugins[plugin_id] = instance
             target = self._get_target_panel_box(container, plugin_id)
@@ -507,15 +560,21 @@ class PluginLoader:
                             flow.set_valign(Gtk.Align.CENTER)
         except Exception as e:
             self.logger.error(f"Failed init {plugin_id}: {e}")
+        finally:
+            self._init_timings.append(
+                (plugin_id, time.perf_counter() - t_begin, t_build, t_hooks)
+            )
         return False
 
     def _update_plugin_configuration(self, valid_plugins):
         """
         Updates the global configuration file with the list of active plugins.
         """
-        self.config_handler.update_config(["plugins", "enabled"], valid_plugins)
+        # Sorted so the lists are identical between runs: scan order and set order
+        # are not, and a different order alone would rewrite the config file.
+        self.config_handler.update_config(["plugins", "enabled"], sorted(valid_plugins))
         self.config_handler.update_config(
-            ["plugins", "disabled"], list(self.disabled_plugins)
+            ["plugins", "disabled"], sorted(self.disabled_plugins)
         )
         return False
 

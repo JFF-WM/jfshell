@@ -355,6 +355,10 @@ class ConfigHandler:
         if isinstance(current_data, dict):
             if not self._load_successful:
                 return False
+            # Nothing changed: skip the file write, the reload, and the file
+            # monitor round trip (a second reload plus a CSS regeneration).
+            if final_key in current_data and current_data[final_key] == new_value:
+                return True
             current_data[final_key] = new_value
             self.save_config()
             self.reload_config()
