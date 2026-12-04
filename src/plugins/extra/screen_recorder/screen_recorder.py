@@ -1,0 +1,287 @@
+def get_plugin_metadata(panel):
+    from ._recording import find_encoder
+
+    id = "org.jfshell.plugin.screen_recorder"
+    description = (
+        "Systray button that records the whole desktop to a video file on the "
+        "GPU. Needs the jff-desktop-encode helper in PATH; without it the "
+        "plugin does not load."
+    )
+    if find_encoder() is None:
+        return {
+            "id": id,
+            "name": "Screen Recorder",
+            "version": "1.0.0",
+            "enabled": False,
+            "description": description,
+        }
+    container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
+    return {
+        "id": id,
+        "name": "Screen Recorder",
+        "version": "1.0.0",
+        "enabled": True,
+        "deps": ["top_panel"],
+        "container": container,
+        "description": description,
+    }
+
+
+def get_plugin_class():
+    import os
+    import threading
+    from datetime import datetime
+
+    from src.plugins.core._base import BasePlugin
+    from ._audio import NO_AUDIO, default_audio, list_audio_choices
+    from ._recording import (
+        RecorderError,
+        RecordingSettings,
+        build_settings,
+        find_encoder,
+        output_names,
+        output_path,
+    )
+    from ._session import DesktopRecorder
+
+    ICON_IDLE = "media-record-symbolic"
+    ICON_RECORDING = "media-playback-stop-symbolic"
+    TIP_IDLE = "Start screen recording"
+    TIP_RECORDING = "Stop screen recording"
+    ALL_OUTPUTS = "All outputs"
+
+    class ScreenRecorderPlugin(BasePlugin):
+        """Toggle button that records every monitor to one video file."""
+
+        def on_start(self):
+            """Create the systray button and register the settings."""
+            self.recording = False
+            self.stop_event = None
+            self.selected_output = None
+            self.selected_audio = None
+            self.audio_remembered = False
+            self.audio_default = ""
+            self.audio_choices = [(NO_AUDIO, None)]
+            self.popover = None
+            self.btn = self.gtk.Button()
+            self.btn.add_css_class("panel-button")
+            self.btn.add_css_class("screen-recorder-button")
+            self.btn.set_icon_name(ICON_IDLE)
+            self.btn.set_tooltip_text(TIP_IDLE)
+            self.btn.connect("clicked", self.on_clicked)
+            self.add_cursor_effect(self.btn)
+            self.main_widget = (self.btn, "append")
+            self.read_settings()
+            self.build_popover()
+
+        def build_popover(self) -> None:
+            """The popover that picks what to record: every output or one, and the audio."""
+            self.choices = self.gtk.StringList.new([ALL_OUTPUTS])
+            self.dropdown = self.gtk.DropDown.new(self.choices, None)
+            self.audio_names = self.gtk.StringList.new([NO_AUDIO])
+            self.audio_dropdown = self.gtk.DropDown.new(self.audio_names, None)
+            start = self.gtk.Button(label="Start recording")
+            start.add_css_class("suggested-action")
+            start.connect("clicked", self.on_start_clicked)
+            box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
+            for margin in ("top", "bottom", "start", "end"):
+                getattr(box, f"set_margin_{margin}")(12)
+            box.append(self.gtk.Label(label="Record", xalign=0))
+            box.append(self.dropdown)
+            box.append(self.gtk.Label(label="Audio", xalign=0))
+            box.append(self.audio_dropdown)
+            box.append(start)
+            self.popover = self.gtk.Popover()
+            self.popover.set_child(box)
+            self.popover.set_parent(self.btn)
+
+        def fetch_outputs(self) -> None:
+            """Worker thread: ask jff for the monitors and the sound server for the
+            audio sources, then open the popover."""
+            try:
+                names = output_names(self.ipc.list_outputs())
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list outputs: {err}")
+                names = []
+            try:
+                audio = list_audio_choices()
+            except Exception as err:
+                self.logger.error(
+                    f"Screen recorder could not list audio sources: {err}"
+                )
+                audio = [(NO_AUDIO, None)]
+            self.schedule_in_gtk_thread(self.show_popover, names, audio)
+
+        def show_popover(self, names, audio) -> None:
+            """Fill the dropdowns and open the popover (GTK thread)."""
+            if self.recording:
+                return
+            self.choices.splice(0, self.choices.get_n_items(), [ALL_OUTPUTS] + names)
+            index = (
+                names.index(self.selected_output) + 1
+                if (self.selected_output in names)
+                else 0
+            )
+            self.dropdown.set_selected(index)
+            self.audio_choices = audio
+            self.audio_names.splice(
+                0, self.audio_names.get_n_items(), [label for label, _ in audio]
+            )
+            wanted = (
+                self.selected_audio
+                if self.audio_remembered
+                else default_audio(self.audio_default, audio)
+            )
+            self.audio_dropdown.set_selected(
+                next((i for i, (_, name) in enumerate(audio) if name == wanted), 0)
+            )
+            self.popover.popup()
+
+        def on_start_clicked(self, *_) -> None:
+            """Start recording what the dropdown shows."""
+            chosen = self.dropdown.get_selected()
+            self.selected_output = (
+                None if chosen == 0 else self.choices.get_string(chosen)
+            )
+            index = self.audio_dropdown.get_selected()
+            self.selected_audio = (
+                self.audio_choices[index][1]
+                if index < len(self.audio_choices)
+                else None
+            )
+            self.audio_remembered = True
+            self.popover.popdown()
+            self.start_recording(self.selected_output, self.selected_audio)
+
+        def videos_dir(self) -> str:
+            """The user's Videos folder, the home folder when there is none."""
+            path = self.glib.get_user_special_dir(
+                self.glib.UserDirectory.DIRECTORY_VIDEOS
+            )
+            return path or os.path.expanduser("~")
+
+        def read_settings(self, output=None, audio=None) -> RecordingSettings:
+            """Read the settings for a new recording.
+
+            Args:
+                output: Name of the one monitor to record, None for every monitor.
+                audio: Name of the audio source to record, None for no audio.
+
+            Returns:
+                The settings, with the file named after the current time.
+
+            Raises:
+                RecorderError: The helper is gone or a setting is not usable.
+            """
+            out_dir = self.get_plugin_setting_add_hint(
+                ["output_dir"],
+                "",
+                "Folder for the recordings. Empty: the Videos folder.",
+            )
+            fps = self.get_plugin_setting_add_hint(
+                ["fps"], 30, "Frame rate of the video file."
+            )
+            crf = self.get_plugin_setting_add_hint(
+                ["crf"], 23, "Quality (VAAPI quantizer), lower is better."
+            )
+            cursor = self.get_plugin_setting_add_hint(
+                ["cursor"], False, "Paint the pointer into the video."
+            )
+            linear = self.get_plugin_setting_add_hint(
+                ["linear"],
+                False,
+                "Use linear buffers only, for a GPU that can't import tiled ones.",
+            )
+            codec = self.get_plugin_setting_add_hint(
+                ["codec"],
+                "",
+                "VAAPI encoder, for example hevc_vaapi or av1_vaapi. "
+                "Empty: h264_vaapi, or hevc_vaapi above 4096 pixels.",
+            )
+            self.audio_default = self.get_plugin_setting_add_hint(
+                ["audio"],
+                "",
+                "Audio the popover starts with: empty for none, desktop (the sound "
+                "of the default output), mic (the default input) or a source name "
+                "from pactl list sources short.",
+            )
+            encoder = find_encoder()
+            if encoder is None:
+                raise RecorderError("jff-desktop-encode is not in PATH")
+            folder = os.path.expanduser(out_dir) if out_dir else self.videos_dir()
+            try:
+                os.makedirs(folder, exist_ok=True)
+            except OSError as err:
+                raise RecorderError(f"can't use {folder}: {err}") from None
+            return build_settings(
+                encoder,
+                output_path(folder, datetime.now()),
+                fps,
+                crf,
+                cursor,
+                linear,
+                codec,
+                output,
+                audio,
+            )
+
+        def on_clicked(self, *_):
+            """Ask the running recording to stop, or open the popover to start one."""
+            if self.recording:
+                self.btn.set_sensitive(False)
+                self.stop_event.set()
+                return
+            self.run_in_thread(self.fetch_outputs)
+
+        def start_recording(self, output, audio=None) -> None:
+            """Start a recording of one monitor, or of every monitor when None.
+
+            The sound of ``audio`` goes into the file too, when it is not None.
+            """
+            try:
+                settings = self.read_settings(output, audio)
+            except RecorderError as err:
+                self.notify_send("Screen recorder", str(err), "dialog-error")
+                return
+            self.stop_event = threading.Event()
+            self.recording = True
+            self.btn.set_icon_name(ICON_RECORDING)
+            self.btn.set_tooltip_text(TIP_RECORDING)
+            self.btn.add_css_class("recording")
+            self.run_in_thread(self.record, settings, self.stop_event)
+
+        def record(self, settings: RecordingSettings, stop_event) -> None:
+            """Worker thread: record until stopped, then report on the GTK thread."""
+            files = []
+            error = None
+            try:
+                files = DesktopRecorder(settings, self.logger).run(stop_event)
+            except RecorderError as err:
+                error = str(err)
+            except Exception as err:
+                self.logger.exception("Screen recorder crashed")
+                error = str(err)
+            self.schedule_in_gtk_thread(self.finished, files, error)
+
+        def finished(self, files, error) -> None:
+            """Back to the idle button and tell the user how it went (GTK thread)."""
+            self.recording = False
+            self.stop_event = None
+            self.btn.set_sensitive(True)
+            self.btn.set_icon_name(ICON_IDLE)
+            self.btn.set_tooltip_text(TIP_IDLE)
+            self.btn.remove_css_class("recording")
+            if error:
+                self.notify_send("Recording failed", error, "dialog-error")
+            elif files:
+                self.notify_send("Recording saved", "\n".join(files), "media-record")
+
+        def on_disable(self) -> None:
+            """Stop a running recording so its file is closed properly."""
+            if self.popover is not None:
+                self.popover.unparent()
+                self.popover = None
+            if self.stop_event is not None:
+                self.stop_event.set()
+
+    return ScreenRecorderPlugin
