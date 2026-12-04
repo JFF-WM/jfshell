@@ -27,12 +27,14 @@ def get_plugin_class():
     import os
     from typing import Any, Dict, Optional, Tuple
 
-    from gi.repository import Gio
+    from gi.repository import Gio, Pango
     from src.plugins.core._base import BasePlugin
 
     class FocusedAppIconPlugin(BasePlugin):
         """
         Icon of the focused window's app.
+
+        Shows the icon and, next to it, the name of the focused app.
 
         Flow: focus related events from the event manager only schedule a short
         debounced refresh. The refresh asks jff for the focused window on a worker
@@ -53,7 +55,9 @@ def get_plugin_class():
 
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
+            self.box: Any = None
             self.image: Any = None
+            self.label: Any = None
             self._subscribed: list = []
             self._generation = 0
             self._refresh_source = 0
@@ -73,6 +77,34 @@ def get_plugin_class():
             except (TypeError, ValueError):
                 size = 18
             self.icon_size = max(size, 8)
+            self.show_name = bool(
+                self.get_plugin_setting_add_hint(
+                    ["show_name"], True, "Show the app name next to its icon."
+                )
+            )
+            try:
+                chars = int(
+                    float(
+                        self.get_plugin_setting_add_hint(
+                            ["max_name_chars"],
+                            24,
+                            "Longest app name shown, in characters; longer ones end in '...'.",
+                        )
+                    )
+                )
+            except (TypeError, ValueError):
+                chars = 24
+            self.max_name_chars = max(chars, 4)
+            source = self.get_plugin_setting_add_hint(
+                ["name_source"],
+                "app_id",
+                "Where the shown name comes from: 'app_id' builds a short name from "
+                "the window's app id (firefox -> Firefox), 'desktop' uses the longer "
+                "name of its desktop entry (Firefox Web Browser).",
+            )
+            self.name_source = (
+                "desktop" if str(source).strip().lower() == "desktop" else "app_id"
+            )
 
         # ---------------------------------------------------------- lifecycle
         def on_start(self) -> None:
@@ -80,17 +112,38 @@ def get_plugin_class():
             image.add_css_class("focused-app-icon")
             image.set_pixel_size(self.icon_size)
             image.set_valign(self.gtk.Align.CENTER)
-            image.set_margin_start(6)
-            image.set_margin_end(6)
-            # The buttons next to this icon get padding-top 5px / padding-bottom 1px
+
+            label = self.gtk.Label()
+            label.add_css_class("focused-app-name")
+            label.set_valign(self.gtk.Align.CENTER)
+            label.set_xalign(0.0)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            label.set_max_width_chars(self.max_name_chars)
+            label.set_visible(self.show_name)
+
+            box = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=6)
+            box.add_css_class("focused-app")
+            box.set_valign(self.gtk.Align.CENTER)
+            box.set_margin_start(6)
+            box.set_margin_end(6)
+            # The buttons next to this box get padding-top 5px / padding-bottom 1px
             # from top-panel.css (panel-fit-keep), which seats their content 2px below
-            # the middle. A margin of twice that moves the centered icon down by 2px.
-            image.set_margin_top(self.TOP_OFFSET)
+            # the middle. A margin of twice that moves the centered box down by 2px.
+            box.set_margin_top(self.TOP_OFFSET)
+            box.append(image)
+            box.append(label)
             # Nothing is shown until a window has focus: no empty gap in the panel.
-            image.set_visible(False)
-            image.connect("map", self._center_in_panel)
+            box.set_visible(False)
+            box.connect("map", self._center_in_panel)
+            self.box = box
             self.image = image
-            self.main_widget = (image, "append")
+            self.label = label
+            self.main_widget = (box, "append")
+
+            try:
+                self.plugins["css_generator"].install_css("focused_app_icon.css")
+            except Exception as e:
+                self.logger.error(f"focused_app_icon: could not install CSS: {e}")
 
             manager = self.plugins.get("event_manager")
             if manager:
@@ -138,15 +191,15 @@ def get_plugin_class():
 
         # ----------------------------------------------------------- applying
         def _apply_window(self, generation: int, window: Optional[dict]) -> bool:
-            """GTK thread: shows the icon of ``window`` or hides the widget."""
-            if generation != self._generation or self.image is None:
+            """GTK thread: shows the icon and name of ``window`` or hides the widget."""
+            if generation != self._generation or self.box is None:
                 return False
 
             app_id = self._clean_app_id(window)
             brought = self._brought_icon(window)
             if not app_id and not brought:
                 self._shown_key = None
-                self.image.set_visible(False)
+                self.box.set_visible(False)
                 return False
 
             key = (app_id, brought)
@@ -156,17 +209,20 @@ def get_plugin_class():
 
             icon, name = self._resolve(app_id, brought)
             self._set_icon(icon)
-            self.image.set_tooltip_text(name or None)
-            self.image.set_visible(True)
+            self.label.set_text(name)
+            # The name is already visible next to the icon; the tooltip is for when
+            # it is turned off.
+            self.box.set_tooltip_text(None if self.show_name else (name or None))
+            self.box.set_visible(True)
             return False
 
-        def _center_in_panel(self, image: Any) -> None:
+        def _center_in_panel(self, box: Any) -> None:
             """
             The loader puts every plugin in a FlowBox aligned to the top edge, which
-            pins an icon shorter than the panel to the top. Center that box instead
-            so the icon lines up with the Overview button and the menu text.
+            pins content shorter than the panel to the top. Center that box instead
+            so the icon and name line up with the Overview button and the menu text.
             """
-            flow = image.get_ancestor(self.gtk.FlowBox)
+            flow = box.get_ancestor(self.gtk.FlowBox)
             if flow is not None:
                 flow.set_valign(self.gtk.Align.CENTER)
 
@@ -206,6 +262,17 @@ def get_plugin_class():
             return ""
 
         @staticmethod
+        def _short_name(app_id: str) -> str:
+            """
+            Short app name from an app id: the last part of a reverse-DNS id, with
+            ``-`` and ``_`` as spaces, capitalized when the id is all lowercase.
+            ``firefox`` -> ``Firefox``, ``org.gnome.Nautilus`` -> ``Nautilus``,
+            ``google-chrome`` -> ``Google Chrome``. Mixed case ids are kept as is.
+            """
+            name = app_id.rsplit(".", 1)[-1].replace("-", " ").replace("_", " ").strip()
+            return name.title() if name.islower() else name
+
+        @staticmethod
         def _gicon_to_str(gicon: Any) -> str:
             if isinstance(gicon, Gio.ThemedIcon):
                 names = gicon.get_names()
@@ -234,11 +301,13 @@ def get_plugin_class():
                 return cached
 
             icon = ""
-            name = app_id
+            name = ""
             info = self._desktop_info(app_id) if app_id else None
             if info is not None:
                 icon = self._gicon_to_str(info.get_icon())
-                name = info.get_display_name() or app_id
+                if self.name_source == "desktop":
+                    name = info.get_display_name() or ""
+            name = name or self._short_name(app_id)
             if not icon:
                 icon = brought
             if not icon and app_id:
