@@ -28,3 +28,4 @@ tldextract
 pyamdgpuinfo
 pulsectl
 holidays
+pyudev
