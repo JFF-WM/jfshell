@@ -29,14 +29,20 @@ def get_plugin_class():
     import shutil
     import gc
 
-    gi.require_version("WebKit", "6.0")
     from src.plugins.core._base import BasePlugin
     from ._database import RecentAppsDatabase
     from ._scanner import AppScanner
     from ._menu import AppMenuHandler
     from ._remote_apps import RemoteApps
     from ._uninstall_window import FlatpakUninstallWindow
-    from ._browser import FlathubBrowser
+
+    # WebKit is optional: it only powers the Flathub Store window. Without it
+    # the launcher still loads and the Flathub Store button is left out.
+    try:
+        gi.require_version("WebKit", "6.0")
+        from ._browser import FlathubBrowser
+    except (ValueError, ImportError):
+        FlathubBrowser = None
 
     class AppLauncher(BasePlugin):
         """
@@ -48,6 +54,11 @@ def get_plugin_class():
             Initializes the launcher settings, scanner, database, menu handler and UI.
             """
             super().__init__(panel_instance)
+            if FlathubBrowser is None:
+                self.logger.warning(
+                    "AppLauncher: WebKit 6.0 is not available, "
+                    "the Flathub Store option is disabled."
+                )
 
         def on_start(self):
             """Triggered when the plugin starts. Initializes UI and database."""
@@ -366,7 +377,7 @@ def get_plugin_class():
                     if "jff Settings" in self.system_button_config
                     else "Settings"
                 )
-                if action_label == last_settings:
+                if action_label == last_settings and FlathubBrowser is not None:
                     f_btn = self.gtk.Button()
                     f_btn.add_css_class("app-launcher-sidebar-button")
                     self.gtk_helper.add_cursor_effect(f_btn)
@@ -483,6 +494,8 @@ def get_plugin_class():
 
         def on_flathub_store_clicked(self, _widget):
             """Callback for the Flathub Store sidebar button."""
+            if FlathubBrowser is None:
+                return
             # Initialize the window instance only when needed
             if not hasattr(self, "_flathub_win") or self._flathub_win is None:
                 self._flathub_win = FlathubBrowser(self)
