@@ -84,6 +84,8 @@ def get_plugin_class():
             self.audio_choices = [(NO_AUDIO, None)]
             self.window_choices = []
             self.window_pids = {}
+            self.audio_timer = False
+            self.reading_audio = False
             self.mode = MODE_SCREEN
             self.popover = None
             self.building = False
@@ -212,9 +214,70 @@ def get_plugin_class():
             self.popover.set_child(box)
             self.popover.set_parent(self.btn)
             # The button's tooltip would cover the popover.
-            self.popover.connect(
-                "notify::visible",
-                lambda popover, _: self.btn.set_has_tooltip(not popover.get_visible()),
+            self.popover.connect("notify::visible", self.on_popover_visible)
+
+        def on_popover_visible(self, popover, _) -> None:
+            """Hide the button's tooltip and keep the audio list fresh while open."""
+            visible = popover.get_visible()
+            self.btn.set_has_tooltip(not visible)
+            if visible and not self.needs_build and not self.audio_timer:
+                self.audio_timer = True
+                self.glib.timeout_add_seconds(1, self.refresh_audio)
+
+        def refresh_audio(self) -> bool:
+            """Timer (GTK thread): read the audio sources again while the popover is open."""
+            if self.popover is None or not self.popover.get_visible():
+                self.audio_timer = False
+                return False
+            if not self.reading_audio:
+                self.reading_audio = True
+                self.run_in_thread(self.reread_audio)
+            return True
+
+        def reread_audio(self) -> None:
+            """Worker thread: list the audio sources, then update the dropdown."""
+            audio = None
+            try:
+                audio = self.read_audio_choices()
+            finally:
+                self.schedule_in_gtk_thread(self.audio_reread, audio)
+
+        def audio_reread(self, audio) -> None:
+            """Show a changed list, keeping the selection if it is still there (GTK thread)."""
+            self.reading_audio = False
+            if audio is None or self.popover is None or audio == self.audio_choices:
+                return
+            picked = self.audio_dropdown.get_selected()
+            current = (
+                self.audio_choices[picked][1]
+                if picked < len(self.audio_choices)
+                else None
+            )
+            self.fill_audio(audio, current)
+
+        def read_audio_choices(self):
+            """Every audio entry: the devices and the applications that play now."""
+            try:
+                audio = list_audio_choices()
+            except Exception as err:
+                self.logger.error(
+                    f"Screen recorder could not list audio sources: {err}"
+                )
+                audio = [(NO_AUDIO, None)]
+            try:
+                audio = audio + list_app_choices()
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list applications: {err}")
+            return audio
+
+        def fill_audio(self, audio, wanted) -> None:
+            """Put ``audio`` in the dropdown and select ``wanted``, else no audio."""
+            self.audio_choices = audio
+            self.audio_names.splice(
+                0, self.audio_names.get_n_items(), [label for label, _ in audio]
+            )
+            self.audio_dropdown.set_selected(
+                next((i for i, (_, name) in enumerate(audio) if name == wanted), 0)
             )
 
         def make_dropdown(self, model):
@@ -364,17 +427,7 @@ def get_plugin_class():
             except Exception as err:
                 self.logger.error(f"Screen recorder could not list windows: {err}")
                 windows = []
-            try:
-                audio = list_audio_choices()
-            except Exception as err:
-                self.logger.error(
-                    f"Screen recorder could not list audio sources: {err}"
-                )
-                audio = [(NO_AUDIO, None)]
-            try:
-                audio = audio + list_app_choices()
-            except Exception as err:
-                self.logger.error(f"Screen recorder could not list applications: {err}")
+            audio = self.read_audio_choices()
             self.schedule_in_gtk_thread(self.show_popover, names, audio, windows, pids)
 
         def show_popover(self, names, audio, windows=None, pids=None) -> None:
@@ -401,18 +454,12 @@ def get_plugin_class():
             self.window_pids = pids or {}
             self.window_dropdown.set_selected(0)
             self.show_mode()
-            self.audio_choices = audio
-            self.audio_names.splice(
-                0, self.audio_names.get_n_items(), [label for label, _ in audio]
-            )
             wanted = (
                 self.selected_audio
                 if self.audio_remembered
                 else default_audio(self.audio_default, audio)
             )
-            self.audio_dropdown.set_selected(
-                next((i for i, (_, name) in enumerate(audio) if name == wanted), 0)
-            )
+            self.fill_audio(audio, wanted)
             self.suggest_window_audio()
             self.popover.popup()
 
