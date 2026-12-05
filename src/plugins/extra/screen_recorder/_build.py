@@ -6,13 +6,20 @@ installed into the user's jfshell data folder, never system-wide, where
 ``find_helper`` looks for it after PATH. ``_session`` does not know any of this.
 """
 
+import hashlib
 import os
 import shlex
 import shutil
 import subprocess
 from typing import Callable, List, Optional
 
-from ._recording import HELPER_NAME, RecorderError, data_home, local_encoder_path
+from ._recording import (
+    HELPER_NAME,
+    RecorderError,
+    data_home,
+    find_helper,
+    local_encoder_path,
+)
 
 SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
 SOURCE_FILES = ("desktop-encode.c", "Makefile")
@@ -37,6 +44,57 @@ def build_dir() -> str:
     """The folder the source is built in: ``$XDG_CACHE_HOME/jfshell/screen-recorder-build``."""
     base = os.environ.get("XDG_CACHE_HOME") or "~/.cache"
     return os.path.join(os.path.expanduser(base), "jfshell", "screen-recorder-build")
+
+
+def source_digest(source_dir: str = SOURCE_DIR) -> Optional[str]:
+    """SHA-256 over the helper's source files, None when one can't be read."""
+    digest = hashlib.sha256()
+    try:
+        for name in SOURCE_FILES:
+            with open(os.path.join(source_dir, name), "rb") as f:
+                data = f.read()
+            digest.update(f"{name} {len(data)}\n".encode() + data)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def stamp_path(prefix: Optional[str] = None) -> str:
+    """The file next to the built helper that says which source it came from."""
+    return local_encoder_path(prefix) + ".sha256"
+
+
+def current_helper(
+    prefix: Optional[str] = None, source_dir: str = SOURCE_DIR
+) -> Optional[str]:
+    """The helper the plugin built, only when it matches the source it ships now.
+
+    Args:
+        prefix: Install prefix, the jfshell data folder when omitted.
+        source_dir: Folder holding ``desktop-encode.c`` and the ``Makefile``.
+
+    Returns:
+        The path of the helper, None when it has to be built (again).
+    """
+    built = local_encoder_path(prefix)
+    wanted = source_digest(source_dir)
+    if wanted is None or not os.access(built, os.X_OK):
+        return None
+    try:
+        with open(stamp_path(prefix), encoding="ascii") as f:
+            found = f.read().strip()
+    except (OSError, UnicodeError):
+        return None
+    return built if found == wanted else None
+
+
+def usable_helper(
+    prefix: Optional[str] = None,
+    source_dir: str = SOURCE_DIR,
+    which: Optional[Callable[[str], Optional[str]]] = None,
+) -> Optional[str]:
+    """The helper to record with: the up to date one, else any that can be found."""
+    return current_helper(prefix, source_dir) or find_helper(which, prefix)
 
 
 def missing_requirements(
@@ -124,6 +182,12 @@ def build_encoder(
     built = local_encoder_path(prefix)
     if not os.access(built, os.X_OK):
         raise RecorderError(f"the build finished but {HELPER_NAME} is not at {built}")
+    digest = source_digest(source_dir)
+    try:
+        with open(stamp_path(prefix), "w", encoding="ascii") as f:
+            f.write(f"{digest}\n")
+    except OSError as err:
+        raise RecorderError(f"can't write {stamp_path(prefix)}: {err}") from None
     shutil.rmtree(work, ignore_errors=True)
     return built
 

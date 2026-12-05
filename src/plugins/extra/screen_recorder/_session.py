@@ -624,8 +624,8 @@ class DesktopRecorder:
             why = reply.removeprefix("ERR ").strip()
             if crop and why == "bad setup message":
                 why = (
-                    "jff-desktop-encode is too old to record a region, "
-                    "build and install it again"
+                    "jff-desktop-encode is too old to record a region and could "
+                    "not be updated, see the panel log"
                 )
             raise RecorderError(why)
         self.segment_started = time.monotonic()
