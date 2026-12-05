@@ -28,6 +28,7 @@ def get_plugin_class():
 
     from gi.repository import Pango
     from src.plugins.core._base import BasePlugin
+    from ._app_audio import APP_PREFIX, AppCapture, list_app_choices, window_audio
     from ._audio import NO_AUDIO, default_audio, list_audio_choices
     from ._build import (
         INSTALL_HINT,
@@ -82,6 +83,7 @@ def get_plugin_class():
             self.audio_default = ""
             self.audio_choices = [(NO_AUDIO, None)]
             self.window_choices = []
+            self.window_pids = {}
             self.mode = MODE_SCREEN
             self.popover = None
             self.building = False
@@ -285,6 +287,7 @@ def get_plugin_class():
             self.dropdown = self.make_dropdown(self.choices)
             self.window_names = self.gtk.StringList.new([NO_WINDOWS])
             self.window_dropdown = self.make_dropdown(self.window_names)
+            self.window_dropdown.connect("notify::selected", self.suggest_window_audio)
             self.audio_names = self.gtk.StringList.new([NO_AUDIO])
             self.audio_dropdown = self.make_dropdown(self.audio_names)
             hint = self.gtk.Label(
@@ -322,6 +325,20 @@ def get_plugin_class():
             if button.get_active():
                 self.mode = mode
                 self.show_mode()
+                self.suggest_window_audio()
+
+        def suggest_window_audio(self, *_) -> None:
+            """In window mode, select the audio of the window's application if it has any."""
+            if self.mode != MODE_WINDOW:
+                return
+            picked = self.window_dropdown.get_selected()
+            if picked >= len(self.window_choices):
+                return
+            pid = self.window_pids.get(self.window_choices[picked][1])
+            wanted = window_audio(pid, self.audio_choices)
+            for index, (_, name) in enumerate(self.audio_choices):
+                if wanted is not None and name == wanted:
+                    self.audio_dropdown.set_selected(index)
 
         def show_mode(self) -> None:
             """Show the option of the current mode and name the start button after it."""
@@ -339,8 +356,11 @@ def get_plugin_class():
             except Exception as err:
                 self.logger.error(f"Screen recorder could not list outputs: {err}")
                 names = []
+            pids = {}
             try:
-                windows = build_window_choices(self.ipc.list_windows())
+                listed = self.ipc.list_windows() or []
+                windows = build_window_choices(listed)
+                pids = {str(w.get("id")): w.get("pid") for w in listed}
             except Exception as err:
                 self.logger.error(f"Screen recorder could not list windows: {err}")
                 windows = []
@@ -351,9 +371,13 @@ def get_plugin_class():
                     f"Screen recorder could not list audio sources: {err}"
                 )
                 audio = [(NO_AUDIO, None)]
-            self.schedule_in_gtk_thread(self.show_popover, names, audio, windows)
+            try:
+                audio = audio + list_app_choices()
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list applications: {err}")
+            self.schedule_in_gtk_thread(self.show_popover, names, audio, windows, pids)
 
-        def show_popover(self, names, audio, windows=None) -> None:
+        def show_popover(self, names, audio, windows=None, pids=None) -> None:
             """Fill the dropdowns and open the popover (GTK thread).
 
             The window dropdown always starts on the first window: a window is not remembered.
@@ -374,6 +398,7 @@ def get_plugin_class():
                 self.window_names.get_n_items(),
                 [label for label, _ in self.window_choices] or [NO_WINDOWS],
             )
+            self.window_pids = pids or {}
             self.window_dropdown.set_selected(0)
             self.show_mode()
             self.audio_choices = audio
@@ -388,6 +413,7 @@ def get_plugin_class():
             self.audio_dropdown.set_selected(
                 next((i for i, (_, name) in enumerate(audio) if name == wanted), 0)
             )
+            self.suggest_window_audio()
             self.popover.popup()
 
         def on_start_clicked(self, *_) -> None:
@@ -586,8 +612,15 @@ def get_plugin_class():
             files = []
             error = None
             try:
-                recorder = DesktopRecorder(settings, self.logger, region)
-                files = recorder.run(stop_event)
+                if settings.audio and settings.audio.startswith(APP_PREFIX):
+                    with AppCapture(settings.audio, self.logger) as source:
+                        recorder = DesktopRecorder(
+                            replace(settings, audio=source), self.logger, region
+                        )
+                        files = recorder.run(stop_event)
+                else:
+                    recorder = DesktopRecorder(settings, self.logger, region)
+                    files = recorder.run(stop_event)
             except RecorderError as err:
                 error = str(err)
             except Exception as err:
