@@ -43,6 +43,8 @@ class RecordingSettings:
         codec: VAAPI encoder name, None to choose from the picture size.
         output: Name of the one monitor to record, None for every monitor.
         audio: PulseAudio / PipeWire source to record with the picture, None for none.
+        window: Id (as ``jff msg windows`` reports it) of the one window to record,
+            None for a monitor. A window wins over ``output``.
     """
 
     encoder: str
@@ -54,6 +56,7 @@ class RecordingSettings:
     codec: Optional[str] = None
     output: Optional[str] = None
     audio: Optional[str] = None
+    window: Optional[str] = None
 
 
 def build_settings(
@@ -66,6 +69,7 @@ def build_settings(
     codec: object,
     output: object = None,
     audio: object = None,
+    window: object = None,
 ) -> RecordingSettings:
     """Turn raw configuration values into validated recording settings.
 
@@ -79,6 +83,7 @@ def build_settings(
         codec: Encoder name; an empty value means automatic.
         output: Name of the one monitor to record; empty means every monitor.
         audio: Name of the audio source to record; empty means no audio.
+        window: Id of the one window to record; empty means no window.
 
     Returns:
         The settings.
@@ -106,6 +111,7 @@ def build_settings(
         codec=name or None,
         output=str(output).strip() or None if output else None,
         audio=str(audio).strip() or None if audio else None,
+        window=str(window).strip() or None if window not in (None, "") else None,
     )
 
 

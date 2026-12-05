@@ -240,3 +240,14 @@ def test_output_names_sorted_unique_and_without_blanks():
 def test_output_names_of_nothing_is_empty():
     assert output_names(None) == []
     assert output_names([]) == []
+
+
+def test_build_settings_window_is_none_for_no_window():
+    assert settings().window is None
+    assert settings(window="").window is None
+    assert settings(window=None).window is None
+
+
+def test_build_settings_keeps_the_chosen_window_id():
+    assert settings(window=" 42 ").window == "42"
+    assert settings(window=7).window == "7"

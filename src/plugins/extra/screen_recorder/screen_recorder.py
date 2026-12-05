@@ -1,8 +1,8 @@
 def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.screen_recorder"
     description = (
-        "Systray button that records the whole desktop to a video file on the "
-        "GPU. Needs the jff-desktop-encode helper: when it is not in PATH the "
+        "Systray button that records the whole desktop, one monitor or one window "
+        "to a video file on the GPU. Needs the jff-desktop-encode helper: when it is not in PATH the "
         "button offers to build it from the source that comes with the plugin."
     )
     container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
@@ -43,6 +43,7 @@ def get_plugin_class():
         output_path,
     )
     from ._session import DesktopRecorder
+    from ._windows import NO_WINDOW, build_window_choices
 
     ICON_IDLE = "media-record-symbolic"
     ICON_RECORDING = "media-playback-stop-symbolic"
@@ -53,7 +54,7 @@ def get_plugin_class():
     ALL_OUTPUTS = "All outputs"
 
     class ScreenRecorderPlugin(BasePlugin):
-        """Toggle button that records every monitor to one video file."""
+        """Toggle button that records every monitor, one monitor or one window to a video file."""
 
         def on_start(self):
             """Create the systray button and register the settings."""
@@ -64,6 +65,7 @@ def get_plugin_class():
             self.audio_remembered = False
             self.audio_default = ""
             self.audio_choices = [(NO_AUDIO, None)]
+            self.window_choices = [(NO_WINDOW, None)]
             self.popover = None
             self.building = False
             self.needs_build = find_helper() is None
@@ -185,9 +187,11 @@ def get_plugin_class():
                 )
 
         def build_popover(self) -> None:
-            """The popover that picks what to record: every output or one, and the audio."""
+            """The popover that picks what to record: every output or one, a window, and the audio."""
             self.choices = self.gtk.StringList.new([ALL_OUTPUTS])
             self.dropdown = self.gtk.DropDown.new(self.choices, None)
+            self.window_names = self.gtk.StringList.new([NO_WINDOW])
+            self.window_dropdown = self.gtk.DropDown.new(self.window_names, None)
             self.audio_names = self.gtk.StringList.new([NO_AUDIO])
             self.audio_dropdown = self.gtk.DropDown.new(self.audio_names, None)
             start = self.gtk.Button(label="Start recording")
@@ -198,6 +202,8 @@ def get_plugin_class():
                 getattr(box, f"set_margin_{margin}")(12)
             box.append(self.gtk.Label(label="Record", xalign=0))
             box.append(self.dropdown)
+            box.append(self.gtk.Label(label="Window", xalign=0))
+            box.append(self.window_dropdown)
             box.append(self.gtk.Label(label="Audio", xalign=0))
             box.append(self.audio_dropdown)
             box.append(start)
@@ -206,13 +212,18 @@ def get_plugin_class():
             self.popover.set_parent(self.btn)
 
         def fetch_outputs(self) -> None:
-            """Worker thread: ask jff for the monitors and the sound server for the
-            audio sources, then open the popover."""
+            """Worker thread: ask jff for the monitors and the windows and the sound
+            server for the audio sources, then open the popover."""
             try:
                 names = output_names(self.ipc.list_outputs())
             except Exception as err:
                 self.logger.error(f"Screen recorder could not list outputs: {err}")
                 names = []
+            try:
+                windows = build_window_choices(self.ipc.list_windows())
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list windows: {err}")
+                windows = [(NO_WINDOW, None)]
             try:
                 audio = list_audio_choices()
             except Exception as err:
@@ -220,10 +231,13 @@ def get_plugin_class():
                     f"Screen recorder could not list audio sources: {err}"
                 )
                 audio = [(NO_AUDIO, None)]
-            self.schedule_in_gtk_thread(self.show_popover, names, audio)
+            self.schedule_in_gtk_thread(self.show_popover, names, audio, windows)
 
-        def show_popover(self, names, audio) -> None:
-            """Fill the dropdowns and open the popover (GTK thread)."""
+        def show_popover(self, names, audio, windows=None) -> None:
+            """Fill the dropdowns and open the popover (GTK thread).
+
+            The window dropdown always starts on None: a window is not remembered.
+            """
             if self.recording:
                 return
             self.choices.splice(0, self.choices.get_n_items(), [ALL_OUTPUTS] + names)
@@ -233,6 +247,13 @@ def get_plugin_class():
                 else 0
             )
             self.dropdown.set_selected(index)
+            self.window_choices = windows or [(NO_WINDOW, None)]
+            self.window_names.splice(
+                0,
+                self.window_names.get_n_items(),
+                [label for label, _ in self.window_choices],
+            )
+            self.window_dropdown.set_selected(0)
             self.audio_choices = audio
             self.audio_names.splice(
                 0, self.audio_names.get_n_items(), [label for label, _ in audio]
@@ -248,7 +269,7 @@ def get_plugin_class():
             self.popover.popup()
 
         def on_start_clicked(self, *_) -> None:
-            """Start recording what the dropdown shows."""
+            """Start recording what the dropdowns show (a chosen window wins over the monitor)."""
             chosen = self.dropdown.get_selected()
             self.selected_output = (
                 None if chosen == 0 else self.choices.get_string(chosen)
@@ -260,8 +281,14 @@ def get_plugin_class():
                 else None
             )
             self.audio_remembered = True
+            picked = self.window_dropdown.get_selected()
+            window = (
+                self.window_choices[picked][1]
+                if picked < len(self.window_choices)
+                else None
+            )
             self.popover.popdown()
-            self.start_recording(self.selected_output, self.selected_audio)
+            self.start_recording(self.selected_output, self.selected_audio, window)
 
         def videos_dir(self) -> str:
             """The user's Videos folder, the home folder when there is none."""
@@ -270,12 +297,15 @@ def get_plugin_class():
             )
             return path or os.path.expanduser("~")
 
-        def read_settings(self, output=None, audio=None) -> RecordingSettings:
+        def read_settings(
+            self, output=None, audio=None, window=None
+        ) -> RecordingSettings:
             """Read the settings for a new recording.
 
             Args:
                 output: Name of the one monitor to record, None for every monitor.
                 audio: Name of the audio source to record, None for no audio.
+                window: Id of the one window to record, None for no window.
 
             Returns:
                 The settings, with the file named after the current time.
@@ -333,6 +363,7 @@ def get_plugin_class():
                 codec,
                 output,
                 audio,
+                window,
             )
 
         def on_clicked(self, *_):
@@ -346,13 +377,14 @@ def get_plugin_class():
                 return
             self.run_in_thread(self.fetch_outputs)
 
-        def start_recording(self, output, audio=None) -> None:
+        def start_recording(self, output, audio=None, window=None) -> None:
             """Start a recording of one monitor, or of every monitor when None.
 
             The sound of ``audio`` goes into the file too, when it is not None.
+            With a ``window`` id that window is recorded instead of the monitors.
             """
             try:
-                settings = self.read_settings(output, audio)
+                settings = self.read_settings(output, audio, window)
             except RecorderError as err:
                 self.notify_send("Screen recorder", str(err), "dialog-error")
                 return

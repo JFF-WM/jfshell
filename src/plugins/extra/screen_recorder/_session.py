@@ -1,6 +1,6 @@
 """One desktop recording: the compositor, the GPU buffers and the encoder helper.
 
-jff draws every monitor into a dmabuf allocated here (GBM) and
+jff draws every monitor (or the one window chosen) into a dmabuf allocated here (GBM) and
 ``jff-desktop-encode`` imports it into VAAPI and encodes it on the GPU. No pixel
 is copied by the CPU. The compositor side speaks the Wayland wire protocol
 directly, on a connection of its own, so it can run in a worker thread.
@@ -37,6 +37,10 @@ OPTION_PAINT_CURSORS = 1
 FAIL_REASONS = {0: "unknown", 1: "buffer_constraints", 2: "stopped"}
 DESKTOP_MANAGER = "ext_desktop_image_capture_source_manager_v1"
 OUTPUT_MANAGER = "ext_output_image_capture_source_manager_v1"
+WINDOW_MANAGER = "ext_foreign_toplevel_image_capture_source_manager_v1"
+TOPLEVEL_LIST = "ext_foreign_toplevel_list_v1"
+# jff names a window ``jff-<id>``, the id ``jff msg windows`` reports.
+WINDOW_PREFIX = "jff-"
 WL_OUTPUT = "wl_output"
 WL_OUTPUT_NAME_SINCE = 4
 COPY_MANAGER = "ext_image_copy_capture_manager_v1"
@@ -207,7 +211,7 @@ class Wire:
 
 
 class DesktopRecorder:
-    """Records the whole desktop to video files until told to stop."""
+    """Records the whole desktop, one monitor or one window to video files until told to stop."""
 
     def __init__(self, settings: RecordingSettings, logger: Any) -> None:
         """Prepare a recording.
@@ -246,6 +250,8 @@ class DesktopRecorder:
         self.failures = 0
         self.files: List[str] = []
         self.output_names: Dict[int, str] = {}
+        self.toplevels: Optional[int] = None
+        self.handles: Dict[int, Dict[str, Any]] = {}
         self.bind_log: List[str] = []
 
     def alloc(self) -> int:
@@ -319,12 +325,26 @@ class DesktopRecorder:
             self.globals.setdefault(interface, []).append((num, version))
         elif obj in self.output_names and opcode == 4:
             self.output_names[obj] = read_string(body, 0)[0]
+        elif obj == self.toplevels and opcode == 0:
+            (handle,) = struct.unpack_from("<I", body)
+            self.handles[handle] = {"identifier": "", "done": False, "closed": False}
+        elif obj in self.handles:
+            self.on_handle(self.handles[obj], opcode, body)
         elif opcode == 0 and obj in self.callbacks:
             self.done.add(obj)
         elif obj == self.session:
             self.on_session(opcode, body)
         elif obj == self.frame:
             self.on_frame(opcode, body)
+
+    def on_handle(self, info: Dict[str, Any], opcode: int, body: bytes) -> None:
+        """Handle an event of a window handle (only what a window is found by)."""
+        if opcode == 0:
+            info["closed"] = True
+        elif opcode == 1:
+            info["done"] = True
+        elif opcode == 4:
+            info["identifier"] = read_string(body, 0)[0]
 
     def on_session(self, opcode: int, body: bytes) -> None:
         """Handle an event of the capture session."""
@@ -356,15 +376,18 @@ class DesktopRecorder:
             self.frame_state = ("failed", FAIL_REASONS.get(reason, str(reason)))
 
     def connect(self) -> None:
-        """Open the connection and the capture session of the whole desktop."""
+        """Open the connection and the capture session of the desktop, a monitor or a window."""
         runtime = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
         display = os.environ.get("WAYLAND_DISPLAY", "wayland-0")
         path = display if os.path.isabs(display) else os.path.join(runtime, display)
         self.wire = Wire(path)
         self.send(DISPLAY, 1, u32(REGISTRY))
         self.roundtrip()
-        wanted = OUTPUT_MANAGER if self.settings.output else DESKTOP_MANAGER
-        for interface in (wanted, COPY_MANAGER):
+        if self.settings.window:
+            wanted = (TOPLEVEL_LIST, WINDOW_MANAGER)
+        else:
+            wanted = (OUTPUT_MANAGER if self.settings.output else DESKTOP_MANAGER,)
+        for interface in (*wanted, COPY_MANAGER):
             if interface not in self.globals:
                 raise RecorderError(f"the compositor does not advertise {interface}")
         if DMABUF_MANAGER in self.globals and self.globals[DMABUF_MANAGER][0][1] >= 2:
@@ -372,7 +395,12 @@ class DesktopRecorder:
         copy = self.bind(COPY_MANAGER, 1)
         # libwayland wants new ids in sequence: allocate `source` right before the
         # request that uses it, after every bind (find_output binds wl_outputs too).
-        if self.settings.output:
+        if self.settings.window:
+            handle = self.find_window(self.settings.window)
+            manager = self.bind(WINDOW_MANAGER, 1)
+            source = self.alloc()
+            self.send(manager, 0, u32(source, handle))
+        elif self.settings.output:
             output = self.find_output(self.settings.output)
             manager = self.bind(OUTPUT_MANAGER, 1)
             source = self.alloc()
@@ -382,7 +410,9 @@ class DesktopRecorder:
             source = self.alloc()
             self.send(manager, 0, u32(source))
         self.session = self.alloc()
-        options = OPTION_PAINT_CURSORS if self.settings.cursor else 0
+        # A window's picture has no cursor in it, so there is none to paint.
+        paint = self.settings.cursor and not self.settings.window
+        options = OPTION_PAINT_CURSORS if paint else 0
         self.send(copy, 0, u32(self.session, source, options))
         deadline = time.monotonic() + 5
         while not (self.configured or self.session_stopped):
@@ -390,7 +420,45 @@ class DesktopRecorder:
                 raise RecorderError("the session never told its buffer constraints")
             self.pump(0.25)
         if self.session_stopped:
+            if self.settings.window:
+                raise RecorderError(
+                    "the session was stopped at once (the window has nothing on "
+                    "screen yet, or was closed)"
+                )
             raise RecorderError("the session was stopped at once (no monitor is on?)")
+
+    def window_handle(self, window: str) -> Optional[int]:
+        """The handle of the open window with id ``window``, None when there is none.
+
+        Args:
+            window: Id as ``jff msg windows`` reports it.
+        """
+        wanted = WINDOW_PREFIX + window
+        for handle, info in self.handles.items():
+            if info["done"] and not info["closed"] and info["identifier"] == wanted:
+                return handle
+        return None
+
+    def find_window(self, window: str) -> int:
+        """Bind the toplevel list and find the handle of window ``window``.
+
+        Args:
+            window: Id as ``jff msg windows`` reports it.
+
+        Returns:
+            The object id of the window's handle.
+
+        Raises:
+            RecorderError: No open window has that id.
+        """
+        self.toplevels = self.bind(TOPLEVEL_LIST, 1)
+        # A handle's events end with ``done``, after the ``toplevel`` that made it.
+        for _ in range(3):
+            self.roundtrip()
+        handle = self.window_handle(window)
+        if handle is None:
+            raise RecorderError(f"no window with id {window} is open")
+        return handle
 
     def find_output(self, name: str) -> int:
         """Bind the wl_output of the monitor called ``name``.
@@ -441,6 +509,11 @@ class DesktopRecorder:
         assert self.size is not None
         width, height = self.size
         if self.dmabuf is None or self.dma_device is None:
+            if self.settings.window:
+                raise RecorderError(
+                    "jff offers no dmabuf for the window (is it the TTY backend, "
+                    "and does this jff offer dmabuf for window sources?)"
+                )
             raise RecorderError(
                 "jff offers no dmabuf for the desktop (is it the TTY backend?)"
             )
@@ -666,7 +739,7 @@ class DesktopRecorder:
         self.request_frame()
 
     def run(self, stop: threading.Event) -> List[str]:
-        """Record until ``stop`` is set or the last monitor goes away.
+        """Record until ``stop`` is set, the last monitor goes away or the window closes.
 
         Args:
             stop: Set it to end the recording.
