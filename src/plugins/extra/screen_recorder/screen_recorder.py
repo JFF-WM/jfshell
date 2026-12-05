@@ -1,8 +1,8 @@
 def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.screen_recorder"
     description = (
-        "Systray button that records the whole desktop, one monitor or one window "
-        "to a video file on the GPU. Needs the jff-desktop-encode helper: when it is not in PATH the "
+        "Systray button that records the whole desktop, one monitor, one window "
+        "or a region selected with slurp to a video file on the GPU. Needs the jff-desktop-encode helper: when it is not in PATH the "
         "button offers to build it from the source that comes with the plugin."
     )
     container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
@@ -23,6 +23,7 @@ def get_plugin_metadata(panel):
 def get_plugin_class():
     import os
     import threading
+    from dataclasses import replace
     from datetime import datetime
 
     from src.plugins.core._base import BasePlugin
@@ -42,6 +43,7 @@ def get_plugin_class():
         output_names,
         output_path,
     )
+    from ._region import find_slurp, select_region
     from ._session import DesktopRecorder
     from ._windows import NO_WINDOW, build_window_choices
 
@@ -54,7 +56,7 @@ def get_plugin_class():
     ALL_OUTPUTS = "All outputs"
 
     class ScreenRecorderPlugin(BasePlugin):
-        """Toggle button that records every monitor, one monitor or one window to a video file."""
+        """Toggle button that records every monitor, one monitor, a window or a region to a video file."""
 
         def on_start(self):
             """Create the systray button and register the settings."""
@@ -68,6 +70,7 @@ def get_plugin_class():
             self.window_choices = [(NO_WINDOW, None)]
             self.popover = None
             self.building = False
+            self.selecting = False
             self.needs_build = find_helper() is None
             self.btn = self.gtk.Button()
             self.btn.add_css_class("panel-button")
@@ -197,6 +200,11 @@ def get_plugin_class():
             start = self.gtk.Button(label="Start recording")
             start.add_css_class("suggested-action")
             start.connect("clicked", self.on_start_clicked)
+            region = self.gtk.Button(label="Record a region")
+            region.connect("clicked", self.on_region_clicked)
+            if find_slurp() is None:
+                region.set_sensitive(False)
+                region.set_tooltip_text("Install slurp to select a region")
             box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
             for margin in ("top", "bottom", "start", "end"):
                 getattr(box, f"set_margin_{margin}")(12)
@@ -207,6 +215,7 @@ def get_plugin_class():
             box.append(self.gtk.Label(label="Audio", xalign=0))
             box.append(self.audio_dropdown)
             box.append(start)
+            box.append(region)
             self.popover = self.gtk.Popover()
             self.popover.set_child(box)
             self.popover.set_parent(self.btn)
@@ -238,7 +247,7 @@ def get_plugin_class():
 
             The window dropdown always starts on None: a window is not remembered.
             """
-            if self.recording:
+            if self.recording or self.selecting:
                 return
             self.choices.splice(0, self.choices.get_n_items(), [ALL_OUTPUTS] + names)
             index = (
@@ -274,13 +283,7 @@ def get_plugin_class():
             self.selected_output = (
                 None if chosen == 0 else self.choices.get_string(chosen)
             )
-            index = self.audio_dropdown.get_selected()
-            self.selected_audio = (
-                self.audio_choices[index][1]
-                if index < len(self.audio_choices)
-                else None
-            )
-            self.audio_remembered = True
+            self.remember_audio()
             picked = self.window_dropdown.get_selected()
             window = (
                 self.window_choices[picked][1]
@@ -289,6 +292,68 @@ def get_plugin_class():
             )
             self.popover.popdown()
             self.start_recording(self.selected_output, self.selected_audio, window)
+
+        def remember_audio(self) -> None:
+            """Keep the audio source the dropdown shows for this and the next recording."""
+            index = self.audio_dropdown.get_selected()
+            self.selected_audio = (
+                self.audio_choices[index][1]
+                if index < len(self.audio_choices)
+                else None
+            )
+            self.audio_remembered = True
+
+        def on_region_clicked(self, *_) -> None:
+            """Select a region with slurp, then record it (the dropdowns above Audio are not used)."""
+            if self.recording or self.selecting:
+                return
+            self.remember_audio()
+            self.popover.popdown()
+            self.selecting = True
+            self.run_in_thread(self.pick_region)
+
+        def pick_region(self) -> None:
+            """Worker thread: run slurp and ask jff how big the selected monitor is."""
+            region = None
+            error = None
+            try:
+                slurp = find_slurp()
+                if slurp is None:
+                    raise RecorderError("slurp is not installed")
+                region = select_region(slurp)
+                if region is not None:
+                    outputs = self.ipc.list_outputs() or []
+                    geometry = next(
+                        (
+                            o["geometry"]
+                            for o in outputs
+                            if o.get("name") == region.output
+                        ),
+                        None,
+                    )
+                    if geometry is None:
+                        raise RecorderError(f"jff reports no monitor {region.output}")
+                    region = replace(
+                        region,
+                        output_width=int(geometry["width"]),
+                        output_height=int(geometry["height"]),
+                    )
+            except RecorderError as err:
+                error = str(err)
+            except Exception as err:
+                self.logger.exception("Screen recorder region selection crashed")
+                error = str(err)
+            self.schedule_in_gtk_thread(self.region_picked, region, error)
+
+        def region_picked(self, region, error) -> None:
+            """Start recording the selection, unless it was cancelled (GTK thread)."""
+            self.selecting = False
+            if self.popover is None:
+                return
+            if error:
+                self.notify_send("Screen recorder", error, "dialog-error")
+            elif region is not None:
+                self.start_recording(region.output, self.selected_audio, region=region)
 
         def videos_dir(self) -> str:
             """The user's Videos folder, the home folder when there is none."""
@@ -371,17 +436,20 @@ def get_plugin_class():
             if self.needs_build:
                 self.popover.popup()
                 return
+            if self.selecting:
+                return
             if self.recording:
                 self.btn.set_sensitive(False)
                 self.stop_event.set()
                 return
             self.run_in_thread(self.fetch_outputs)
 
-        def start_recording(self, output, audio=None, window=None) -> None:
+        def start_recording(self, output, audio=None, window=None, region=None) -> None:
             """Start a recording of one monitor, or of every monitor when None.
 
             The sound of ``audio`` goes into the file too, when it is not None.
             With a ``window`` id that window is recorded instead of the monitors.
+            With a ``region`` only that part of the monitor ``output`` is recorded.
             """
             try:
                 settings = self.read_settings(output, audio, window)
@@ -393,14 +461,15 @@ def get_plugin_class():
             self.btn.set_icon_name(ICON_RECORDING)
             self.btn.set_tooltip_text(TIP_RECORDING)
             self.btn.add_css_class("recording")
-            self.run_in_thread(self.record, settings, self.stop_event)
+            self.run_in_thread(self.record, settings, self.stop_event, region)
 
-        def record(self, settings: RecordingSettings, stop_event) -> None:
+        def record(self, settings: RecordingSettings, stop_event, region=None) -> None:
             """Worker thread: record until stopped, then report on the GTK thread."""
             files = []
             error = None
             try:
-                files = DesktopRecorder(settings, self.logger).run(stop_event)
+                recorder = DesktopRecorder(settings, self.logger, region)
+                files = recorder.run(stop_event)
             except RecorderError as err:
                 error = str(err)
             except Exception as err:

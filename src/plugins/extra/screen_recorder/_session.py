@@ -31,6 +31,7 @@ from ._recording import (
     string,
     u32,
 )
+from ._region import Region, region_pixels
 
 DISPLAY, REGISTRY = 1, 2
 OPTION_PAINT_CURSORS = 1
@@ -213,14 +214,21 @@ class Wire:
 class DesktopRecorder:
     """Records the whole desktop, one monitor or one window to video files until told to stop."""
 
-    def __init__(self, settings: RecordingSettings, logger: Any) -> None:
+    def __init__(
+        self,
+        settings: RecordingSettings,
+        logger: Any,
+        region: Optional[Region] = None,
+    ) -> None:
         """Prepare a recording.
 
         Args:
             settings: What to record and how.
             logger: Object with ``info``.
+            region: Only record this part of the monitor ``settings.output``.
         """
         self.settings = settings
+        self.region = region
         self.logger = logger
         self.wire: Optional[Wire] = None
         self.next_id = 3
@@ -574,7 +582,9 @@ class DesktopRecorder:
         """Start ``jff-desktop-encode`` for the current picture and hand it the buffers."""
         assert self.size is not None and self.gbm is not None
         assert self.dma_fourcc is not None
-        codec = gpu_codec(self.settings.codec, self.size)
+        crop = region_pixels(self.region, self.size) if self.region else None
+        picture = crop[2:] if crop else self.size
+        codec = gpu_codec(self.settings.codec, picture)
         if codec is None:
             raise RecorderError(f"codec {self.settings.codec} has no VAAPI encoder")
         first = self.buffers[0]
@@ -591,6 +601,7 @@ class DesktopRecorder:
             self.gbm.node,
             out,
             self.settings.audio or "",
+            crop,
         )
         parent, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         try:
@@ -610,13 +621,19 @@ class DesktopRecorder:
         self.files.append(out)
         reply = self.helper_reply("starting the GPU encoder")
         if not reply.startswith("OK"):
-            raise RecorderError(reply.removeprefix("ERR ").strip())
+            why = reply.removeprefix("ERR ").strip()
+            if crop and why == "bad setup message":
+                why = (
+                    "jff-desktop-encode is too old to record a region, "
+                    "build and install it again"
+                )
+            raise RecorderError(why)
         self.segment_started = time.monotonic()
         self.logger.info(
             "Recording %dx%d at %s fps to %s (GPU: %s%s)"
             % (
-                self.size[0],
-                self.size[1],
+                picture[0],
+                picture[1],
                 self.settings.fps,
                 out,
                 codec,

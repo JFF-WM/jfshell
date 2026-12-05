@@ -16,6 +16,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 HELPER_NAME = "jff-desktop-encode"
 HELPER_MAGIC = 0x4A464631
 MSG_SETUP, MSG_FRAME, MSG_STOP = 1, 2, 3
+# A setup with a crop rectangle after it. A helper too old for it refuses the kind.
+MSG_SETUP_REGION = 4
+CROP_FORMAT = "<4I"
 SETUP_FORMAT = "<9IQ4I4I32s128s1024s256s"
 FRAME_FORMAT = "<IIQ"
 
@@ -271,6 +274,7 @@ def pack_setup(
     node: str,
     out_file: str,
     audio: str = "",
+    crop: Optional[Tuple[int, int, int, int]] = None,
 ) -> bytes:
     """Build the setup message for ``jff-desktop-encode``.
 
@@ -286,6 +290,7 @@ def pack_setup(
         node: Render node the buffers live on.
         out_file: File the helper writes.
         audio: Audio source the helper records into the file, empty for none.
+        crop: (x, y, width, height) of the only part to encode, None for all.
 
     Returns:
         The message.
@@ -307,9 +312,9 @@ def pack_setup(
             raise RecorderError(f"the {name} is too long to send to the encoder")
         texts.append(raw)
     padded = list(layout) + [(0, 0)] * (4 - len(layout))
-    return struct.pack(
+    message = struct.pack(
         SETUP_FORMAT,
-        MSG_SETUP,
+        MSG_SETUP if crop is None else MSG_SETUP_REGION,
         HELPER_MAGIC,
         size[0],
         size[1],
@@ -323,6 +328,7 @@ def pack_setup(
         *[stride for _, stride in padded],
         *texts,
     )
+    return message if crop is None else message + struct.pack(CROP_FORMAT, *crop)
 
 
 def pack_frame(kind: int, index: int, micros: int) -> bytes:

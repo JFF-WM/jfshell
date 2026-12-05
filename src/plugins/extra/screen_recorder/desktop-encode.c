@@ -25,8 +25,8 @@
  * Audio (optional): when the setup message names a PulseAudio / PipeWire source
  * (a device name, "default", or "<sink>.monitor" for the sound of the desktop),
  * a second thread reads it with ffmpeg's pulse input, encodes it to AAC and
- * writes it to the same file. The first sample is placed on the same clock as the
- * frames (the time of the setup reply is the time zero of both).
+ * writes it to the same file. The first sample is placed on the same clock as
+ * the frames (the time of the setup reply is the time zero of both).
  */
 
 #define _GNU_SOURCE
@@ -34,6 +34,7 @@
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,6 +68,8 @@
 #define MSG_SETUP 1u
 #define MSG_FRAME 2u
 #define MSG_STOP 3u
+#define MSG_SETUP_REGION                                                       \
+  4u /* a setup message that ends with a crop rectangle */
 #define FOURCC_ARGB8888 0x34325241u /* "AR24" */
 
 /* Keep in step with SETUP_FORMAT and FRAME_FORMAT in desktop-record.py. */
@@ -75,6 +78,9 @@ struct __attribute__((packed)) setup_msg {
   uint64_t modifier;
   uint32_t offsets[4], pitches[4];
   char codec[32], device[128], out[1024], audio[256];
+  /* x, y, width, height of the part to encode, only sent with MSG_SETUP_REGION.
+   */
+  uint32_t crop[4];
 };
 
 struct __attribute__((packed)) frame_msg {
@@ -96,17 +102,17 @@ struct ctx {
   AVStream *st;
 
   /* Audio, only when s.audio is not empty. */
-  AVFormatContext *aic;     /* the pulse input */
-  AVCodecContext *aenc;     /* AAC */
+  AVFormatContext *aic; /* the pulse input */
+  AVCodecContext *aenc; /* AAC */
   AVStream *ast;
-  SwrContext *swr;          /* s16 -> fltp */
-  AVAudioFifo *afifo;       /* whole encoder frames out of the resampler's chunks */
+  SwrContext *swr;    /* s16 -> fltp */
+  AVAudioFifo *afifo; /* whole encoder frames out of the resampler's chunks */
   pthread_t athread;
   int athread_started;
   atomic_int astop;
-  int64_t t0_wall_us;       /* wall clock (av_gettime) at time zero of the file */
-  int64_t apts;             /* pts of the next audio sample, in 1/sample_rate */
-  pthread_mutex_t wlock;    /* the muxer is used by two threads */
+  int64_t t0_wall_us;    /* wall clock (av_gettime) at time zero of the file */
+  int64_t apts;          /* pts of the next audio sample, in 1/sample_rate */
+  pthread_mutex_t wlock; /* the muxer is used by two threads */
 };
 
 static char errbuf[512];
@@ -137,7 +143,9 @@ static int recv_setup(int sock, struct setup_msg *s, int *fds, int *nfds) {
   m.msg_control = ctl;
   m.msg_controllen = sizeof ctl;
   ssize_t n = recvmsg(sock, &m, MSG_CMSG_CLOEXEC);
-  if (n != (ssize_t)sizeof *s)
+  ssize_t plain = (ssize_t)offsetof(struct setup_msg, crop);
+  if (!(n == plain && s->kind == MSG_SETUP) &&
+      !(n == (ssize_t)sizeof *s && s->kind == MSG_SETUP_REGION))
     return -1;
   *nfds = 0;
   for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c)) {
@@ -230,14 +238,25 @@ static int build_graph(struct ctx *c) {
   if (r < 0)
     return fail("buffer sink", r);
 
+  /* The crop only marks the part of the VAAPI surface that scale_vaapi reads.
+   * The link keeps the full size, so the size of the output has to be spelled
+   * out. */
+  char crop[96] = "", size[64] = "w=trunc(iw/2)*2:h=trunc(ih/2)*2";
+  if (c->s.kind == MSG_SETUP_REGION) {
+    snprintf(crop, sizeof crop, "crop=w=%u:h=%u:x=%u:y=%u,", c->s.crop[2],
+             c->s.crop[3], c->s.crop[0], c->s.crop[1]);
+    snprintf(size, sizeof size, "w=%u:h=%u", c->s.crop[2] & ~1u,
+             c->s.crop[3] & ~1u);
+  }
+
   /* start_time=0: a first frame that arrives late is held back to the start of
    * the file. */
   snprintf(desc, sizeof desc,
-           "hwmap=derive_device=vaapi,"
-           "scale_vaapi=w=trunc(iw/2)*2:h=trunc(ih/2)*2:format=nv12:"
+           "hwmap=derive_device=vaapi,%s"
+           "scale_vaapi=%s:format=nv12:"
            "out_color_matrix=bt709:out_range=tv,"
            "fps=fps=%u:start_time=0",
-           c->s.fps);
+           crop, size, c->s.fps);
 
   AVFilterInOut *outputs = avfilter_inout_alloc();
   AVFilterInOut *inputs = avfilter_inout_alloc();
@@ -264,7 +283,8 @@ static int build_graph(struct ctx *c) {
   return 0;
 }
 
-/* ---- audio ---------------------------------------------------------------- */
+/* ---- audio ----------------------------------------------------------------
+ */
 
 /* Open the source and the AAC encoder and add the audio stream. Called before
  * the file header is written. */
@@ -316,8 +336,8 @@ static int open_audio(struct ctx *c) {
 
   AVChannelLayout in = {0};
   av_channel_layout_default(&in, nch);
-  r = swr_alloc_set_opts2(&c->swr, &c->aenc->ch_layout, AV_SAMPLE_FMT_FLTP, rate,
-                          &in, AV_SAMPLE_FMT_S16, rate, 0, NULL);
+  r = swr_alloc_set_opts2(&c->swr, &c->aenc->ch_layout, AV_SAMPLE_FMT_FLTP,
+                          rate, &in, AV_SAMPLE_FMT_S16, rate, 0, NULL);
   av_channel_layout_uninit(&in);
   if (r < 0 || (r = swr_init(c->swr)) < 0)
     return fail("audio resampler", r);
@@ -350,7 +370,8 @@ static int audio_encode(struct ctx *c, AVFrame *f) {
   return (r == AVERROR(EAGAIN) || r == AVERROR_EOF) ? 0 : -1;
 }
 
-/* Encode every whole frame the fifo holds; with `all`, the last short one too. */
+/* Encode every whole frame the fifo holds, with `all`, the last short one too.
+ */
 static int audio_encode_fifo(struct ctx *c, int all) {
   int size = c->aenc->frame_size;
   while (av_audio_fifo_size(c->afifo) >= size ||
@@ -378,7 +399,7 @@ static int audio_encode_fifo(struct ctx *c, int all) {
   return 0;
 }
 
-/* `n` interleaved s16 samples (per channel) into the fifo; NULL, 0 drains the
+/* `n` interleaved s16 samples (per channel) into the fifo, NULL, 0 drains the
  * resampler. */
 static int audio_push(struct ctx *c, const uint8_t *data, int n) {
   int nch = c->aenc->ch_layout.nb_channels;
@@ -386,8 +407,8 @@ static int audio_push(struct ctx *c, const uint8_t *data, int n) {
   if (max <= 0)
     return 0;
   uint8_t **out = NULL;
-  if (av_samples_alloc_array_and_samples(&out, NULL, nch, max, AV_SAMPLE_FMT_FLTP,
-                                         0) < 0)
+  if (av_samples_alloc_array_and_samples(&out, NULL, nch, max,
+                                         AV_SAMPLE_FMT_FLTP, 0) < 0)
     return -1;
   const uint8_t *in[1] = {data};
   int got = swr_convert(c->swr, out, max, data ? in : NULL, n);
@@ -397,8 +418,8 @@ static int audio_push(struct ctx *c, const uint8_t *data, int n) {
   return r < 0 ? -1 : audio_encode_fifo(c, 0);
 }
 
-/* Reads the source until astop is set (or the source goes away), then flushes. A
- * source that fails halfway leaves a video that goes on without sound. */
+/* Reads the source until astop is set (or the source goes away), then flushes.
+ * A source that fails halfway leaves a video that goes on without sound. */
 static void *audio_thread(void *arg) {
   struct ctx *c = arg;
   int nch = c->aenc->ch_layout.nb_channels;
@@ -579,7 +600,8 @@ static int drain(struct ctx *c) {
 
 static int finish(struct ctx *c, int64_t end_us) {
   int r;
-  /* The sound ends here; its last packets are in the file before the video's. */
+  /* The sound ends here, its last packets are in the file before the video's.
+   */
   stop_audio(c);
   /* The last picture is held until the time of the stop, so a still screen at
    * the end is not cut off. */
@@ -605,9 +627,13 @@ int main(int argc, char **argv) {
   c.sock = atoi(argv[1]);
   av_log_set_level(AV_LOG_ERROR);
 
-  if (recv_setup(c.sock, &c.s, c.fds, &nfds) < 0 || c.s.kind != MSG_SETUP ||
-      c.s.magic != MAGIC || nfds != (int)c.s.nbufs || nfds < 1 ||
-      c.s.nplanes < 1 || c.s.nplanes > 4 || c.s.fps < 1) {
+  if (recv_setup(c.sock, &c.s, c.fds, &nfds) < 0 || c.s.magic != MAGIC ||
+      nfds != (int)c.s.nbufs || nfds < 1 || c.s.nplanes < 1 ||
+      c.s.nplanes > 4 || c.s.fps < 1 ||
+      (c.s.kind == MSG_SETUP_REGION &&
+       (c.s.crop[2] < 2 || c.s.crop[3] < 2 || c.s.crop[2] > c.s.width ||
+        c.s.crop[3] > c.s.height || c.s.crop[0] > c.s.width - c.s.crop[2] ||
+        c.s.crop[1] > c.s.height - c.s.crop[3]))) {
     reply(c.sock, "ERR bad setup message\n");
     return 1;
   }
