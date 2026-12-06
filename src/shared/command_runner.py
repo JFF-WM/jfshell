@@ -1,5 +1,6 @@
 import os
 import asyncio
+import shlex
 import subprocess
 import psutil
 from typing import List, Optional, Tuple
@@ -176,7 +177,7 @@ class CommandRunner:
         Opens a URL in the default web browser without blocking the UI.
         """
         try:
-            self.run(f"xdg-open '{url}'")
+            self.run(f"xdg-open {shlex.quote(url)}")
         except Exception as e:
             self.logger.error(
                 error=e,

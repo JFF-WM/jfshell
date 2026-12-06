@@ -46,6 +46,8 @@ def get_plugin_class():
         output_path,
     )
     from ._region import find_slurp, select_region
+    from ._saved import TITLE as SAVED_TITLE
+    from ._saved import SavedNotifier, body as saved_body
     from ._session import DesktopRecorder
     from ._windows import build_window_choices
 
@@ -86,6 +88,7 @@ def get_plugin_class():
             self.window_pids = {}
             self.audio_timer = False
             self.reading_audio = False
+            self.saved = SavedNotifier(self.logger)
             self.mode = MODE_SCREEN
             self.popover = None
             self.building = False
@@ -686,10 +689,25 @@ def get_plugin_class():
             if error:
                 self.notify_send("Recording failed", error, "dialog-error")
             elif files:
-                self.notify_send("Recording saved", "\n".join(files), "media-record")
+                self.notify_saved(files)
+            else:
+                self.logger.warning("Screen recorder: stopped without writing a file")
+                self.notify_send(
+                    "Screen recorder", "Nothing was recorded.", "dialog-warning"
+                )
+
+        def notify_saved(self, files) -> None:
+            """Say where the recording is; clicking the notification opens the folder."""
+            self.logger.info(f"Screen recorder: saved {', '.join(files)}")
+            try:
+                self.saved.send(files)
+            except Exception as err:
+                self.logger.error(f"Screen recorder: notification failed: {err}")
+                self.notify_send(SAVED_TITLE, saved_body(files), "media-record")
 
         def on_disable(self) -> None:
             """Stop a running recording so its file is closed properly."""
+            self.saved.close()
             if self.popover is not None:
                 self.popover.unparent()
                 self.popover = None

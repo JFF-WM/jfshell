@@ -206,3 +206,21 @@ popover.dock-preview > contents {
 .dock-preview-close:hover {
   background-color: #e5484d;
 }
+
+.dock-preview-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  color: var(--theme-status-accent, #3584e4);
+  background-color: rgba(53, 132, 228, 0.18);
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 18%,
+    transparent
+  );
+}
+
+.dock-preview-card.in-container .dock-preview-picture {
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--theme-status-accent, #3584e4) 55%, transparent);
+}

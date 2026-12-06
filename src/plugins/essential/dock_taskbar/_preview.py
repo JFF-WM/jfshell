@@ -8,12 +8,15 @@ frames per second (a frame is skipped while the previous one is still being
 fetched, so a slow compositor lowers the rate instead of piling up requests).
 All IPC and image decoding runs on worker threads, so hovering never blocks
 the panel. When jff cannot draw a window, its card shows the app icon instead.
+A card of a window that is in a jff container carries a badge with the name of
+the container (or "Container") and how many windows it holds, so two windows of
+one app, one in a container and one outside, can be told apart.
 """
 
 import os
 import time
 
-from ._model import preview_views
+from ._model import container_id, preview_views
 
 
 class DockTaskbarPreview:
@@ -270,6 +273,11 @@ class DockTaskbarPreview:
         close.connect("clicked", self._on_close_clicked, view)
         header.append(app_icon)
         header.append(title)
+        badge = self._container_badge(entry, view)
+        if badge is not None:
+            card.add_css_class("in-container")
+            title.set_max_width_chars(18)
+            header.append(badge)
         header.append(close)
         card.append(header)
 
@@ -305,6 +313,44 @@ class DockTaskbarPreview:
         motion.connect("leave", lambda *_, v=view: self._peek(v, False))
         card.add_controller(motion)
         return card
+
+    @staticmethod
+    def _container_badge(entry, view):
+        """A badge for a window that is in a jff container, else None.
+
+        It shows the container's name (``Container`` when it has none) and, when
+        the container holds more than one window, how many. The card's picture
+        is the whole container, as jff draws it as one.
+        """
+        from gi.repository import Gtk, Pango
+
+        cid = container_id(view)
+        if cid is None:
+            return None
+        info = view.get("container")
+        name = (info.get("name") if isinstance(info, dict) else None) or ""
+        name = str(name).strip()
+        count = sum(1 for v in entry.views if container_id(v) == cid)
+        text = name or "Container"
+        if count > 1:
+            text = f"{text} \u00b7 {count}"
+        badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        badge.add_css_class("dock-preview-badge")
+        badge.set_valign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name("view-grid-symbolic")
+        icon.set_pixel_size(12)
+        label = Gtk.Label(label=text)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+        label.set_max_width_chars(14)
+        label.add_css_class("dock-preview-badge-label")
+        badge.append(icon)
+        badge.append(label)
+        badge.set_tooltip_text(
+            f"In a container with {count} windows"
+            if count > 1
+            else "In a container"
+        )
+        return badge
 
     def _on_card_clicked(self, gesture, n_press, x, y, view):
         """Focuses the window of a clicked card and closes the preview."""
