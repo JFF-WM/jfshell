@@ -141,5 +141,77 @@ class FlagsTests(unittest.TestCase):
         audio.DockTaskbarAudio().stop_watch()
 
 
+class ViewFlagsTests(unittest.TestCase):
+    ME = os.getpid()
+
+    class Playing(audio.DockTaskbarAudio):
+        def __init__(self, name="Song"):
+            super().__init__()
+            self.name = name
+
+        def _streams(self):
+            stream = types.SimpleNamespace(
+                mute=False, corked=False, proplist={"media.name": self.name}
+            )
+            return [(os.getpid(), stream)]
+
+    class Broken(audio.DockTaskbarAudio):
+        def _client(self):
+            raise RuntimeError("no pulse")
+
+    def win(self, wid, title="", pid=None):
+        return {"id": wid, "pid": self.ME if pid is None else pid, "title": title}
+
+    def test_single_window_of_a_process_gets_the_sound(self):
+        views = [self.win(1), {"id": 2, "pid": 1}, {"id": 3}]
+        self.assertEqual(self.Playing().view_flags(views), {1: (True, False)})
+
+    def test_only_the_window_whose_title_matches_gets_the_sound(self):
+        views = [self.win(i, f"Page {i} - Mozilla Firefox") for i in range(1, 6)]
+        views[2]["title"] = "Song - YouTube - Mozilla Firefox"
+        self.assertEqual(self.Playing().view_flags(views), {3: (True, False)})
+
+    def test_unmatched_stream_is_not_shown_on_every_window(self):
+        views = [self.win(1, "A"), self.win(2, "B")]
+        self.assertEqual(self.Playing("Playback").view_flags(views), {})
+
+    def test_accepts_a_generator_and_junk_pids(self):
+        views = ({"id": i, "pid": p} for i, p in enumerate([None, "x", -1]))
+        self.assertEqual(self.Playing().view_flags(views), {})
+
+    def test_without_pulse(self):
+        self.assertEqual(self.Broken().view_flags([self.win(1)]), {})
+
+
+class ViewStreamFlagsTests(unittest.TestCase):
+    VIEWS = [
+        {"id": 1, "pid": 100, "title": "Docs - Mozilla Firefox"},
+        {"id": 2, "pid": 100, "title": "Lo-fi mix - YouTube - Mozilla Firefox"},
+        {"id": 3, "pid": 200, "title": "mpv"},
+    ]
+    PARENTS = {101: 100, 201: 200}
+
+    def flags(self, streams):
+        return audio.view_stream_flags(streams, self.VIEWS, self.PARENTS)
+
+    def test_child_process_stream_is_matched_by_title(self):
+        self.assertEqual(
+            self.flags([(101, False, False, "Lo-fi mix - YouTube")]),
+            {2: (True, False)},
+        )
+
+    def test_muted_and_paused(self):
+        self.assertEqual(
+            self.flags([(101, True, False, "Lo-fi mix - YouTube")]), {2: (False, True)}
+        )
+        self.assertEqual(self.flags([(101, False, True, "Lo-fi mix - YouTube")]), {})
+
+    def test_lone_window_needs_no_title_match(self):
+        self.assertEqual(self.flags([(201, False, False, "Playback")]), {3: (True, False)})
+
+    def test_generic_name_on_shared_process_matches_nothing(self):
+        self.assertEqual(self.flags([(101, False, False, "AudioStream")]), {})
+
+
 if __name__ == "__main__":
     unittest.main()

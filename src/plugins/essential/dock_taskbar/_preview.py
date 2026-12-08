@@ -11,12 +11,14 @@ the panel. When jff cannot draw a window, its card shows the app icon instead.
 A card of a window that is in a jff container carries a badge with the name of
 the container (or "Container") and how many windows it holds, so two windows of
 one app, one in a container and one outside, can be told apart.
+A card whose window plays sound carries a speaker badge (crossed out when the
+sound is muted) that follows PulseAudio while the popover is open.
 """
 
 import os
 import time
 
-from ._model import container_id, preview_views
+from ._model import card_audio, container_id, preview_views
 
 
 class DockTaskbarPreview:
@@ -52,6 +54,8 @@ class DockTaskbarPreview:
         self._held = False
         # view id -> Gtk.Picture currently shown, for the refresh.
         self._pictures = {}
+        # view id -> speaker badge of its card, for the audio refresh.
+        self._audio_badges = {}
         # The window dimmed by hovering its card, restored when leaving.
         self._effect_view = None
 
@@ -218,6 +222,7 @@ class DockTaskbarPreview:
             self.plugin.logger.debug(f"Preview effect reset failed: {e}")
         self._release_popover()
         self._pictures = {}
+        self._audio_badges = {}
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         for view, texture in cards:
             row.append(self._build_card(entry, view, texture, scale))
@@ -240,6 +245,7 @@ class DockTaskbarPreview:
         self.button = button
         self.key = key
         self._ids = tuple(v.get("id") for v, _ in cards)
+        self.refresh_audio()
         # The thumbnails replace the tooltip while they are open.
         button.set_has_tooltip(False)
         popover.popup()
@@ -273,6 +279,7 @@ class DockTaskbarPreview:
         close.connect("clicked", self._on_close_clicked, view)
         header.append(app_icon)
         header.append(title)
+        header.append(self._audio_badge(view))
         badge = self._container_badge(entry, view)
         if badge is not None:
             card.add_css_class("in-container")
@@ -313,6 +320,51 @@ class DockTaskbarPreview:
         motion.connect("leave", lambda *_, v=view: self._peek(v, False))
         card.add_controller(motion)
         return card
+
+    def _audio_badge(self, view):
+        """A speaker badge for the card of ``view``, hidden until it plays sound."""
+        from gi.repository import Gtk
+
+        badge = Gtk.Image.new_from_icon_name("audio-volume-high-symbolic")
+        badge.set_pixel_size(12)
+        badge.set_valign(Gtk.Align.CENTER)
+        badge.add_css_class("dock-preview-audio")
+        badge.set_visible(False)
+        self._audio_badges[view.get("id")] = badge
+        return badge
+
+    @staticmethod
+    def _set_audio(badge, playing, muted):
+        """Shows a card's speaker badge: sound is playing, or playing but muted."""
+        state = (playing, muted)
+        if getattr(badge, "_audio_state", None) == state:
+            return
+        badge._audio_state = state  # pyright: ignore
+        badge.set_visible(playing or muted)
+        badge.set_from_icon_name(
+            "audio-volume-muted-symbolic" if muted else "audio-volume-high-symbolic"
+        )
+        badge.set_tooltip_text("Muted" if muted else "Playing audio")
+        if muted:
+            badge.add_css_class("muted")
+        else:
+            badge.remove_css_class("muted")
+
+    def refresh_audio(self):
+        """Updates the speaker badges of the open thumbnails from PulseAudio."""
+        cfg = self.plugin.config
+        entry = self.plugin.entry_map.get(self.key)
+        if not self._audio_badges or entry is None:
+            return
+        flags = {}
+        if cfg.show_audio_indicator:
+            flags = card_audio(
+                entry.views,
+                self.plugin.audio.view_flags(entry.views),
+                cfg.preview_max_windows,
+            )
+        for view_id, badge in self._audio_badges.items():
+            self._set_audio(badge, *flags.get(view_id, (False, False)))
 
     @staticmethod
     def _container_badge(entry, view):
@@ -502,6 +554,7 @@ class DockTaskbarPreview:
         except Exception as e:
             self.plugin.logger.debug(f"Preview effect reset failed: {e}")
         self._pictures = {}
+        self._audio_badges = {}
         self._release_popover()
 
     def destroy(self):

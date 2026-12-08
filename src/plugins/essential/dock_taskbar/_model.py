@@ -255,6 +255,29 @@ def container_id(view):
     return None
 
 
+def card_audio(views, flags, limit=None):
+    """(playing, muted) of each thumbnail, by the id of the window that stands for it.
+
+    ``flags`` maps a window id to its (playing, muted), windows without sound
+    left out. A container is drawn as one thumbnail, so its card takes the sound
+    of every window in the container: playing when any of them is audible,
+    muted when they all are. Cards without sound are left out.
+    """
+    items = [v for v in views or () if isinstance(v, dict)]
+    result = {}
+    for card in preview_views(items, limit):
+        cid = container_id(card)
+        members = (
+            [card] if cid is None else [v for v in items if container_id(v) == cid]
+        )
+        found = [flags[v.get("id")] for v in members if v.get("id") in flags]
+        playing = any(p for p, _ in found)
+        muted = not playing and any(m for _, m in found)
+        if playing or muted:
+            result[card.get("id")] = (playing, muted)
+    return result
+
+
 def preview_views(views, limit=None):
     """The windows to draw a thumbnail for, one per jff container.
 

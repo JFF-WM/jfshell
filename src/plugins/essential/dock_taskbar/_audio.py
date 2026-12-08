@@ -83,6 +83,54 @@ def stream_flags(
     return {key: (not all(m), all(m)) for key, m in active.items()}
 
 
+def _same_title(name: str, title: str) -> bool:
+    """Whether a stream name and a window title name the same page."""
+    name, title = name.strip().casefold(), title.strip().casefold()
+    if len(name) < 3 or len(title) < 3:
+        return False
+    return name in title or title in name
+
+
+def view_stream_flags(
+    streams: Iterable[Tuple[int, bool, bool, str]],
+    views: Iterable[Dict[str, object]],
+    parents: Dict[int, int],
+) -> Dict[object, Tuple[bool, bool]]:
+    """(playing, muted) per window id, from the playback streams.
+
+    Args:
+        streams: (process id, muted, corked, stream name) of every stream.
+        views: window dicts with ``id``, ``pid`` and ``title``.
+        parents: process id -> parent process id.
+
+    A stream belongs to the window process that is its own process or nearest
+    ancestor. When several windows share that process (a browser), the stream
+    name, which a browser sets to the title of the playing page, picks the
+    window whose title matches it. A stream that matches none of them is left
+    out rather than shown on every window. Paused streams are ignored.
+    """
+    by_pid: Dict[int, List[Dict[str, object]]] = {}
+    for view in views:
+        raw = view.get("pid")
+        if raw is not None and str(raw).isdigit():
+            by_pid.setdefault(int(str(raw)), []).append(view)
+    active: Dict[object, List[bool]] = {}
+    for pid, muted, corked, name in streams:
+        if corked:
+            continue
+        owner = owning_pid(pid, set(by_pid), parents)
+        if owner is None:
+            continue
+        candidates = by_pid[owner]
+        if len(candidates) > 1:
+            candidates = [
+                v for v in candidates if _same_title(name, str(v.get("title") or ""))
+            ]
+        for view in candidates:
+            active.setdefault(view.get("id"), []).append(muted)
+    return {key: (not all(m), all(m)) for key, m in active.items()}
+
+
 def audio_state(
     streams: Iterable[Tuple[int, bool]], family: Set[int]
 ) -> Tuple[bool, bool]:
@@ -176,6 +224,35 @@ class DockTaskbarAudio:
         if not streams:
             return {}
         return stream_flags(streams, owners, process_parents())
+
+    def view_flags(
+        self, views: Iterable[Dict[str, object]]
+    ) -> Dict[object, Tuple[bool, bool]]:
+        """(playing, muted) for each window of ``views``, by window id.
+
+        Windows that share one process (several windows of a browser) are told
+        apart by the stream name, see ``view_stream_flags``. Windows that play
+        nothing are left out.
+        """
+        views = list(views)
+        if not any(str(v.get("pid")).isdigit() for v in views):
+            return {}
+        try:
+            streams = [
+                (
+                    pid,
+                    bool(s.mute),
+                    bool(s.corked),
+                    str(s.proplist.get("media.name") or ""),
+                )
+                for pid, s in self._streams()
+            ]
+        except Exception:
+            self.close()
+            return {}
+        if not streams:
+            return {}
+        return view_stream_flags(streams, views, process_parents())
 
     def start_watch(self, on_change: Callable[[], None]) -> None:
         """Calls ``on_change`` from a worker thread when a playback stream changes."""

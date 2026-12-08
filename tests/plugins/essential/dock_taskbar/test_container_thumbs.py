@@ -82,5 +82,38 @@ class PreviewViewsTest(unittest.TestCase):
         self.assertEqual(ids(model.preview_views([None, win(1)])), [1])
 
 
+class CardAudioTest(unittest.TestCase):
+    PLAY, MUTED = (True, False), (False, True)
+
+    def test_loose_windows_keep_their_own_state(self):
+        views = [win(1), win(2), win(3)]
+        flags = {1: self.PLAY, 3: self.MUTED}
+        self.assertEqual(
+            model.card_audio(views, flags), {1: self.PLAY, 3: self.MUTED}
+        )
+
+    def test_container_card_takes_the_sound_of_any_member(self):
+        views = [win(1, container=1, is_focused=True), win(2, container=1), win(3)]
+        self.assertEqual(model.card_audio(views, {2: self.PLAY}), {1: self.PLAY})
+
+    def test_container_is_muted_only_when_every_sound_is(self):
+        views = [win(1, container=1), win(2, container=1)]
+        self.assertEqual(
+            model.card_audio(views, {1: self.MUTED, 2: self.PLAY}), {1: self.PLAY}
+        )
+        self.assertEqual(
+            model.card_audio(views, {1: self.MUTED}), {1: self.MUTED}
+        )
+
+    def test_silent_cards_are_left_out(self):
+        self.assertEqual(model.card_audio([win(1), win(2)], {}), {})
+        self.assertEqual(model.card_audio(None, {1: self.PLAY}), {})
+
+    def test_cards_cut_by_the_limit_are_left_out(self):
+        views = [win(1), win(2)]
+        flags = {1: self.PLAY, 2: self.PLAY}
+        self.assertEqual(model.card_audio(views, flags, 1), {1: self.PLAY})
+
+
 if __name__ == "__main__":
     unittest.main()

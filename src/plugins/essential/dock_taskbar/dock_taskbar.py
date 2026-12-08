@@ -396,6 +396,8 @@ def get_plugin_class():
                 for key, widget in bar.widgets.items():
                     if key in self.entry_map:
                         self.ui.set_audio(widget, *flags.get(key, (False, False)))
+            if self.preview.is_visible():
+                self.preview.refresh_audio()
 
         def sync(self):
             """Rebuilds the entries from the windows and the launchers, and redraws."""
