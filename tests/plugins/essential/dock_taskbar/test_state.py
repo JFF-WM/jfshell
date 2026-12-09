@@ -120,5 +120,27 @@ class FrozenFlagsTest(unittest.TestCase):
         self.assertEqual(model.frozen_flags([view]), (True, True))
 
 
+class TransientFlagTest(unittest.TestCase):
+    def test_empty_group_is_not_transient(self):
+        self.assertFalse(model.transient_flag([]))
+        self.assertFalse(model.transient_flag(None))
+
+    def test_real_output_is_not_transient(self):
+        self.assertFalse(model.transient_flag([win(output="DP-1")]))
+
+    def test_missing_or_none_output_is_not_transient(self):
+        self.assertFalse(model.transient_flag([win(), win(output=None)]))
+
+    def test_transient_output(self):
+        self.assertTrue(model.transient_flag([win(output="TRANSIENT-0")]))
+
+    def test_any_window_on_a_transient_output_counts(self):
+        views = [win(output="DP-1"), win(output="TRANSIENT-3")]
+        self.assertTrue(model.transient_flag(views))
+
+    def test_ignores_items_that_are_not_dicts_and_odd_outputs(self):
+        self.assertFalse(model.transient_flag([None, "TRANSIENT-0", win(output=7)]))
+
+
 if __name__ == "__main__":
     unittest.main()

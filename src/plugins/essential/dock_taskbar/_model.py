@@ -247,6 +247,26 @@ def frozen_flags(views: list) -> tuple[bool, bool]:
     return bool(flags) and all(flags), any(flags)
 
 
+TRANSIENT_PREFIX = "TRANSIENT"
+
+
+def transient_flag(views: list) -> bool:
+    """Whether any window of a group is on a transient output.
+
+    jff names the outputs made with ``output create`` ``TRANSIENT-<n>`` and
+    reports a window's output as the ``output`` key of its dict. A missing key
+    or a ``None`` value counts as a real output, and items that are not dicts
+    are ignored.
+    """
+    for view in views or ():
+        if not isinstance(view, dict):
+            continue
+        output = view.get("output")
+        if isinstance(output, str) and output.startswith(TRANSIENT_PREFIX):
+            return True
+    return False
+
+
 def container_id(view):
     """The jff container id of a window dict, or None when it is in no container."""
     container = view.get("container") if isinstance(view, dict) else None

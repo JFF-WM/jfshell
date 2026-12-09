@@ -84,7 +84,8 @@ class DockTaskbarConfig:
                 ["layout", "show_state_badges"],
                 True,
                 "Show small badges on the icon of an application that has a window "
-                "that is always on top and/or sticky (visible on all workspaces).",
+                "that is always on top, sticky (visible on all workspaces) and/or on a "
+                "transient output.",
             )
         )
         self.blur_to_dock = bool(

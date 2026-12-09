@@ -1,11 +1,16 @@
 """Context menus of the dock taskbar.
 
 Right click on an icon opens the application menu (new window, always on top,
-sticky, mute/unmute, close all, pin/unpin). Icons are reordered by dragging
+sticky, send to output, mute/unmute, close all, pin/unpin). Icons are reordered by dragging
 them (see DockTaskbarUI), not from the menu. Right click on a thumbnail
 card opens the menu of that one window (fullscreen, always on top, sticky,
-mute/unmute, next output, close).
+next output, send to output, mute/unmute, close).
+
+"Send to Output" swaps the menu for a list of the outputs jff drives plus
+"New Output", which creates a transient output and sends the windows there.
 """
+
+NEW_OUTPUT_SIZE = (1920, 1080)
 
 from ._audio import DockTaskbarAudio
 
@@ -22,12 +27,16 @@ class DockTaskbarMenu:
         self.plugin = plugin_instance
         self.popover = None
         self._closed_id = 0
+        self._main = None
         self.audio = DockTaskbarAudio()
 
     # --- building blocks ---
 
-    def _row(self, label_text, icon_name, callback):
-        """A menu button with an icon and a label."""
+    def _row(self, label_text, icon_name, callback, keep_open=False):
+        """A menu button with an icon and a label.
+
+        The menu closes on click unless ``keep_open`` (rows that open a submenu).
+        """
         from gi.repository import Gtk
 
         btn = Gtk.Button()
@@ -44,7 +53,8 @@ class DockTaskbarMenu:
         btn.set_child(box)
 
         def clicked(_):
-            self.popdown()
+            if not keep_open:
+                self.popdown()
             callback()
 
         btn.connect("clicked", clicked)
@@ -72,6 +82,7 @@ class DockTaskbarMenu:
             "closed", lambda *_: self.plugin.preview.release()
         )
         self.popover = popover
+        self._main = box
         popover.popup()
 
     def _unparent(self):
@@ -83,6 +94,7 @@ class DockTaskbarMenu:
             self.popover.popdown()
             self.popover.unparent()
             self.popover = None
+            self._main = None
 
     def destroy(self):
         """Plugin shutdown."""
@@ -117,6 +129,7 @@ class DockTaskbarMenu:
             states = self._view_states(entry.views)
             if states:
                 rows.extend(self._flag_rows(states))
+                rows.extend(self._send_rows(states))
                 rows.extend(self._audio_rows(states))
             label = "Close All Windows" if len(entry.views) > 1 else "Close Window"
             rows.append(self._row(label, "window-close-symbolic", lambda: p.close_all(entry)))
@@ -165,6 +178,7 @@ class DockTaskbarMenu:
                 "go-next-symbolic",
                 lambda: ipc.move_window_to_monitor(vid, "next"),
             ),
+            *self._send_rows([(vid, state)]),
             *self._audio_rows([(vid, state)]),
             self._row("Close Window", "window-close-symbolic", lambda: p.close_view(view)),
         ]
@@ -210,6 +224,69 @@ class DockTaskbarMenu:
                 lambda: apply(ipc.set_window_sticky, not sticky),
             ),
         ]
+
+    def _send_rows(self, states):
+        """"Send to Output" for a group of windows; it opens the outputs submenu."""
+        ids = [vid for vid, _ in states]
+        here = {state.get("output") for _, state in states}
+        return [
+            self._row(
+                "Send to Output",
+                "video-display-symbolic",
+                lambda: self._show_outputs(ids, here),
+                keep_open=True,
+            )
+        ]
+
+    def _show_outputs(self, ids, here):
+        """Swaps the open menu for the outputs a window can be sent to.
+
+        ``here`` holds the outputs the windows are on; when all of them are on
+        one output, that output is not offered.
+        """
+        from gi.repository import Gtk
+
+        if self.popover is None:
+            return
+        try:
+            outputs = self.plugin.ipc.list_outputs() or []
+        except Exception:
+            outputs = []
+        names = [o.get("name") for o in outputs if o.get("name")]
+        if len(here) == 1:
+            names = [n for n in names if n not in here]
+        main = self._main
+
+        def back():
+            if self.popover is not None and main is not None:
+                self.popover.set_child(main)
+
+        rows = [self._row("Back", "go-previous-symbolic", back, keep_open=True)]
+        for name in names:
+            rows.append(
+                self._row(
+                    name,
+                    "video-display-symbolic",
+                    lambda name=name: self._send(ids, name),
+                )
+            )
+        rows.append(self._row("New Output", "list-add-symbolic", lambda: self._send_to_new(ids)))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for row in rows:
+            box.append(row)
+        self.popover.set_child(box)
+
+    def _send(self, ids, target):
+        """Moves the windows ``ids`` to the output named ``target``."""
+        ipc = self.plugin.ipc
+        for vid in ids:
+            ipc.move_window_to_monitor(vid, target)
+
+    def _send_to_new(self, ids):
+        """Creates a transient output and sends the windows there."""
+        name = self.plugin.ipc.create_output(*NEW_OUTPUT_SIZE)
+        if name:
+            self._send(ids, name)
 
     def _audio_rows(self, states):
         """Mute / Unmute rows, only for windows whose app has playback streams."""

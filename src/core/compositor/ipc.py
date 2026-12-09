@@ -548,6 +548,24 @@ class IPC:
         )
         return bool(jff_msg(cmd).get("ok"))
 
+    @staticmethod
+    def output_create_command(width: int = 1920, height: int = 1080) -> str:
+        """The ``output create WxH`` line of jff, for a transient output."""
+        for value in (width, height):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError("output size must be positive integers")
+        return f"output create {width}x{height}"
+
+    @handle_ipc_error
+    def create_output(self, width: int = 1920, height: int = 1080) -> Optional[str]:
+        """Create a transient output and return its name (e.g. ``TRANSIENT-0``).
+
+        Returns None when jff refuses or does not name the new output.
+        """
+        reply = jff_msg(self.output_create_command(width, height))
+        name = reply.get("output") if reply.get("ok") else None
+        return name if isinstance(name, str) and name else None
+
     @handle_ipc_error
     def run_cmd(self, cmd: str) -> bool:
         """Run ``cmd`` through jff's ``spawn-sh`` (i.e. ``sh -c <cmd>``).

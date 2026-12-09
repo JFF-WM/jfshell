@@ -4,7 +4,7 @@ import functools
 import os
 from typing import Any
 
-from ._model import frozen_flags, state_flags
+from ._model import frozen_flags, state_flags, transient_flag
 
 
 def _glyph_bounds(path):
@@ -93,7 +93,7 @@ class DockBar:
 class DockTaskbarUI:
     """Builds the bar and keeps its buttons in step with the entries."""
 
-    # Built-in look of the badges (audio, always on top, sticky). Each one brings
+    # Built-in look of the badges (audio, always on top, sticky, transient output). Each one brings
     # its own background and ring, so the white glyph stays readable on light
     # icons even without dock_taskbar.css, which can restyle them.
     #
@@ -433,7 +433,7 @@ class DockTaskbarUI:
         overlay.set_child(button.icon)  # pyright: ignore
         overlay.add_overlay(badge)
 
-        # The always-on-top and sticky badges share one box in the opposite
+        # The always-on-top, sticky and transient-output badges share one box in the opposite
         # (top-left) corner, so they can show together with the speaker badge
         # (see set_state_badges). Like it, they never take clicks.
         state_badges = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -445,6 +445,12 @@ class DockTaskbarUI:
         for attr, icon_name, css in (
             ("badge_atop", "go-top-symbolic", "dock-taskbar-badge-atop"),
             ("badge_sticky", "pin-symbolic", "dock-taskbar-badge-sticky"),
+            # At least one window is on an output made with ``output create``.
+            (
+                "badge_transient",
+                "video-display-symbolic",
+                "dock-taskbar-badge-transient",
+            ),
             # Some, not all, windows frozen, all of them grey the icon instead.
             (
                 "badge_frozen",
@@ -820,6 +826,7 @@ class DockTaskbarUI:
             if self.config.show_state_badges
             else (False, False)
         )
+        transient = self.config.show_state_badges and transient_flag(entry.views)
         all_frozen, any_frozen = frozen_flags(entry.views)
         state = (
             icon,
@@ -833,6 +840,7 @@ class DockTaskbarUI:
             sticky,
             all_frozen,
             any_frozen,
+            transient,
         )
         if getattr(button, "_dock_state", None) == state:
             return
@@ -854,7 +862,9 @@ class DockTaskbarUI:
             else:
                 button.remove_css_class(css)
         self._set_dots(button, dots)
-        self.set_state_badges(button, atop, sticky, any_frozen and not all_frozen)
+        self.set_state_badges(
+            button, atop, sticky, any_frozen and not all_frozen, transient
+        )
 
     @staticmethod
     def _set_icon(image, icon, size):
@@ -897,14 +907,22 @@ class DockTaskbarUI:
 
     @staticmethod
     def set_state_badges(
-        button: Any, atop: bool, sticky: bool, frozen: bool = False
+        button: Any,
+        atop: bool,
+        sticky: bool,
+        frozen: bool = False,
+        transient: bool = False,
     ) -> None:
-        """Shows the always-on-top, sticky and frozen badges, skipping no-op updates."""
-        state = (bool(atop), bool(sticky), bool(frozen))
+        """Shows the always-on-top, sticky, frozen and transient-output badges.
+
+        No-op updates are skipped.
+        """
+        state = (bool(atop), bool(sticky), bool(frozen), bool(transient))
         if getattr(button, "_state_badges", None) == state:
             return
         button._state_badges = state  # pyright: ignore
         button.badge_atop.set_visible(atop)
         button.badge_sticky.set_visible(sticky)
         button.badge_frozen.set_visible(frozen)
-        button.state_badges.set_visible(atop or sticky or frozen)
+        button.badge_transient.set_visible(transient)
+        button.state_badges.set_visible(atop or sticky or frozen or transient)

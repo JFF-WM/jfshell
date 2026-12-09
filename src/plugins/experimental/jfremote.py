@@ -10,12 +10,12 @@ def get_plugin_metadata(panel):
     return {
         "id": id,
         "name": "JFRemote",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "enabled": True,
         "container": container,
         "deps": [],
         "hidden": True,
-        "description": "Control jfremote over its local admin HTTP API: live sessions, pause kill-switch, pairing, monitors, scripts, private apps, lockouts, and auth log.",
+        "description": "Control jfremote over its local admin HTTP API: live sessions, pause kill-switch, pairing, monitors, scripts, per-phone output permissions, private apps, lockouts, and auth log.",
     }
 
 
@@ -24,7 +24,7 @@ def get_plugin_class():
     Returns the main plugin class. All necessary imports are deferred here.
     """
     import base64
-    from dataclasses import dataclass
+    from dataclasses import dataclass, field
     import http.cookiejar
     import json
     import os
@@ -49,6 +49,7 @@ def get_plugin_class():
         last_seen: float
         last_ip: str
         created: float
+        allowed_outputs: list[str] = field(default_factory=list)
 
     @dataclass
     class LiveSession:
@@ -66,6 +67,13 @@ def get_plugin_class():
         width: int | None
         height: int | None
         enabled: bool
+
+    @dataclass
+    class OutputInfo:
+        name: str
+        width: int | None
+        height: int | None
+        transient: bool
 
     MODE_LABELS = {
         "touchpad": "Touchpad",
@@ -88,6 +96,7 @@ def get_plugin_class():
         mac: str
         model: str
         last_seen: float
+        allowed_outputs: list[str] = field(default_factory=list)
 
     class JFRemotePlugin(BasePlugin):
         """
@@ -105,6 +114,7 @@ def get_plugin_class():
             self.devices: list[PairedDevice] = []
             self.sessions: list[LiveSession] = []
             self.monitors: list[MonitorInfo] = []
+            self.outputs: list[OutputInfo] = []
             self.scripts: list[dict[str, str]] = []
             self.log_lines: list[str] = []
             self.live_clients: list[LiveClient] = []
@@ -312,7 +322,7 @@ def get_plugin_class():
             self._build_controls_tab(ctrl_page)
             self.stack.add_titled(ctrl_scroll, "controls", "Controls")
 
-            # Tab 3: Security (TLS/BT Info, Private Apps, Lockouts)
+            # Tab 3: Security (Per-Phone Outputs, TLS/BT Info, Private Apps, Lockouts)
             sec_scroll, sec_page = self._make_scrolled_vbox()
             self._build_security_tab(sec_page)
             self.stack.add_titled(sec_scroll, "security", "Security")
@@ -481,10 +491,29 @@ def get_plugin_class():
             page.append(self.scripts_box)
 
         def _build_security_tab(self, page) -> None:
+            # Per-phone output permissions (default: none allowed)
+            out_hdr = self.gtk.Label.new("Allowed Outputs per Phone")
+            out_hdr.add_css_class("heading")
+            out_hdr.set_xalign(0.0)
+            page.append(out_hdr)
+
+            out_hint = self.gtk.Label.new(
+                "Phones see no windows by default. Allow specific monitors or transient outputs (e.g. TRANSIENT-1 or TRANSIENT*) per phone."
+            )
+            out_hint.add_css_class("caption")
+            out_hint.add_css_class("dim-label")
+            out_hint.set_xalign(0.0)
+            out_hint.set_wrap(True)
+            page.append(out_hint)
+
+            self.device_outputs_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
+            page.append(self.device_outputs_box)
+
             # Server & Bluetooth details
             info_hdr = self.gtk.Label.new("Server & Transport")
             info_hdr.add_css_class("heading")
             info_hdr.set_xalign(0.0)
+            info_hdr.set_margin_top(6)
             page.append(info_hdr)
 
             self.server_info_label = self.gtk.Label.new("Offline")
@@ -641,6 +670,12 @@ def get_plugin_class():
                 if not cid:
                     continue
                 name = str(item.get("name") or item.get("model") or "Phone")
+                raw_outputs = item.get("allowed_outputs")
+                allowed_outputs = (
+                    [str(o) for o in raw_outputs if str(o).strip()]
+                    if isinstance(raw_outputs, list)
+                    else []
+                )
                 parsed.append(
                     LiveClient(
                         client_id=cid,
@@ -653,6 +688,7 @@ def get_plugin_class():
                         mac=str(item.get("mac") or ""),
                         model=str(item.get("model") or name),
                         last_seen=float(item.get("last_seen") or 0.0),
+                        allowed_outputs=allowed_outputs,
                     )
                 )
             return parsed
@@ -913,6 +949,7 @@ def get_plugin_class():
                     [],
                     [],
                     [],
+                    [],
                     full,
                 )
                 return
@@ -933,6 +970,7 @@ def get_plugin_class():
 
             devices = list(self.devices)
             monitors = list(self.monitors)
+            outputs = list(self.outputs)
             scripts = list(self.scripts)
             log_lines = list(self.log_lines)
 
@@ -947,6 +985,11 @@ def get_plugin_class():
                             last_seen=float(d.get("last_seen") or 0.0),
                             last_ip=str(d.get("last_ip") or "-"),
                             created=float(d.get("created") or 0.0),
+                            allowed_outputs=[
+                                str(o)
+                                for o in (d.get("allowed_outputs") or [])
+                                if str(o).strip()
+                            ],
                         )
                         for d in (dev_res.get("devices") or [])
                         if isinstance(d, dict)
@@ -963,6 +1006,34 @@ def get_plugin_class():
                         )
                         for m in (mon_res.get("monitors") or [])
                         if isinstance(m, dict) and m.get("name")
+                    ]
+
+                ok_out, out_res = self._admin_request("GET", "/api/outputs")
+                if ok_out and isinstance(out_res, dict):
+                    outputs = [
+                        OutputInfo(
+                            name=str(o.get("name", "")),
+                            width=o.get("width"),
+                            height=o.get("height"),
+                            transient=bool(
+                                o.get(
+                                    "transient",
+                                    str(o.get("name", "")).startswith("TRANSIENT"),
+                                )
+                            ),
+                        )
+                        for o in (out_res.get("outputs") or [])
+                        if isinstance(o, dict) and o.get("name")
+                    ]
+                elif ok_mon:
+                    outputs = [
+                        OutputInfo(
+                            name=m.name,
+                            width=m.width,
+                            height=m.height,
+                            transient=m.name.startswith("TRANSIENT"),
+                        )
+                        for m in monitors
                     ]
 
                 ok_scr, scr_res = self._admin_request("GET", "/api/scripts")
@@ -989,6 +1060,7 @@ def get_plugin_class():
                 devices,
                 sessions,
                 monitors,
+                outputs,
                 scripts,
                 log_lines,
                 runtime_clients,
@@ -1003,6 +1075,7 @@ def get_plugin_class():
             devices: list[PairedDevice],
             sessions: list[LiveSession],
             monitors: list[MonitorInfo],
+            outputs: list[OutputInfo],
             scripts: list[dict[str, str]],
             log_lines: list[str],
             runtime_clients: list[LiveClient],
@@ -1016,6 +1089,7 @@ def get_plugin_class():
                 self.paused = False
                 self.status_data = {}
                 self.sessions = []
+                self.outputs = []
                 self._apply_live_clients([], notify=False)
                 self.pause_btn.set_sensitive(False)
                 self.restore_btn.set_sensitive(False)
@@ -1036,6 +1110,7 @@ def get_plugin_class():
             if full:
                 self.devices = devices
                 self.monitors = monitors
+                self.outputs = outputs
                 self.scripts = scripts
                 self.log_lines = log_lines
 
@@ -1124,6 +1199,7 @@ def get_plugin_class():
                 (self.devices_box, "Start jfremote.py to manage devices."),
                 (self.monitors_box, "Server offline."),
                 (self.scripts_box, "Server offline."),
+                (self.device_outputs_box, "Server offline."),
                 (self.private_apps_box, "Server offline."),
                 (self.lockouts_box, "Server offline."),
             ):
@@ -1333,8 +1409,13 @@ def get_plugin_class():
                 if active_streams
                 else (" • live" if live_client is not None else "")
             )
+            out_tag = (
+                f" • {len(dev.allowed_outputs)} out"
+                if dev.allowed_outputs
+                else " • 0 out"
+            )
             name_lbl = self.gtk.Label.new(
-                f"{self._client_label(live_client) if live_client is not None else dev.name} [{dev.permissions}]{live_tag}"
+                f"{self._client_label(live_client) if live_client is not None else dev.name} [{dev.permissions}]{out_tag}{live_tag}"
             )
             name_lbl.set_xalign(0.0)
             name_lbl.set_ellipsize(self.pango.EllipsizeMode.END)
@@ -1517,7 +1598,151 @@ def get_plugin_class():
                     row.append(btn)
                     self.scripts_box.append(row)
 
+        def _render_device_outputs(self) -> None:
+            # Avoid rebuilding while user is typing in a custom output entry inside this box
+            focus_widget = (
+                self.popover.get_focus() if hasattr(self.popover, "get_focus") else None
+            )
+            if focus_widget is not None and self.device_outputs_box.is_ancestor(
+                focus_widget
+            ):
+                return
+
+            self._clear_box(self.device_outputs_box)
+            if not self.devices:
+                lbl = self.gtk.Label.new("No paired phones yet.")
+                lbl.add_css_class("caption")
+                lbl.set_xalign(0.0)
+                self.device_outputs_box.append(lbl)
+                return
+
+            clients_by_id = {c.client_id: c for c in self.live_clients}
+            live_output_names = [o.name for o in self.outputs]
+
+            for idx, dev in enumerate(self.devices):
+                if idx > 0:
+                    sep = self.gtk.Separator.new(self.gtk.Orientation.HORIZONTAL)
+                    self.device_outputs_box.append(sep)
+
+                card = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 4)
+
+                # Device header + Block All button
+                hdr = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
+                info = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 1)
+                info.set_hexpand(True)
+
+                lc = clients_by_id.get(dev.device_id)
+                title_txt = self._client_label(lc) if lc is not None else dev.name
+                title_lbl = self.gtk.Label.new(title_txt)
+                title_lbl.set_xalign(0.0)
+                title_lbl.set_ellipsize(self.pango.EllipsizeMode.END)
+                info.append(title_lbl)
+
+                allowed_summary = (
+                    "Allowed: " + ", ".join(dev.allowed_outputs)
+                    if dev.allowed_outputs
+                    else "Blocked (no outputs permitted)"
+                )
+                sub_lbl = self.gtk.Label.new(allowed_summary)
+                sub_lbl.add_css_class("caption")
+                if not dev.allowed_outputs:
+                    sub_lbl.add_css_class("dim-label")
+                sub_lbl.set_xalign(0.0)
+                sub_lbl.set_wrap(True)
+                info.append(sub_lbl)
+                hdr.append(info)
+
+                block_btn = self.gtk.Button.new_with_label("Block All")
+                block_btn.set_sensitive(bool(dev.allowed_outputs))
+                block_btn.set_tooltip_text(
+                    f"Revoke all output permissions from {dev.name}"
+                )
+                block_btn.connect(
+                    "clicked",
+                    lambda _,
+                    did=dev.device_id,
+                    dname=dev.name: self._set_device_outputs(did, dname, []),
+                )
+                self.gtk_helper.add_cursor_effect(block_btn)
+                hdr.append(block_btn)
+                card.append(hdr)
+
+                # Output checkboxes (all known outputs + any saved patterns/transient names)
+                candidate_names: list[str] = []
+                for out in self.outputs:
+                    if out.name not in candidate_names:
+                        candidate_names.append(out.name)
+                for saved in dev.allowed_outputs:
+                    if saved not in candidate_names:
+                        candidate_names.append(saved)
+
+                if candidate_names:
+                    flow = self.gtk.FlowBox.new()
+                    flow.set_selection_mode(self.gtk.SelectionMode.NONE)
+                    flow.set_max_children_per_line(3)
+                    flow.set_column_spacing(6)
+                    flow.set_row_spacing(2)
+
+                    out_meta = {o.name: o for o in self.outputs}
+                    for out_name in candidate_names:
+                        meta = out_meta.get(out_name)
+                        if meta is not None and meta.transient:
+                            label = f"{out_name} (transient)"
+                        elif meta is None and out_name not in live_output_names:
+                            label = f"{out_name} (rule)"
+                        else:
+                            label = out_name
+
+                        chk = self.gtk.CheckButton.new_with_label(label)
+                        chk.set_active(out_name in dev.allowed_outputs)
+                        chk.connect(
+                            "toggled",
+                            lambda btn,
+                            did=dev.device_id,
+                            dname=dev.name,
+                            oname=out_name: self._toggle_device_output(
+                                did, dname, oname, btn.get_active()
+                            ),
+                        )
+                        flow.insert(chk, -1)
+                    card.append(flow)
+                else:
+                    no_out = self.gtk.Label.new("No active outputs reported by jff.")
+                    no_out.add_css_class("caption")
+                    no_out.add_css_class("dim-label")
+                    no_out.set_xalign(0.0)
+                    card.append(no_out)
+
+                # Custom output / wildcard pattern entry (e.g. TRANSIENT-1 or TRANSIENT*)
+                custom_row = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
+                entry = self.gtk.Entry.new()
+                entry.set_placeholder_text("Output or glob (e.g. TRANSIENT*)")
+                entry.set_hexpand(True)
+                entry.connect(
+                    "activate",
+                    lambda e,
+                    did=dev.device_id,
+                    dname=dev.name: self._add_device_output_from_entry(did, dname, e),
+                )
+                custom_row.append(entry)
+
+                allow_btn = self.gtk.Button.new_with_label("Allow")
+                allow_btn.connect(
+                    "clicked",
+                    lambda _,
+                    did=dev.device_id,
+                    dname=dev.name,
+                    e=entry: self._add_device_output_from_entry(did, dname, e),
+                )
+                self.gtk_helper.add_cursor_effect(allow_btn)
+                custom_row.append(allow_btn)
+                card.append(custom_row)
+
+                self.device_outputs_box.append(card)
+
         def _render_security(self) -> None:
+            self._render_device_outputs()
+
             host = self.status_data.get("host") or "-"
             bind = self.status_data.get("bind_address") or "-"
             port = self.status_data.get("port") or 5000
@@ -1633,6 +1858,46 @@ def get_plugin_class():
                 icon="emblem-ok-symbolic" if ok else "dialog-error-symbolic",
             )
             self.refresh_all(full=True)
+
+        def _set_device_outputs(
+            self, device_id: str, device_name: str, outputs: list[str]
+        ) -> None:
+            cleaned: list[str] = []
+            for item in outputs:
+                val = str(item or "").strip()
+                if val and val not in cleaned:
+                    cleaned.append(val)
+            for dev in self.devices:
+                if dev.device_id == device_id:
+                    dev.allowed_outputs = list(cleaned)
+                    break
+            summary = ", ".join(cleaned) if cleaned else "none (all outputs blocked)"
+            self._post_and_notify(
+                f"/api/devices/{urllib.parse.quote(device_id, safe='')}/outputs",
+                {"outputs": cleaned},
+                f"{device_name} allowed outputs: {summary}.",
+            )
+
+        def _toggle_device_output(
+            self, device_id: str, device_name: str, output_name: str, enabled: bool
+        ) -> None:
+            dev = next((d for d in self.devices if d.device_id == device_id), None)
+            current = list(dev.allowed_outputs) if dev is not None else []
+            if enabled:
+                if output_name not in current:
+                    current.append(output_name)
+            else:
+                current = [o for o in current if o != output_name]
+            self._set_device_outputs(device_id, device_name, current)
+
+        def _add_device_output_from_entry(
+            self, device_id: str, device_name: str, entry
+        ) -> None:
+            pattern = entry.get_text().strip()
+            if not pattern:
+                return
+            entry.set_text("")
+            self._toggle_device_output(device_id, device_name, pattern, True)
 
         def _toggle_pause(self) -> None:
             target = not self.paused
