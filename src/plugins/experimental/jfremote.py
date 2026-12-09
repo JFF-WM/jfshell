@@ -37,7 +37,7 @@ def get_plugin_class():
     import urllib.parse
     import urllib.request
 
-    from gi.repository import Gdk, GdkPixbuf, Gio, GLib
+    from gi.repository import Gdk, GLib
 
     from src.plugins.core._base import BasePlugin
 
@@ -50,6 +50,9 @@ def get_plugin_class():
         last_ip: str
         created: float
         allowed_outputs: list[str] = field(default_factory=list)
+        # Whether the phone may use the menu (apps, Steam, commands, monitors).
+        # Off by default: the server only turns it on when asked to.
+        menu: bool = False
 
     @dataclass
     class LiveSession:
@@ -118,6 +121,8 @@ def get_plugin_class():
             self.scripts: list[dict[str, str]] = []
             self.log_lines: list[str] = []
             self.live_clients: list[LiveClient] = []
+            # What the "Menu per Phone" list shows now; None forces a rebuild.
+            self._menu_signature: tuple | None = None
 
             # UI / polling state
             self._poll_source_id: int | None = None
@@ -508,6 +513,24 @@ def get_plugin_class():
 
             self.device_outputs_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
             page.append(self.device_outputs_box)
+
+            # Per-phone menu permission (default: off)
+            menu_hdr = self.gtk.Label.new("Menu per Phone")
+            menu_hdr.add_css_class("heading")
+            menu_hdr.set_xalign(0.0)
+            page.append(menu_hdr)
+
+            menu_hint = self.gtk.Label.new(
+                "Phones have no menu by default. Allow it per phone to let it use the applications, Steam, commands and monitors of the app's menu."
+            )
+            menu_hint.add_css_class("caption")
+            menu_hint.add_css_class("dim-label")
+            menu_hint.set_xalign(0.0)
+            menu_hint.set_wrap(True)
+            page.append(menu_hint)
+
+            self.device_menu_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 4)
+            page.append(self.device_menu_box)
 
             # Server & Bluetooth details
             info_hdr = self.gtk.Label.new("Server & Transport")
@@ -990,6 +1013,7 @@ def get_plugin_class():
                                 for o in (d.get("allowed_outputs") or [])
                                 if str(o).strip()
                             ],
+                            menu=d.get("menu") is True,
                         )
                         for d in (dev_res.get("devices") or [])
                         if isinstance(d, dict)
@@ -1200,6 +1224,7 @@ def get_plugin_class():
                 (self.monitors_box, "Server offline."),
                 (self.scripts_box, "Server offline."),
                 (self.device_outputs_box, "Server offline."),
+                (self.device_menu_box, "Server offline."),
                 (self.private_apps_box, "Server offline."),
                 (self.lockouts_box, "Server offline."),
             ):
@@ -1208,6 +1233,7 @@ def get_plugin_class():
                 lbl.add_css_class("caption")
                 lbl.set_xalign(0.0)
                 box.append(lbl)
+            self._menu_signature = None
             self.server_info_label.set_text("jfremote is not running.")
             self.overrides_label.set_text("Server offline.")
 
@@ -1414,6 +1440,8 @@ def get_plugin_class():
                 if dev.allowed_outputs
                 else " • 0 out"
             )
+            if dev.menu:
+                out_tag += " • menu"
             name_lbl = self.gtk.Label.new(
                 f"{self._client_label(live_client) if live_client is not None else dev.name} [{dev.permissions}]{out_tag}{live_tag}"
             )
@@ -1740,8 +1768,42 @@ def get_plugin_class():
 
                 self.device_outputs_box.append(card)
 
+        def _render_device_menu(self) -> None:
+            """One check button per phone: may it use the menu (off by default)."""
+            signature = tuple((d.device_id, d.name, d.menu) for d in self.devices)
+            if signature == self._menu_signature:
+                return
+            self._menu_signature = signature
+
+            self._clear_box(self.device_menu_box)
+            if not self.devices:
+                lbl = self.gtk.Label.new("No paired phones yet.")
+                lbl.add_css_class("caption")
+                lbl.set_xalign(0.0)
+                self.device_menu_box.append(lbl)
+                return
+
+            for dev in self.devices:
+                chk = self.gtk.CheckButton.new_with_label(
+                    f"{dev.name} [{dev.permissions}]"
+                )
+                chk.set_active(dev.menu)
+                if dev.permissions != "control":
+                    # a view-only phone is refused the menu's routes whatever this says
+                    chk.set_tooltip_text(
+                        f"{dev.name} is view-only: it needs control access to use the menu"
+                    )
+                chk.connect(
+                    "toggled",
+                    lambda btn, did=dev.device_id, dname=dev.name: self._set_device_menu(
+                        did, dname, btn.get_active()
+                    ),
+                )
+                self.device_menu_box.append(chk)
+
         def _render_security(self) -> None:
             self._render_device_outputs()
+            self._render_device_menu()
 
             host = self.status_data.get("host") or "-"
             bind = self.status_data.get("bind_address") or "-"
@@ -1876,6 +1938,18 @@ def get_plugin_class():
                 f"/api/devices/{urllib.parse.quote(device_id, safe='')}/outputs",
                 {"outputs": cleaned},
                 f"{device_name} allowed outputs: {summary}.",
+            )
+
+        def _set_device_menu(
+            self, device_id: str, device_name: str, allowed: bool
+        ) -> None:
+            # Rebuild from what the server says afterwards, so a refused change
+            # does not leave the check button wrong.
+            self._menu_signature = None
+            self._post_and_notify(
+                f"/api/devices/{urllib.parse.quote(device_id, safe='')}/menu",
+                {"allowed": bool(allowed)},
+                f"{device_name}: menu {'allowed' if allowed else 'blocked'}.",
             )
 
         def _toggle_device_output(
@@ -2082,19 +2156,65 @@ def get_plugin_class():
                 1, self._on_pair_poll_tick
             )
 
+        @staticmethod
+        def _qr_svg_to_rgba(svg: str, target: int) -> tuple[bytes, int]:
+            """Rasterize the server's segno SVG into RGBA pixels.
+
+            Done by hand so no SVG loader (gdk-pixbuf/librsvg) is needed. Returns
+            (pixels, side_in_pixels); modules are scaled by a whole factor so the
+            code stays sharp.
+            """
+            bg = re.search(r'fill="(#[0-9a-fA-F]{6})"\s+d="M0 0h(\d+)v(\d+)', svg)
+            fg = re.search(r'stroke="(#[0-9a-fA-F]{6})"\s+d="([^"]+)"', svg)
+            if not bg or not fg:
+                raise ValueError("unrecognized QR SVG layout")
+            size = int(bg.group(2))
+            light = bytes.fromhex(bg.group(1)[1:]) + b"\xff"
+            dark = bytes.fromhex(fg.group(1)[1:]) + b"\xff"
+
+            grid = [[False] * size for _ in range(size)]
+            x = y = 0.0
+            for cmd, a, b in re.findall(
+                r"([MmHh])\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?", fg.group(2)
+            ):
+                if cmd == "M":
+                    x, y = float(a), float(b)
+                elif cmd == "m":
+                    x, y = x + float(a), y + float(b)
+                else:  # "h" (a horizontal run of dark modules)
+                    run = int(float(a))
+                    row = int(y)
+                    for col in range(int(x), int(x) + run):
+                        grid[row][col] = True
+                    x += run
+
+            scale = max(1, target // size)
+            out = bytearray()
+            for row in grid:
+                line = b"".join((dark if on else light) * scale for on in row)
+                out += line * scale
+            return bytes(out), size * scale
+
         def _set_qr_texture(self, data_uri: str) -> None:
             prefix = "data:image/svg+xml;base64,"
             if not data_uri.startswith(prefix):
+                self.logger.warning(
+                    "JFRemote sent no QR image (is 'segno' installed for jfremote?)"
+                )
                 self.qr_picture.set_paintable(None)
                 return
             try:
-                svg_bytes = base64.b64decode(data_uri[len(prefix) :])
-                stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg_bytes))
-                pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(
-                    stream, 196, 196, True, None
+                svg = base64.b64decode(data_uri[len(prefix) :]).decode("utf-8")
+                pixels, side = self._qr_svg_to_rgba(svg, 196)
+                texture = Gdk.MemoryTexture.new(
+                    side,
+                    side,
+                    Gdk.MemoryFormat.R8G8B8A8,
+                    GLib.Bytes.new(pixels),
+                    side * 4,
                 )
-                if pixbuf is not None:
-                    self.qr_picture.set_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
+                self.qr_picture.set_size_request(side, side)
+                self.qr_picture.set_paintable(texture)
             except Exception as exc:
                 self.logger.error(f"Failed to render QR SVG: {exc}")
                 self.qr_picture.set_paintable(None)
