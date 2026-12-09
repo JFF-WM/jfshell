@@ -3,7 +3,7 @@ def get_plugin_metadata(panel):
     Define the plugin's properties, dependencies, and panel placement.
     """
     id = "org.jfshell.plugin.jfremote"
-    default_container = "top-panel-right"
+    default_container = "top-panel-systray"
 
     container, id = panel.config_handler.get_plugin_container(default_container, id)
 
@@ -14,6 +14,7 @@ def get_plugin_metadata(panel):
         "enabled": True,
         "container": container,
         "deps": [],
+        "hidden": True,
         "description": "Control jfremote over its local admin HTTP API: live sessions, pause kill-switch, pairing, monitors, scripts, private apps, lockouts, and auth log.",
     }
 
