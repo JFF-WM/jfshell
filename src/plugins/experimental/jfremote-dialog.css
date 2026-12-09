@@ -1,0 +1,88 @@
+/* JFRemote dialog: a glass panel centered on the screen. Sidebar with the tabs
+   and actions on the left, the selected tab on the right. Same look as the
+   notes and clipboard dialogs; colors come from the active theme. */
+
+window.jfremote-dialog {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+}
+
+.jfremote-dialog-box {
+  background: var(--color-bg-popover, rgba(30, 28, 27, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+.jfremote-dialog-sidebar {
+  background: rgba(0, 0, 0, 0.16);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 20px 18px 18px 18px;
+}
+
+.jfremote-dialog-detail {
+  padding: 20px 24px 22px 24px;
+}
+
+.jfremote-dialog-title {
+  color: var(--theme-status-accent, #3ea6ff);
+  font-size: 1.2em;
+  font-weight: 800;
+}
+
+.jfremote-dialog-subtitle {
+  opacity: 0.6;
+}
+
+/* ---- Tab switcher ------------------------------------------------------- */
+.jfremote-dialog-switcher button {
+  min-height: 36px;
+  padding: 0 14px;
+  margin: 2px 0;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.jfremote-dialog-switcher button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.jfremote-dialog-switcher button:checked {
+  background: var(--theme-status-accent, #3ea6ff);
+  color: #ffffff;
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+.jfremote-dialog-button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  transition: background 120ms ease;
+}
+
+.jfremote-dialog-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.jfremote-dialog-text-button {
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  font-weight: 700;
+  transition: background 120ms ease;
+}
+
+.jfremote-dialog-text-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}

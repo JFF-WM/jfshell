@@ -13,7 +13,7 @@ def get_plugin_metadata(panel):
         "version": "2.1.0",
         "enabled": True,
         "container": container,
-        "deps": [],
+        "deps": ["css_generator"],
         "hidden": True,
         "description": "Control jfremote over its local admin HTTP API: live sessions, pause kill-switch, pairing, monitors, scripts, per-phone output permissions, private apps, lockouts, and auth log.",
     }
@@ -176,28 +176,31 @@ def get_plugin_class():
                 )
             )
 
-            # 1. Parent button MUST be initialized first for GTK 4 popovers
+            # 1. Panel button: clicking it opens/closes the centered dialog
             self.button = self.gtk.Button.new()
-
-            # 2. Create popover (handle single-widget or tuple return safely)
-            pop_res = self.gtk_helper.create_popover(
-                parent_widget=self.button,
-                css_class="jfremote-popover",
-                has_arrow=True,
+            self.dialog = None
+            self.dialog_width: int = self._safe_int_setting(
+                ["dialog_width"], 940, "The width (in pixels) of the JFRemote dialog."
             )
-            self.popover = pop_res[0] if isinstance(pop_res, tuple) else pop_res
+            self.dialog_height: int = self._safe_int_setting(
+                ["dialog_height"], 640, "The height (in pixels) of the JFRemote dialog."
+            )
 
-            # 3. Build 4-tab popover UI
-            self._build_popover_ui()
+            # 2. Build the dialog content (the window itself is made on first open)
+            self.dialog_root = self._build_dialog_ui()
 
-            # 4. Attach icon and popover toggle logic to panel button
+            # 3. Panel button icon
             self.default_icon = self.gtk_helper.icon_exist("phone-symbolic")
-            self.gtk_helper.create_popover_button(
-                icon_name=self.default_icon,
-                popover_widget=self.popover,
-                css_class="panel-button",
-                button_instance=self.button,
-            )
+            self.button.add_css_class("panel-button")
+            icon_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
+            icon_box.set_halign(self.gtk.Align.CENTER)
+            icon_box.set_valign(self.gtk.Align.CENTER)
+            icon_image = self.gtk.Image.new_from_icon_name(self.default_icon)
+            icon_image.set_pixel_size(18)
+            icon_box.append(icon_image)
+            self.button.set_child(icon_box)
+            self.gtk_helper.add_cursor_effect(self.button)
+            self.button.connect("clicked", self.toggle_dialog)
             self.button.set_tooltip_text("JFRemote")
 
             btn_child = self.button.get_child()
@@ -254,31 +257,60 @@ def get_plugin_class():
             scrolled.set_child(box)
             return scrolled, box
 
-        def _build_popover_ui(self) -> None:
-            root = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
-            root.set_size_request(430, 520)
-            root.set_margin_top(10)
-            root.set_margin_bottom(10)
-            root.set_margin_start(10)
-            root.set_margin_end(10)
+        def _build_dialog_ui(self):
+            """Sidebar (title, status, tabs, actions) on the left, the tab pages on the right."""
+            root = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
+            root.add_css_class("jfremote-dialog-box")
+            root.set_overflow(self.gtk.Overflow.HIDDEN)
 
-            # Header bar: Title + Pause + Restore + Refresh
-            header = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
+            sidebar = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 10)
+            sidebar.add_css_class("jfremote-dialog-sidebar")
+            sidebar.set_size_request(220, -1)
+
             title = self.gtk.Label.new("JFRemote")
-            title.add_css_class("title-4")
+            title.add_css_class("jfremote-dialog-title")
             title.set_xalign(0.0)
-            title.set_hexpand(True)
-            header.append(title)
+            sidebar.append(title)
 
+            # Status banner
+            self.status_label = self.gtk.Label.new("Connecting to jfremote...")
+            self.status_label.add_css_class("caption")
+            self.status_label.add_css_class("jfremote-dialog-subtitle")
+            self.status_label.set_xalign(0.0)
+            self.status_label.set_wrap(True)
+            self.status_label.set_max_width_chars(24)
+            sidebar.append(self.status_label)
+
+            # Tab stack + vertical switcher
+            self.stack = self.gtk.Stack.new()
+            self.stack.set_transition_type(self.gtk.StackTransitionType.CROSSFADE)
+            self.stack.set_vexpand(True)
+            self.stack.set_hexpand(True)
+
+            switcher = self.gtk.StackSwitcher.new()
+            switcher.set_stack(self.stack)
+            switcher.set_orientation(self.gtk.Orientation.VERTICAL)
+            switcher.add_css_class("jfremote-dialog-switcher")
+            sidebar.append(switcher)
+
+            spacer = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 0)
+            spacer.set_vexpand(True)
+            sidebar.append(spacer)
+
+            # Actions: Pause + Restore + Refresh
             self.pause_btn = self.gtk.Button.new_with_label("Pause")
+            self.pause_btn.add_css_class("jfremote-dialog-text-button")
             self.pause_btn.set_tooltip_text(
                 "Pause or resume all remote phone access immediately"
             )
             self.pause_btn.connect("clicked", lambda _: self._toggle_pause())
             self.gtk_helper.add_cursor_effect(self.pause_btn)
-            header.append(self.pause_btn)
+            sidebar.append(self.pause_btn)
+
+            actions = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
 
             self.restore_btn = self.gtk.Button.new()
+            self.restore_btn.add_css_class("jfremote-dialog-button")
             self.restore_btn.set_icon_name(
                 self.gtk_helper.icon_exist("edit-undo-symbolic")
             )
@@ -287,35 +319,30 @@ def get_plugin_class():
             )
             self.restore_btn.connect("clicked", lambda _: self._restore_desktop())
             self.gtk_helper.add_cursor_effect(self.restore_btn)
-            header.append(self.restore_btn)
+            actions.append(self.restore_btn)
 
             self.refresh_btn = self.gtk.Button.new()
+            self.refresh_btn.add_css_class("jfremote-dialog-button")
             self.refresh_btn.set_icon_name(
                 self.gtk_helper.icon_exist("view-refresh-symbolic")
             )
             self.refresh_btn.set_tooltip_text("Refresh")
             self.refresh_btn.connect("clicked", lambda _: self.refresh_all(full=True))
             self.gtk_helper.add_cursor_effect(self.refresh_btn)
-            header.append(self.refresh_btn)
+            actions.append(self.refresh_btn)
 
-            root.append(header)
+            close_btn = self.gtk.Button.new()
+            close_btn.add_css_class("jfremote-dialog-button")
+            close_btn.set_icon_name(self.gtk_helper.icon_exist("window-close-symbolic"))
+            close_btn.set_tooltip_text("Close (Esc)")
+            close_btn.set_hexpand(True)
+            close_btn.set_halign(self.gtk.Align.END)
+            close_btn.connect("clicked", lambda _: self.close_dialog())
+            self.gtk_helper.add_cursor_effect(close_btn)
+            actions.append(close_btn)
 
-            # Status banner
-            self.status_label = self.gtk.Label.new("Connecting to jfremote...")
-            self.status_label.add_css_class("caption")
-            self.status_label.set_xalign(0.0)
-            self.status_label.set_wrap(True)
-            root.append(self.status_label)
-
-            # Tab stack + switcher
-            self.stack = self.gtk.Stack.new()
-            self.stack.set_transition_type(self.gtk.StackTransitionType.CROSSFADE)
-            self.stack.set_vexpand(True)
-
-            switcher = self.gtk.StackSwitcher.new()
-            switcher.set_stack(self.stack)
-            switcher.set_halign(self.gtk.Align.FILL)
-            root.append(switcher)
+            sidebar.append(actions)
+            root.append(sidebar)
 
             # Tab 1: Devices & Pairing
             dev_scroll, dev_page = self._make_scrolled_vbox()
@@ -336,8 +363,77 @@ def get_plugin_class():
             log_page = self._build_log_tab()
             self.stack.add_titled(log_page, "log", "Log")
 
-            root.append(self.stack)
-            self.popover.set_child(root)
+            detail = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 0)
+            detail.add_css_class("jfremote-dialog-detail")
+            detail.set_hexpand(True)
+            detail.append(self.stack)
+            root.append(detail)
+            return root
+
+        # ------------------------------------------------------------------
+        # Centered dialog window (layer-shell, like the notes plugin)
+        # ------------------------------------------------------------------
+
+        def _dialog_visible(self) -> bool:
+            return self.dialog is not None and self.dialog.get_visible()
+
+        def toggle_dialog(self, *_) -> None:
+            if self._dialog_visible():
+                self.close_dialog()
+            else:
+                self.open_dialog()
+
+        def open_dialog(self) -> None:
+            if self.dialog is None:
+                self._build_dialog()
+            self.dialog.present()
+
+        def close_dialog(self) -> None:
+            if self.dialog is not None:
+                self.dialog.set_visible(False)
+
+        def _on_close_request(self, _window) -> bool:
+            self.close_dialog()
+            return True
+
+        def _build_dialog(self) -> None:
+            window = self.gtk.Window()
+            window.set_title("JFRemote")
+            window.add_css_class("jfremote-dialog")
+            # The theme's `background` class paints an opaque rectangle behind the
+            # window, which shows as square corners around the rounded dialog.
+            window.remove_css_class("background")
+            window.set_default_size(self.dialog_width, self.dialog_height)
+
+            # No anchor: layer-shell centers the surface on the output.
+            self.layer_shell.init_for_window(window)
+            self.layer_shell.set_namespace(window, "JFShell-JFRemote")
+            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
+            self.layer_shell.set_keyboard_mode(
+                window, self.layer_shell.KeyboardMode.EXCLUSIVE
+            )
+
+            window.connect("close-request", self._on_close_request)
+            window.connect("notify::visible", self._on_dialog_visible)
+            keys = self.gtk.EventControllerKey()
+            keys.set_propagation_phase(self.gtk.PropagationPhase.CAPTURE)
+            keys.connect("key-pressed", self._on_key_pressed)
+            window.add_controller(keys)
+
+            window.set_child(self.dialog_root)
+            self.dialog = window
+
+        def _on_key_pressed(self, _controller, keyval, _keycode, _state) -> bool:
+            if keyval != Gdk.KEY_Escape:
+                return False
+            if self._renaming_device_id is not None or self._confirm_revoke_id:
+                # First Esc backs out of an inline rename / revoke confirmation.
+                self._renaming_device_id = None
+                self._confirm_revoke_id = None
+                self._render_devices()
+            else:
+                self.close_dialog()
+            return True
 
         def _build_devices_tab(self, page) -> None:
             # Active live sessions section
@@ -633,11 +729,13 @@ def get_plugin_class():
         # Lifecycle Hooks
         # ------------------------------------------------------------------
 
+        def on_start(self) -> None:
+            self.plugins["css_generator"].install_css("jfremote-dialog.css")
+
         def on_enable(self) -> None:
             self.logger.info("JFRemote plugin enabled.")
             self._register_ipc()
             self._apply_live_clients(self._read_runtime_clients_file(), notify=False)
-            self.popover.connect("notify::visible", self._on_popover_visible)
             self.refresh_all(full=False)
 
             if self.refresh_interval > 0 and self._poll_source_id is None:
@@ -651,6 +749,9 @@ def get_plugin_class():
                 self.glib.source_remove(self._poll_source_id)
                 self._poll_source_id = None
             self._stop_pair_poll()
+            if self.dialog is not None:
+                self.dialog.destroy()
+                self.dialog = None
             self.logger.info("JFRemote plugin disabled.")
 
         # ------------------------------------------------------------------
@@ -790,7 +891,7 @@ def get_plugin_class():
 
             self.live_clients = list(new_clients)
             self._update_panel_badge()
-            if self.popover.get_visible():
+            if self._dialog_visible():
                 self._render_sessions()
                 if self._renaming_device_id is None:
                     self._render_devices()
@@ -823,15 +924,15 @@ def get_plugin_class():
             self.mode_badge_label.set_text(mode_text)
             self.mode_badge_label.set_visible(True)
 
-        def _on_popover_visible(self, popover, _param) -> None:
-            if popover.get_visible():
+        def _on_dialog_visible(self, window, _param) -> None:
+            if window.get_visible():
                 self.refresh_all(full=True)
             else:
                 self._renaming_device_id = None
                 self._confirm_revoke_id = None
 
         def _on_poll_tick(self) -> bool:
-            self.refresh_all(full=self.popover.get_visible())
+            self.refresh_all(full=self._dialog_visible())
             return True
 
         # ------------------------------------------------------------------
@@ -1628,9 +1729,7 @@ def get_plugin_class():
 
         def _render_device_outputs(self) -> None:
             # Avoid rebuilding while user is typing in a custom output entry inside this box
-            focus_widget = (
-                self.popover.get_focus() if hasattr(self.popover, "get_focus") else None
-            )
+            focus_widget = self.dialog.get_focus() if self.dialog is not None else None
             if focus_widget is not None and self.device_outputs_box.is_ancestor(
                 focus_widget
             ):
