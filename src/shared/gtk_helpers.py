@@ -43,6 +43,33 @@ class GtkHelpers:
             self.command = CommandRunner(panel_instance)
         self.app_css_provider = None
         self.css_load_id = None
+        # (mtime_ns, size) of the stylesheet file the provider was last fed.
+        self.loaded_css_stamp = None
+
+    def _css_stamp(self):
+        """(mtime_ns, size) of the generated stylesheet, None when it is missing."""
+        try:
+            st = os.stat(self.config_handler.style_css_config)
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def sync_css_now(self) -> bool:
+        """
+        Loads the stylesheet immediately if the file on disk is not the one in use.
+
+        A write only reaches the provider after the file monitor reports it and a
+        100 ms timer fires, a window in which nothing looks pending. Startup uses
+        this to close that window before the panels are revealed. Returns True
+        when nothing had to be loaded, i.e. the styles on screen are current.
+        """
+        if self._css_stamp() == self.loaded_css_stamp:
+            return True
+        if self.css_load_id is not None:
+            GLib.source_remove(self.css_load_id)
+            self.css_load_id = None
+        self.load_css_from_file()
+        return False
 
     def load_css_from_file(self):
         if self.app_css_provider is None:
@@ -52,12 +79,16 @@ class GtkHelpers:
                 self.app_css_provider,
                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
             )
+        # Stamp before loading: a write that lands during the load makes the
+        # stamps differ again, so it is loaded once more instead of being missed.
+        stamp = self._css_stamp()
         try:
             self.app_css_provider.load_from_file(
                 Gio.File.new_for_path(self.config_handler.style_css_config)
             )
         except GLib.Error as e:
             self.logger.error(f"Error loading CSS file: {e.message}")
+        self.loaded_css_stamp = stamp
 
     def on_css_file_changed(
         self, monitor, file, other_file, event_type: Gio.FileMonitorEvent
@@ -292,6 +323,9 @@ class GtkHelpers:
                     rapidfuzz.utils.default_process(n) for n in self._all_icons_cache
                 ]
             all_icons = self._all_icons_cache
+            # Choices are already normalized, so the scorers need no processor
+            # (it used to re-normalize every icon name once per scorer).
+            query = rapidfuzz.utils.default_process(norm_arg)
             fuzzy_scorers = [
                 rapidfuzz.fuzz.token_set_ratio,
                 rapidfuzz.fuzz.partial_ratio,
@@ -302,15 +336,15 @@ class GtkHelpers:
             highest_score = 0
             for scorer in fuzzy_scorers:
                 match = rapidfuzz.process.extractOne(
-                    query=norm_arg,
-                    choices=all_icons,
+                    query=query,
+                    choices=self._norm_icons_cache,
                     scorer=scorer,
-                    processor=rapidfuzz.utils.default_process,
+                    processor=None,
                     score_cutoff=75,
                 )
                 if match and match[1] > highest_score:
                     highest_score = match[1]
-                    best_match_name = match[0]
+                    best_match_name = all_icons[match[2]]
 
             if best_match_name:
                 self.icon_cache[argument] = best_match_name

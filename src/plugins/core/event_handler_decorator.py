@@ -56,9 +56,19 @@ def get_plugin_class():
                 if plugin_name == "event_handler_decorator":
                     continue
                 try:
-                    for attr_name, attr in inspect.getmembers(
-                        plugin, predicate=inspect.isroutine
-                    ):
+                    plugin_cls = type(plugin)
+                    for attr_name in dir(plugin_cls):
+                        # Look at the class first: getattr() on the instance runs
+                        # every property of every plugin, which cost ~60 ms at startup.
+                        if not getattr(
+                            inspect.getattr_static(plugin_cls, attr_name, None),
+                            "_is_event_handler",
+                            False,
+                        ):
+                            continue
+                        attr = getattr(plugin, attr_name)
+                        if not inspect.isroutine(attr):
+                            continue
                         if hasattr(attr, "_is_event_handler") and getattr(
                             attr, "_is_event_handler"
                         ):

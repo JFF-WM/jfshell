@@ -59,6 +59,10 @@ class PluginLoader:
         self.plugins_to_process_index = 0
         self.plugins_to_initialize = []
         self.plugins_to_initialize_index = 0
+        # Plugins with "defer_start": True in their metadata; started right after
+        # the panel is revealed (see start_deferred_plugins).
+        self.plugins_deferred = []
+        self._deferred_started = False
 
         self.data_helper = self.panel_instance.data_helper
         self.config_handler = self.panel_instance.config_handler
@@ -431,7 +435,30 @@ class PluginLoader:
                     ready.append((d, meta[2], meta[3]))
                     ready.sort(key=lambda x: (-x[1], x[2]))
 
-        self.plugins_to_initialize = [all_plugins[n] for n in sorted_names]
+        # "defer_start" plugins have no widget needed for the first paint, so they
+        # start after the panel is revealed. A plugin that an eager plugin depends
+        # on cannot wait: pull those back until nothing eager needs a deferred one.
+        deferred = {n for n in sorted_names if meta_cache.get(n, {}).get("defer_start")}
+        changed = bool(deferred)
+        while changed:
+            changed = False
+            for name in sorted_names:
+                if name in deferred:
+                    continue
+                for d in meta_cache.get(name, {}).get("deps", []):
+                    d_id = (
+                        short_map.get(d)
+                        or mod_map.get(d)
+                        or (d if d in all_plugins else None)
+                    )
+                    if d_id in deferred:
+                        deferred.discard(d_id)
+                        changed = True
+
+        self.plugins_to_initialize = [
+            all_plugins[n] for n in sorted_names if n not in deferred
+        ]
+        self.plugins_deferred = [all_plugins[n] for n in sorted_names if n in deferred]
         self.plugins_to_initialize_index = 0
         GLib.idle_add(self._chunked_initialize_plugins)
         return False
@@ -453,6 +480,10 @@ class PluginLoader:
                             self.panel_instance, "plugins_startup_finished", True
                         )
                     )
+                    if self.plugins_deferred:
+                        # Safety net: the panel starts them right after it is
+                        # revealed, this only matters if that never happens.
+                        GLib.timeout_add_seconds(10, self.start_deferred_plugins)
                     return False
 
                 m, c, p, o, pid = self.plugins_to_initialize[
@@ -479,6 +510,27 @@ class PluginLoader:
         finally:
             gc.enable()
 
+    def start_deferred_plugins(self):
+        """Starts the "defer_start" plugins, one per idle callback. Runs once."""
+        if not self._deferred_started and self.plugins_deferred:
+            self._deferred_started = True
+            GLib.idle_add(self._init_deferred_plugin)
+        return False
+
+    def deferred_plugins_pending(self) -> bool:
+        """True while a "defer_start" plugin has not been started yet."""
+        return bool(self.plugins_deferred)
+
+    def _init_deferred_plugin(self):
+        if not self.plugins_deferred:
+            return False
+        m, c, p, o, pid = self.plugins_deferred.pop(0)
+        try:
+            self._initialize_single_plugin(m, c, o, p, pid)
+        except Exception as e:
+            self.logger.error(f"Deferred start of {pid} failed: {e}")
+        return True
+
     def _report_startup_timings(self):
         """
         Logs the slowest plugin initializations when JFSHELL_PROFILE_STARTUP is set.
@@ -501,7 +553,37 @@ class PluginLoader:
     def _initialize_single_plugin(self, module, container, order, priority, plugin_id):
         """
         Instantiates a single plugin, executes lifecycle hooks, and places its widget.
+
+        Set JFSHELL_CPROFILE_PLUGIN=app_launcher,dock_taskbar (substrings of the plugin
+        id) to log a cProfile table for those plugins' startup. Off by default.
         """
+        wanted = os.environ.get("JFSHELL_CPROFILE_PLUGIN", "")
+        if not any(w and w in plugin_id for w in wanted.split(",")):
+            return self._initialize_single_plugin_impl(
+                module, container, order, priority, plugin_id
+            )
+        import cProfile
+        import io
+        import pstats
+
+        prof = cProfile.Profile()
+        try:
+            return prof.runcall(
+                self._initialize_single_plugin_impl,
+                module,
+                container,
+                order,
+                priority,
+                plugin_id,
+            )
+        finally:
+            buf = io.StringIO()
+            pstats.Stats(prof, stream=buf).sort_stats("cumulative").print_stats(30)
+            self.logger.info(f"cProfile for {plugin_id}:\n{buf.getvalue()}")
+
+    def _initialize_single_plugin_impl(
+        self, module, container, order, priority, plugin_id
+    ):
         meta = self._meta_cache.get(plugin_id, {})
         t_begin = time.perf_counter()
         t_build = t_hooks = 0.0

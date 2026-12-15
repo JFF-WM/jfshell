@@ -282,7 +282,8 @@ def get_plugin_class():
                 self.settings = None
             self._create_recent_apps_table()
             self.create_menu_popover_launcher()
-            self.create_popover_launcher()
+            # The popover is built on first use (ensure_popover_launcher): scanning
+            # every .desktop file and building the grid cost ~300 ms of startup.
             self.plugins["css_generator"].install_css("app-launcher.css")
 
         def _create_recent_apps_table(self):
@@ -613,6 +614,8 @@ def get_plugin_class():
 
         def update_flowbox(self):
             """Synchronizes grid UI with installed apps and usage history."""
+            if self.popover_launcher is None:
+                return  # grid not built yet; it is filled when the popover is
             self.all_apps = self.scanner.scan()
             only_flatpak = self.get_plugin_setting(["behavior", "only_flatpak"], False)
 
@@ -837,8 +840,22 @@ def get_plugin_class():
                 self.popover_launcher.popdown()  # pyright: ignore
             self.update_flowbox()
 
+        def ensure_popover_launcher(self):
+            """Builds the popover the first time it is needed."""
+            if self.popover_launcher is None:
+                self.create_popover_launcher()
+            return self.popover_launcher
+
         def open_popover_launcher(self, *_):
             """Toggles the visibility of the launcher popover."""
+            if self.popover_launcher is None:
+                # First click. The build already filled the grid, so skip the
+                # extra update_flowbox() pass the normal path does.
+                self.ensure_popover_launcher()
+                self.flowbox.unselect_all()
+                self.popover_launcher.popup()  # pyright: ignore
+                self.searchbar.set_text("")
+                return
             if self.popover_launcher:
                 if self.popover_launcher.is_visible():  # pyright: ignore
                     self.popover_launcher.popdown()  # pyright: ignore

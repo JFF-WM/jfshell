@@ -168,6 +168,25 @@ def start_ipc_server(logger, timeout=5.0):
 
 
 
+def _warm_imports(modules=("pulsectl", "psutil")):
+    """Import slow third-party modules while the main thread is inside GTK startup.
+
+    Between the monitor lookup and the activate signal the main thread spends
+    ~400 ms in GTK/libadwaita C code and releases the GIL, so a background import
+    runs for free there. Doing it later, during plugin start, competes with the
+    plugins for the GIL (pulsectl alone also waits on a gcc subprocess).
+    """
+
+    def _run():
+        for name in modules:
+            try:
+                __import__(name)
+            except Exception:
+                pass
+
+    threading.Thread(target=_run, name="import-warmup", daemon=True).start()
+
+
 def load_panel(ipc_server):
     try:
         for ver, ver_num in [
@@ -359,6 +378,7 @@ def main():
         check_config_path()
         ipc_server = start_ipc_server(logger)
         panel = load_panel(ipc_server)
+        _warm_imports()
         if hasattr(panel, "run_gc_cleanup"):
             panel.run_gc_cleanup()
         return panel.run(["org.jfshell"])

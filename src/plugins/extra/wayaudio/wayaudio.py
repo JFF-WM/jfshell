@@ -5,6 +5,7 @@ def get_plugin_metadata(_):
         "version": "3.0.0",
         "deps": ["css_generator", "calendar"],
         "enabled": True,
+        "defer_start": True,  # adds a page to the clock popover, nothing at first paint
         "description": (
             "Professional audio manager. Adds an Audio page to the clock popover. "
             "Enable the wayaudio_icon plugin for a systray icon that opens it."
@@ -16,16 +17,30 @@ def get_plugin_class():
     from src.plugins.core._base import BasePlugin
     from gi.repository import GLib, Gtk
     import pulsectl
-    import soundcard as sc
     from functools import partial
 
     PAGE_ID = "wayaudio"
 
     class AdvancedVolumePlugin(BasePlugin):
+        _sc = None
+
+        @property
+        def sc(self):
+            """soundcard pulls in numpy and cffi (~90 ms), and is only needed
+            when the Audio page lists devices, so import it on first use."""
+            if self._sc is None:
+                import soundcard
+
+                self._sc = soundcard
+            return self._sc
+
+        @sc.setter
+        def sc(self, value):
+            self._sc = value
+
         def on_start(self):
             """Initializes the PulseAudio controller and registers settings hints."""
             self.pulse = pulsectl.Pulse("jfshell-volume-mgr")
-            self.sc = sc
             self.calendar = None
             self.sw = None
             self.show_ignored = False

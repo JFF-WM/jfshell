@@ -6,6 +6,9 @@ from typing import Any
 
 from ._model import frozen_flags, state_flags, transient_flag
 
+# Maps an alpha byte to 1 when _glyph_bounds counts it as drawn, else 0.
+_ALPHA_DRAWN = bytes(1 if value > 8 else 0 for value in range(256))
+
 
 def _glyph_bounds(path):
     """Box (left, top, right, bottom), as 0..1 fractions, of what an icon file draws.
@@ -23,10 +26,15 @@ def _glyph_bounds(path):
     left, top, right, bottom = width, height, -1, -1
     for y in range(height):
         row = y * stride
-        for x in range(width):
-            if data[row + x * channels + channels - 1] > 8:
-                left, right = min(left, x), max(right, x)
-                top, bottom = min(top, y), max(bottom, y)
+        # Alpha bytes of this row as 0/1, scanned in C instead of per pixel.
+        drawn = data[row + channels - 1 : row + width * channels : channels].translate(
+            _ALPHA_DRAWN
+        )
+        first = drawn.find(1)
+        if first < 0:
+            continue
+        left, right = min(left, first), max(right, drawn.rfind(1))
+        top, bottom = min(top, y), max(bottom, y)
     if right < left or bottom < top:
         return None
     return (left / width, top / height, (right + 1) / width, (bottom + 1) / height)

@@ -1,9 +1,20 @@
 import sys
+import warnings
 import lazy_loader as lazy
 from typing import Any
 import gc
 from gi.repository import Adw, Gio, GLib, Gtk  # pyright: ignore
 from src.shared.config_handler import ConfigHandler
+
+# lazy_loader warns about every dotted name because it imports the parent packages
+# eagerly. The leaf modules stay lazy, so the warning is only noise. This filter
+# works on every lazy_loader version (load(suppress_warning=...) does not exist
+# in older ones).
+warnings.filterwarnings(
+    "ignore",
+    message="subpackages can technically be lazily loaded",
+    category=RuntimeWarning,
+)
 
 IPC_MODULE = lazy.load("src.core.compositor.ipc")
 CREATE_PANEL_MODULE = lazy.load("src.core.create_panel")
@@ -15,9 +26,15 @@ GLOBAL_LOOP_MODULE = lazy.load("src.plugins.core._event_loop")
 
 # Panel windows stay transparent while plugins, CSS and layout are still
 # settling, so the bar appears once, fully built, instead of visibly growing.
-REVEAL_POLL_MS = 50  # how often the startup state is checked
+REVEAL_POLL_MS = 16  # how often the startup state is checked (about one frame)
 REVEAL_QUIET_TICKS = 3  # consecutive unchanged checks needed before revealing
 REVEAL_MAX_WAIT_MS = 8000  # never keep the panel hidden longer than this
+REVEAL_FADE_MS = 120  # fade-in length; hides any last layout nudge
+# Start the "defer_start" plugins before the reveal instead of after it. Their
+# stylesheets are only imported once they run, and the reload that follows restyled
+# the panel (icon sizes, spacing) while it was already visible. Set to False to get
+# the faster first paint back at the cost of that restyle.
+REVEAL_WAIT_DEFERRED = True
 
 
 class Panel(Adw.Application):
@@ -55,6 +72,7 @@ class Panel(Adw.Application):
         self._reveal_started_at = 0
         self._reveal_quiet_ticks = 0
         self._reveal_last_layout: tuple[int, ...] = ()
+        self._fade_animations: list = []
         self._sync_icon_theme()
 
     def _sync_icon_theme(self):
@@ -121,15 +139,31 @@ class Panel(Adw.Application):
             )
 
     def _css_is_settled(self) -> bool:
-        """True when no stylesheet write or reload is queued."""
-        if self.gtk_helpers.css_load_id is not None:
-            return False
+        """
+        True when no stylesheet write is queued and the stylesheet in use is the
+        one on disk. A file that was just written is loaded here, right away,
+        rather than after the file monitor and its timer: otherwise the panel
+        could be revealed first and restyled while visible.
+        """
         try:
             generator = self.plugin_loader.plugins["css_generator"]
         except Exception:
-            return True
+            generator = None
         has_pending = getattr(generator, "has_pending_write", None)
-        return not (callable(has_pending) and has_pending())
+        if callable(has_pending) and has_pending():
+            return False
+        return self.gtk_helpers.sync_css_now()
+
+    def _fit_top_panel(self) -> None:
+        """
+        Fits the top panel's widgets now. The top_panel plugin only fits on its
+        own timer, which could fire after the reveal and visibly resize and
+        re-pad the icons of every plugin that added one in the meantime.
+        """
+        try:
+            self.plugin_loader.plugins["top_panel"].fit_now()
+        except Exception:
+            pass
 
     def _layout_signature(self) -> tuple[int, ...]:
         """Widths of the top panel sections; they change while plugins load."""
@@ -152,9 +186,17 @@ class Panel(Adw.Application):
         """
         elapsed_ms = (GLib.get_monotonic_time() - self._reveal_started_at) / 1000
         if elapsed_ms < REVEAL_MAX_WAIT_MS:
+            loader = getattr(self, "plugin_loader", None)
+            started = getattr(self, "plugins_startup_finished", False)
+            wait_deferred = REVEAL_WAIT_DEFERRED and loader is not None
+            if started and wait_deferred:
+                loader.start_deferred_plugins()  # runs once, later calls do nothing
+            if started:
+                self._fit_top_panel()
             layout = self._layout_signature()
             quiet = (
-                getattr(self, "plugins_startup_finished", False)
+                started
+                and not (wait_deferred and loader.deferred_plugins_pending())
                 and self._css_is_settled()
                 and layout == self._reveal_last_layout
             )
@@ -169,9 +211,32 @@ class Panel(Adw.Application):
         """Makes every panel window held back by _hide_until_ready visible."""
         self._reveal_timeout_id = 0
         for window in self._hidden_windows:
-            window.set_opacity(1.0)
+            self._fade_in(window)
         self._hidden_windows.clear()
         self.logger.info("Panels revealed after startup settled.")
+        # Normally a no-op: _reveal_tick already started the "defer_start" plugins
+        # (unless REVEAL_WAIT_DEFERRED is off, then they start now).
+        loader = getattr(self, "plugin_loader", None)
+        if loader is not None:
+            loader.start_deferred_plugins()
+
+    def _fade_in(self, window: Gtk.Window) -> None:
+        """Fades a panel window in instead of cutting to full opacity."""
+        try:
+            target = Adw.PropertyAnimationTarget.new(window, "opacity")
+            animation = Adw.TimedAnimation.new(window, 0.0, 1.0, REVEAL_FADE_MS, target)
+            # Keep a reference while it plays; drop it (and force 1.0) when done.
+            self._fade_animations.append(animation)
+
+            def _done(anim, window=window):
+                window.set_opacity(1.0)
+                if anim in self._fade_animations:
+                    self._fade_animations.remove(anim)
+
+            animation.connect("done", _done)
+            animation.play()
+        except Exception:
+            window.set_opacity(1.0)
 
     def get_config(self, key_path: list[str] | str, default: Any = None) -> Any:
         """Safely retrieves a configuration value using a list of keys."""

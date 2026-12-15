@@ -191,6 +191,9 @@ def get_plugin_class():
             is open it sits on ``button``, then it goes back.
             """
             launcher = self.plugins.get("app_launcher")
+            ensure = getattr(launcher, "ensure_popover_launcher", None)
+            if ensure is not None:
+                ensure()
             popover = getattr(launcher, "popover_launcher", None)
             if popover is None:
                 return

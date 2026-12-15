@@ -5,8 +5,19 @@ audio from a child process of the one that owns the window, so the descendants
 of every window process are matched too.
 """
 
+import os
 import threading
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import (
+    Callable,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Set,
+    Tuple,
+)
 
 
 def process_family(pids: Iterable[object]) -> Set[int]:
@@ -30,8 +41,38 @@ def process_family(pids: Iterable[object]) -> Set[int]:
     return family
 
 
-def process_parents() -> Dict[int, int]:
-    """Parent process id of every running process (empty without psutil)."""
+class _ProcParents(Mapping[int, int]):
+    """Parent process id by process id, read from /proc only when asked.
+
+    Walking the whole process table with psutil cost ~25 ms per call; a stream
+    only needs the ancestors of its own process.
+    """
+
+    def __init__(self) -> None:
+        self._cache: Dict[int, int] = {}
+
+    def __getitem__(self, pid: int) -> int:
+        if pid not in self._cache:
+            try:
+                with open(f"/proc/{pid}/stat", "rb") as handle:
+                    raw = handle.read()
+                # "pid (comm) state ppid ...": comm may itself contain ")".
+                self._cache[pid] = int(raw.rsplit(b")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                raise KeyError(pid) from None
+        return self._cache[pid]
+
+    def __iter__(self) -> Iterator[int]:
+        return (int(n) for n in os.listdir("/proc") if n.isdigit())
+
+    def __len__(self) -> int:
+        return sum(1 for n in os.listdir("/proc") if n.isdigit())
+
+
+def process_parents() -> Mapping[int, int]:
+    """Parent process id of every running process (empty without /proc or psutil)."""
+    if os.path.isdir("/proc/self"):
+        return _ProcParents()
     try:
         import psutil
 
@@ -43,7 +84,7 @@ def process_parents() -> Dict[int, int]:
 
 
 def owning_pid(
-    pid: int, window_pids: Set[int], parents: Dict[int, int]
+    pid: int, window_pids: Set[int], parents: Mapping[int, int]
 ) -> Optional[int]:
     """The window process that ``pid`` is, or its nearest ancestor that is one."""
     seen: Set[int] = set()
@@ -58,7 +99,7 @@ def owning_pid(
 def stream_flags(
     streams: Iterable[Tuple[int, bool, bool]],
     owners: Dict[int, str],
-    parents: Dict[int, int],
+    parents: Mapping[int, int],
 ) -> Dict[str, Tuple[bool, bool]]:
     """(playing, muted) per app, from the playback streams of all apps.
 
@@ -94,7 +135,7 @@ def _same_title(name: str, title: str) -> bool:
 def view_stream_flags(
     streams: Iterable[Tuple[int, bool, bool, str]],
     views: Iterable[Dict[str, object]],
-    parents: Dict[int, int],
+    parents: Mapping[int, int],
 ) -> Dict[object, Tuple[bool, bool]]:
     """(playing, muted) per window id, from the playback streams.
 
@@ -160,6 +201,16 @@ class DockTaskbarAudio:
         """The PulseAudio connection is opened on first use."""
         self._pulse = None
         self._watch_stop: Optional[threading.Event] = None
+        # pulsectl takes ~80 ms to import (it runs gcc through ctypes.util), so
+        # load it in the background instead of on the first dock sync.
+        threading.Thread(target=self._preload_pulsectl, daemon=True).start()
+
+    @staticmethod
+    def _preload_pulsectl() -> None:
+        try:
+            import pulsectl  # noqa: F401
+        except Exception:
+            pass
 
     def _client(self):
         if self._pulse is None:

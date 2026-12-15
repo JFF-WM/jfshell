@@ -27,6 +27,13 @@ def get_plugin_class():
         # Vertical space left around a button inside the panel (px, total).
         FIT_MARGIN = 6
         FIT_DEFAULT_HEIGHT = 32
+        # Plugins keep adding widgets to the panel for a while after this one
+        # starts, so the fit runs often at first (FIT_FAST_TICKS passes, every
+        # FIT_FAST_MS) and then settles to FIT_SLOW_MS. A widget that arrives late
+        # is therefore restyled within a frame or two, not up to a second later.
+        FIT_FAST_MS = 100
+        FIT_FAST_TICKS = 30
+        FIT_SLOW_MS = 1000
 
         def on_start(self):
             self._fit_timer = None
@@ -46,9 +53,20 @@ def get_plugin_class():
             # pass is a ONE-SHOT: a GLib callback returning True re-arms itself
             # on every idle iteration, which spins the main loop at 100% CPU.
             # Return False (GLib.SOURCE_REMOVE) so it runs exactly once, the
-            # 1000 ms timeout below is what keeps it re-applying afterwards.
-            self._fit_timer = self.glib.timeout_add(1000, self._fit_tick)
+            # timeout below is what keeps it re-applying afterwards.
+            self._fit_ticks = 0
+            self._fit_timer = self.glib.timeout_add(self.FIT_FAST_MS, self._fit_tick)
             self.glib.idle_add(self._fit_tick_once)
+
+        def fit_now(self) -> None:
+            """
+            Applies the fit to everything in the panel right now. The startup reveal
+            calls this so the panel is never shown before its widgets are fitted.
+            """
+            try:
+                self._apply_fit()
+            except Exception:
+                self.logger.exception("fit_now failed")
 
         def _fit_sizes(self) -> tuple[int, int]:
             """(button, icon) sizes derived from the configured top panel height."""
@@ -73,9 +91,15 @@ def get_plugin_class():
             return False  # GLib.SOURCE_REMOVE - do not re-arm
 
         def _fit_tick(self):
-            """Timer callback: re-applies the sizes on a fixed cadence."""
+            """Timer callback: re-applies the sizes, fast at first and then slowly."""
             self._apply_fit()
-            return True  # keep the 1000 ms timeout alive
+            self._fit_ticks += 1
+            if self._fit_ticks == self.FIT_FAST_TICKS:
+                self._fit_timer = self.glib.timeout_add(
+                    self.FIT_SLOW_MS, self._fit_tick
+                )
+                return False  # this fast timer ends, the slow one replaces it
+            return True  # keep the timeout alive
 
         def _apply_fit(self) -> None:
             sizes = self._fit_sizes()

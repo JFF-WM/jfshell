@@ -12,6 +12,7 @@ def get_plugin_metadata(_):
 def get_plugin_class():
     import inspect
     import re
+    import sys
     import hashlib
     from pathlib import Path
     from gi.repository import Gio
@@ -143,11 +144,13 @@ def get_plugin_class():
 
         def install_css(self, css_filename: str):
             try:
-                frame = inspect.stack()[1]
-                module = inspect.getmodule(frame[0])
-                if not module or not hasattr(module, "__file__"):
+                # inspect.stack() reads the source of every frame and
+                # inspect.getmodule() probes every module in sys.modules (which
+                # realizes lazily loaded ones), so read the caller's file directly.
+                caller_file = sys._getframe(1).f_globals.get("__file__")
+                if not caller_file:
                     return
-                caller_dir = Path(module.__file__).parent
+                caller_dir = Path(caller_file).parent
                 css_path = (caller_dir / css_filename).resolve()
                 if css_path.exists():
                     self._register_and_monitor(css_path)

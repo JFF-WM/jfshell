@@ -4,7 +4,6 @@ import urllib.parse
 from io import BytesIO
 from typing import Optional, Dict, Any
 
-import cairosvg
 from PIL import Image
 from gi.repository import Gtk, GdkPixbuf
 from src.plugins.core._base import BasePlugin
@@ -66,6 +65,9 @@ class NotifyUtils(BasePlugin):
 
     def svg_to_pixbuf(self, svg_data: bytes) -> Optional[GdkPixbuf.Pixbuf]:
         try:
+            # Imported here: cairosvg/cairocffi cost ~300 ms to load at startup.
+            import cairosvg
+
             png_data = cairosvg.svg2png(bytestring=svg_data)
             loader = GdkPixbuf.PixbufLoader.new_with_type("png")
             if png_data:

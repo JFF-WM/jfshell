@@ -9,6 +9,7 @@ def get_plugin_metadata(_):
         "version": "1.0.6",
         "deps": ["top_panel", "css_generator"],
         "enabled": True,
+        "defer_start": True,  # the OSD only shows on scroll
         "description": about,
     }
 
