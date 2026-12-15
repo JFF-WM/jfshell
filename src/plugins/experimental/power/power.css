@@ -1,0 +1,58 @@
+.power-title {
+  font-weight: 700;
+  font-size: 1.05em;
+  color: var(--theme-status-accent, #3daee9);
+}
+
+.power-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-s, 8px);
+  background-color: var(--color-bg-popover, rgba(255, 255, 255, 0.06));
+}
+
+.power-card-title {
+  font-weight: 700;
+}
+
+.power-percent {
+  font-weight: 700;
+  font-size: 2em;
+}
+
+.power-state,
+.power-value {
+  font-size: 0.9em;
+  opacity: 0.75;
+}
+
+.power-level block {
+  min-height: 8px;
+  border-radius: 999px;
+}
+
+.power-level block.filled {
+  background-color: var(--theme-status-accent, #3daee9);
+}
+
+.power-level.power-charging block.filled {
+  background-color: #57c17b;
+}
+
+.power-level.power-low block.filled {
+  background-color: var(--theme-status-error, #e5534b);
+}
+
+.power-profile:checked {
+  background-color: var(--theme-status-accent, #3daee9);
+  color: #ffffff;
+}
+
+.power-error {
+  font-size: 0.9em;
+  color: var(--theme-status-error, #e5534b);
+}
+
+.power-panel-button label {
+  font-size: 0.9em;
+  margin-left: 4px;
+}
