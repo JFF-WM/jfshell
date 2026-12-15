@@ -17,7 +17,7 @@ def get_plugin_metadata(_):
         "description": (
             "Home page of the clock popover: user card, now playing, clock and "
             "weather location, quick toggles (Wi-Fi, Bluetooth, airplane mode, "
-            "caffeine, night light, Do Not Disturb, power profile), screen "
+            "caffeine, night light, power profile), screen "
             "brightness sliders "
             "(jff brightness IPC) and buttons for the panel "
             "settings, the jff compositor settings, the power menu and closing "
@@ -81,7 +81,6 @@ def get_plugin_class():
         "airplane",
         "caffeine",
         "night_light",
-        "dnd",
         "profile",
     )
     # rfkill often lives in sbin, which a user's PATH may not include.
@@ -709,7 +708,6 @@ def get_plugin_class():
                 "airplane": self._toggle_airplane,
                 "caffeine": lambda *_: self._toggle_process("caffeine"),
                 "night_light": lambda *_: self._toggle_process("night_light"),
-                "dnd": self._toggle_dnd,
                 "profile": self._toggle_profile,
             }
             for key in TILE_ORDER:
@@ -747,10 +745,6 @@ def get_plugin_class():
         def _process_running(self, key: str) -> bool:
             proc = self._procs.get(key)
             return proc is not None and proc.poll() is None
-
-        def _dnd_client(self):
-            """The notification client plugin, None when it is not loaded."""
-            return self.plugins.get("notify_client")
 
         def _tile_info(self, key: str):
             """Visibility, active flag, label and icon candidates of a tile."""
@@ -795,18 +789,6 @@ def get_plugin_class():
                     self._process_running("night_light"),
                     "Night Light",
                     ["night-light-symbolic", "weather-clear-night-symbolic"],
-                )
-            if key == "dnd":
-                client = self._dnd_client()
-                return (
-                    client is not None,
-                    client is not None and not client.show_messages,
-                    "Do Not Disturb",
-                    [
-                        "notifications-disabled-symbolic",
-                        "preferences-system-notifications-symbolic",
-                        "dialog-information-symbolic",
-                    ],
                 )
             profile = state.get("profile") or ""
             return (
@@ -1149,19 +1131,6 @@ def get_plugin_class():
             self.run_in_thread(
                 self._run_then_refresh, ["powerprofilesctl", "set", target]
             )
-
-        def _toggle_dnd(self, *_) -> None:
-            """Flips Do Not Disturb the way the notification page does."""
-            client = self._dnd_client()
-            if client is None:
-                return
-            enable = bool(client.show_messages)
-            client.dnd_enabled = enable
-            button = getattr(client, "dnd_toggle_btn", None)
-            if button is not None:
-                button.set_label("Show Notifications" if enable else "Do Not Disturb")
-            client.on_dnd_toggled(None, enable)
-            self._render_tiles()
 
         def _toggle_process(self, key: str) -> None:
             """Starts or stops the helper process behind Caffeine or Night Light."""
