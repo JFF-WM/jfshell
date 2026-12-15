@@ -16,8 +16,9 @@ def get_plugin_metadata(_):
         "deps": ["css_generator", "calendar"],
         "description": (
             "Home page of the clock popover: user card, now playing, clock and "
-            "weather location, quick toggles (Wi-Fi, Bluetooth, caffeine, night "
-            "light, Do Not Disturb, power profile), screen brightness sliders "
+            "weather location, quick toggles (Wi-Fi, Bluetooth, airplane mode, "
+            "caffeine, night light, Do Not Disturb, power profile), screen "
+            "brightness sliders "
             "(jff brightness IPC) and buttons for the panel "
             "settings, the jff compositor settings, the power menu and closing "
             "the popover."
@@ -66,6 +67,7 @@ def get_plugin_class():
         profile_label,
         uptime_line,
     )
+    from ._radios import airplane_active, enabled_kinds, read_radios
 
     PAGE_ID = "home"
     WEATHER_ID = "org.jfshell.plugin.weather"
@@ -73,7 +75,17 @@ def get_plugin_class():
     WEATHER_PAGE = "weather"
     UPTIME_FILE = "/proc/uptime"
     UPTIME_EVERY_TICKS = 30
-    TILE_ORDER = ("wifi", "bluetooth", "caffeine", "night_light", "dnd", "profile")
+    TILE_ORDER = (
+        "wifi",
+        "bluetooth",
+        "airplane",
+        "caffeine",
+        "night_light",
+        "dnd",
+        "profile",
+    )
+    # rfkill often lives in sbin, which a user's PATH may not include.
+    RFKILL = shutil.which("rfkill") or shutil.which("rfkill", path="/usr/sbin:/sbin")
     PR_SET_PDEATHSIG = 1
     # A slider drag sends ``brightness set`` this long after the last move.
     BRIGHTNESS_DEBOUNCE_MS = 150
@@ -694,6 +706,7 @@ def get_plugin_class():
             actions = {
                 "wifi": self._toggle_wifi,
                 "bluetooth": self._toggle_bluetooth,
+                "airplane": self._toggle_airplane,
                 "caffeine": lambda *_: self._toggle_process("caffeine"),
                 "night_light": lambda *_: self._toggle_process("night_light"),
                 "dnd": self._toggle_dnd,
@@ -757,6 +770,13 @@ def get_plugin_class():
                     bool(powered),
                     "Bluetooth",
                     ["bluetooth-active-symbolic", "bluetooth-symbolic"],
+                )
+            if key == "airplane":
+                return (
+                    bool(RFKILL and state.get("radios")),
+                    bool(state.get("airplane")),
+                    "Airplane Mode",
+                    ["airplane-mode-symbolic", "network-wireless-offline-symbolic"],
                 )
             if key == "caffeine":
                 return (
@@ -910,9 +930,11 @@ def get_plugin_class():
             return result.stdout
 
         def _collect_state(self) -> None:
-            """Thread: Wi-Fi, Bluetooth and power profile state."""
+            """Thread: Wi-Fi, Bluetooth, airplane mode and power profile state."""
             state = {}
             try:
+                state["radios"] = read_radios()
+                state["airplane"] = airplane_active(state["radios"])
                 if shutil.which("nmcli"):
                     state["wifi"] = parse_radio_enabled(
                         self._capture(["nmcli", "radio", "wifi"])
@@ -1035,19 +1057,86 @@ def get_plugin_class():
             enable = not self.state.get("wifi")
             self.state["wifi"] = enable
             self._render_tiles()
-            self.run_in_thread(
-                self._run_then_refresh,
-                ["nmcli", "radio", "wifi", "on" if enable else "off"],
+            self.run_in_thread(self._switch_wifi, enable)
+
+        def _switch_wifi(self, enable: bool) -> None:
+            """Thread: the Wi-Fi radio, lifting an airplane mode block first."""
+            if enable and RFKILL:
+                self._capture([RFKILL, "unblock", "wlan"])
+            self._run_then_refresh(
+                ["nmcli", "radio", "wifi", "on" if enable else "off"]
             )
 
         def _toggle_bluetooth(self, *_) -> None:
             enable = not self.state.get("bluetooth")
             self.state["bluetooth"] = enable
             self._render_tiles()
-            self.run_in_thread(
-                self._run_then_refresh,
-                ["bluetoothctl", "power", "on" if enable else "off"],
+            self.run_in_thread(self._switch_bluetooth, enable)
+
+        def _switch_bluetooth(self, enable: bool) -> None:
+            """Thread: the adapter power, lifting an airplane mode block first."""
+            if enable and RFKILL:
+                self._capture([RFKILL, "unblock", "bluetooth"])
+            self._run_then_refresh(
+                ["bluetoothctl", "power", "on" if enable else "off"]
             )
+
+        def _toggle_airplane(self, *_) -> None:
+            """Blocks every radio, or brings back the ones that were on before."""
+            radios = self.state.get("radios")
+            if not radios or not RFKILL:
+                return
+            enable = not airplane_active(radios)
+            if enable:
+                # Saved in the config, so it survives a panel restart.
+                self.set_plugin_setting(["airplane", "restore"], enabled_kinds(radios))
+                self.set_plugin_setting(
+                    ["airplane", "bluetooth_powered"],
+                    bool(self.state.get("bluetooth")),
+                )
+                restore, bluetooth = [], False
+                self.state["wifi"] = self.state["bluetooth"] = False
+                self.state["ssid"] = ""
+            else:
+                # Nothing saved (blocked by a hardware key or by hand): all on.
+                restore = list(
+                    self.get_plugin_setting(["airplane", "restore"], []) or ["all"]
+                )
+                bluetooth = bool(
+                    self.get_plugin_setting(["airplane", "bluetooth_powered"], False)
+                )
+            self.state["airplane"] = enable
+            self._render_tiles()
+            self.run_in_thread(self._switch_airplane, enable, restore, bluetooth)
+
+        def _switch_airplane(
+            self, enable: bool, restore: list[str], bluetooth: bool
+        ) -> None:
+            """Thread: runs rfkill, then checks the state again."""
+            commands = (
+                [["block", "all"]] if enable else [["unblock", k] for k in restore]
+            )
+            error = ""
+            for args in commands:
+                try:
+                    result = self.subprocess.run(
+                        [RFKILL, *args], capture_output=True, text=True, timeout=10
+                    )
+                    if result.returncode != 0:
+                        error = result.stderr.strip() or "rfkill failed"
+                except (OSError, self.subprocess.TimeoutExpired) as e:
+                    error = str(e)
+            if error:
+                self.logger.error(f"Home: airplane mode: {error}")
+                self.schedule_in_gtk_thread(
+                    self.notify_send, "Airplane mode failed", error, "dialog-error"
+                )
+            elif "bluetooth" in restore and shutil.which("bluetoothctl"):
+                # BlueZ may power an unblocked adapter by itself: give it a
+                # moment, then put it back the way it was.
+                self.time.sleep(1.5)
+                self._capture(["bluetoothctl", "power", "on" if bluetooth else "off"])
+            self.schedule_in_gtk_thread(self._request_state)
 
         def _toggle_profile(self, *_) -> None:
             target = next_profile(
