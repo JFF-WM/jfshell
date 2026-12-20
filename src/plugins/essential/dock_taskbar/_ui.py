@@ -138,6 +138,12 @@ class DockTaskbarUI:
     # How long the revealer of the hidden launchers takes to open or close.
     STASH_TRANSITION_MS = 200
 
+    # Room of the running bar under an icon in the "badge" indicator style: the
+    # height of its slot, and the gap between the icon and the slot, on top of
+    # the spacing of the button (px).
+    RUNNING_SLOT_HEIGHT = 2
+    RUNNING_GAP = 0
+
     BADGE_CSS = """
 .dock-taskbar-audio {
   padding: 2px;
@@ -168,8 +174,8 @@ class DockTaskbarUI:
 
 .dock-taskbar-running {
   min-width: 14px;
-  min-height: 3px;
-  border-radius: 2px;
+  min-height: 2px;
+  border-radius: 1px;
   background-color: rgba(255, 255, 255, 0.78);
   background-color: color-mix(in srgb, var(--main-text, #ffffff) 78%, transparent);
 }
@@ -541,26 +547,35 @@ class DockTaskbarUI:
         overlay.add_overlay(state_badges)
 
         if self.config.indicator_style == "badge":
-            # Drawn over the icon, so the button is as tall as the icon: a thin bar
-            # while the app runs, and a number in the bottom-right corner (the
-            # others are taken by the sound and state badges) from two windows on.
+            # A thin bar while the app runs, in a slot of its own under the icon so
+            # it never touches the artwork. The slot is always there, running or
+            # not: every button keeps its height, and the icons stay on one line.
+            # A number sits in the bottom-right corner of the icon (the others are
+            # taken by the sound and state badges) from two windows on.
             running = Gtk.Box()
             running.add_css_class("dock-taskbar-running")
             running.set_halign(Gtk.Align.CENTER)
-            running.set_valign(Gtk.Align.END)
+            running.set_valign(Gtk.Align.CENTER)
+            running.set_hexpand(True)
             running.set_can_target(False)
             running.set_visible(False)
+            slot = Gtk.Box()
+            slot.add_css_class("dock-taskbar-running-slot")
+            slot.set_size_request(-1, self.RUNNING_SLOT_HEIGHT)
+            slot.set_margin_top(self.RUNNING_GAP)
+            slot.set_can_target(False)
+            slot.append(running)
             count = Gtk.Label()
             count.add_css_class("dock-taskbar-count")
             count.set_halign(Gtk.Align.END)
             count.set_valign(Gtk.Align.END)
             count.set_can_target(False)
             count.set_visible(False)
-            overlay.add_overlay(running)
             overlay.add_overlay(count)
             button.running_bar = running  # pyright: ignore
             button.count_badge = count  # pyright: ignore
             inner.append(overlay)
+            inner.append(slot)
         elif p.position == "bottom":
             inner.append(overlay)
             inner.append(button.dots)  # pyright: ignore

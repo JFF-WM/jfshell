@@ -87,7 +87,7 @@ class DockTaskbarConfig:
                     "auto",
                     "How the windows of an application show on its icon: 'badge' "
                     "(a number in the corner from two windows on, and a thin bar "
-                    "while it runs; takes no room), 'dots' (one dot per window "
+                    "under the icon while it runs), 'dots' (one dot per window "
                     "below the icon, which makes the bar taller) or 'auto' "
                     "('badge' in single panel mode, 'dots' otherwise).",
                 )
