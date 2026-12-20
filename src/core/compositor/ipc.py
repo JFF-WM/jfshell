@@ -580,6 +580,19 @@ class IPC:
         return bool(jff_msg("toggle-overview").get("ok"))
 
     @handle_ipc_error
+    def toggle_show_desktop(self) -> Optional[bool]:
+        """Toggle jff's ``show-desktop``; does not minimize anything itself.
+
+        The first call minimizes every shown window, the second one restores
+        them. Returns whether the desktop is shown now (``active`` in jff's
+        reply), or None when jff declined or cannot be reached.
+        """
+        reply = jff_msg("show-desktop")
+        if not reply.get("ok"):
+            return None
+        return bool(reply.get("active"))
+
+    @handle_ipc_error
     def open_overview(self) -> bool:
         return self._set_overview(True)
 
