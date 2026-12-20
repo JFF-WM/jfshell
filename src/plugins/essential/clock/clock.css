@@ -30,3 +30,9 @@
   border: none;
   box-shadow: none;
 }
+
+/* Single panel: time over the date; the font size is set by the plugin from the panel height. */
+.single-panel-clock .clock-label {
+  padding: 0 8px;
+  letter-spacing: 1px;
+}

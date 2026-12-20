@@ -27,7 +27,21 @@ def get_plugin_metadata(panel):
     }
 
 
+def format_clock(now, time_format: str, date_format: str = "") -> str:
+    """Clock text: the time alone, or the time with the date on a second line."""
+    lines = [now.strftime(time_format).title()]
+    if date_format:
+        lines.append(now.strftime(date_format).title())
+    return "\n".join(lines)
+
+
+def clock_font_px(button_height: int) -> int:
+    """Pixel font size at which two clock lines fit a button of the given height."""
+    return max(11, min(16, int((button_height - 4) / 2.6)))
+
+
 def get_plugin_class():
+    from src.core.panel_mode import is_single_mode, single_panel_metrics
     from src.plugins.core._base import BasePlugin
 
     class ClockPlugin(BasePlugin):
@@ -41,11 +55,28 @@ def get_plugin_class():
                 ["Configuration for the Clock plugin display."],
                 None,
             )
-            self.time_format = self.get_plugin_setting_add_hint(
-                ["format"],
-                "%d %b %H:%M",
-                "The datetime format string (strftime) used to display the time. Example: %A, %B %d, %Y",
-            )
+            self.date_format = None
+            self.font_px = 0
+            if is_single_mode(panel_instance):
+                metrics = single_panel_metrics(panel_instance.config_handler)
+                self.font_px = clock_font_px(metrics["button_height"])
+                # The single panel is short, so the date goes below the time.
+                self.time_format = self.get_plugin_setting_add_hint(
+                    ["single_time_format"],
+                    "%H:%M",
+                    "The strftime format of the first line of the clock. Example: %H:%M",
+                )
+                self.date_format = self.get_plugin_setting_add_hint(
+                    ["single_date_format"],
+                    "%d %b",
+                    "The strftime format of the line below the time; empty for none. Example: %a, %d %b",
+                )
+            else:
+                self.time_format = self.get_plugin_setting_add_hint(
+                    ["format"],
+                    "%d %b %H:%M",
+                    "The datetime format string (strftime) used to display the time. Example: %A, %B %d, %Y",
+                )
 
         def on_start(self):
             self.create_clock_widget()
@@ -63,6 +94,14 @@ def get_plugin_class():
             self.clock_button.add_css_class("clock-button")
             self.clock_label = self.gtk.Label()
             self.clock_label.add_css_class("clock-label")
+            self.clock_label.set_justify(self.gtk.Justification.CENTER)
+            if self.font_px:
+                # Sized from the panel height, so two lines never outgrow the panel.
+                attrs = self.pango.AttrList()
+                attrs.insert(
+                    self.pango.attr_size_new_absolute(self.font_px * self.pango.SCALE)
+                )
+                self.clock_label.set_attributes(attrs)
             self.clock_button.set_child(self.clock_label)
             self.gtk_helper.add_cursor_effect(self.clock_button)
             self.update_widget_safely(self.clock_box.append, self.clock_button)
@@ -77,11 +116,8 @@ def get_plugin_class():
                 bool: Always returns True to continue the self.glib timeout.
             """
             try:
-                raw_time = self.datetime.datetime.now().strftime(self.time_format)
-
-                # 2. Capitalize the entire string (e.g., "04 FEB 12:17")
-                # Or use .title() for "04 Feb 12:17"
-                current_time = raw_time.title()
+                now = self.datetime.datetime.now()
+                current_time = format_clock(now, self.time_format, self.date_format)
                 self.clock_label.set_label(current_time)  # pyright: ignore
             except Exception as e:
                 self.logger.error(f"Error updating clock: {e}")
