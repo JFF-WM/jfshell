@@ -52,8 +52,10 @@ def is_single_mode(source) -> bool:
 
 
 # Vertical space the single panel takes around its content (px).
-# Keep in sync with .single-panel-full padding (2+2) and the 1px top border.
+# Keep in sync with the vertical padding of the single panel boxes (2+2) and the border.
 SINGLE_PANEL_CHROME = 5
+# Top border of the single panel (px).
+SINGLE_PANEL_BORDER = 1
 # Margin above and below each button (px).
 SINGLE_BUTTON_MARGIN = 2
 # Border + padding inside a button, vertical (px).
@@ -136,6 +138,12 @@ def single_tray_metrics(metrics: dict) -> dict:
         "button_height": height,
         "button_width": width,
     }
+
+
+def single_edge_strip_height(config_handler) -> int:
+    """Height of the strip at the panel's right edge: the whole panel below its border."""
+    metrics = single_panel_metrics(config_handler)
+    return max(metrics["panel_height"] - SINGLE_PANEL_BORDER, 1)
 
 
 # Border of a dock button, both sides together (px).

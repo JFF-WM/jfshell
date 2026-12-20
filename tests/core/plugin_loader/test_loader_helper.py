@@ -60,5 +60,5 @@ def test_core_panels_keep_their_own_deps():
 
 def test_every_single_container_has_a_target_box():
     mapping = _helpers("single").position_mapping
-    for name in ("", "-start", "-center", "-end", "-systray", "-buttons", "-clock"):
+    for name in ("", "-start", "-center", "-end", "-systray", "-buttons", "-clock", "-show-desktop"):
         assert f"single-panel{name}" in mapping

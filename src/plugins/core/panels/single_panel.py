@@ -19,10 +19,10 @@ def get_plugin_class():
     class SinglePanelPlugin(BasePlugin):
         """
         Layout (left to right):
-            start | center (the dock) | end | systray | buttons | clock
+            start | center (the dock) | end | systray | buttons | clock | show desktop
         It is a CenterBox: the center is centered on the panel itself, not on
         the room left between the sides, so the dock does not move when the
-        menu or the tray get wider or narrower. The last four boxes share the
+        menu or the tray get wider or narrower. The last five boxes share the
         right side.
         Every box name used by the classic panels is aliased to one of these
         boxes, so plugins keep their usual container strings.
@@ -150,8 +150,13 @@ def get_plugin_class():
             o.single_panel_box_end = self._box("single-panel-end", spacing=4)
             o.single_panel_box_systray = self._box("single-panel-systray", spacing=2)
             o.single_panel_box_buttons = self._box("single-panel-buttons", spacing=2)
-            # Very last slot of the panel (right edge): reserved for the clock.
+            # Next to the last slot of the panel: reserved for the clock.
             o.single_panel_box_clock = self._box("single-panel-clock", spacing=0)
+            # Very last slot (right edge): the thin show desktop strip, which is
+            # left out of the size normalizer so it keeps its own width.
+            o.single_panel_box_show_desktop = self._box(
+                "single-panel-show-desktop", spacing=0
+            )
 
             right = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
             right.add_css_class("single-panel-right")
@@ -161,6 +166,7 @@ def get_plugin_class():
                 o.single_panel_box_systray,
                 o.single_panel_box_buttons,
                 o.single_panel_box_clock,
+                o.single_panel_box_show_desktop,
             ):
                 right.append(child)
 

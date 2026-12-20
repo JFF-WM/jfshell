@@ -8,6 +8,7 @@ from src.core.panel_mode import (
     other_panel_mode,
     set_panel_mode,
     single_dock_icon_size,
+    single_edge_strip_height,
     single_tray_metrics,
     single_panel_metrics,
 )
@@ -136,3 +137,12 @@ def test_tray_icons_never_exceed_the_panel_icon():
     small = single_panel_metrics(_top(26), 0, "top")
     tray = single_tray_metrics(small)
     assert tray["icon_size"] <= small["icon_size"]
+
+
+def test_edge_strip_fills_the_panel_below_its_border():
+    assert single_edge_strip_height(_single(40)) == 39
+    assert single_edge_strip_height(_single(56)) == 55
+
+
+def test_edge_strip_is_never_zero():
+    assert single_edge_strip_height(_single(1)) == 1

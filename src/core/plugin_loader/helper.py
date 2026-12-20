@@ -80,6 +80,7 @@ class PluginLoaderHelpers:
             "single-panel-systray": "single_panel_box_systray",
             "single-panel-buttons": "single_panel_box_buttons",
             "single-panel-clock": "single_panel_box_clock",
+            "single-panel-show-desktop": "single_panel_box_show_desktop",
             "background": "background",
         }
 

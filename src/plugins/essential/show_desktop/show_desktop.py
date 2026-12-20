@@ -2,17 +2,17 @@ def get_plugin_metadata(panel):
     from src.core.panel_mode import is_single_mode
 
     about = (
-        "Adds a Show Desktop button to the single panel. It toggles jff's "
-        "show-desktop: the first click minimizes every window, the second one "
-        "restores them."
+        "Adds a thin Show Desktop strip at the right end of the single panel. "
+        "It toggles jff's show-desktop: the first click minimizes every "
+        "window, the second one restores them."
     )
 
     id = "org.jfshell.plugin.show_desktop"
-    default_container = "single-panel-buttons"
-    container, id = panel.config_handler.get_plugin_container(default_container, id)
+    # Own slot at the far right edge. Not stored, so a container configured for
+    # the classic layout is untouched.
+    container = "single-panel-show-desktop"
     if not is_single_mode(panel):
-        # Only the single panel has the button. Not stored, so the configured
-        # container is back when the mode is.
+        # Only the single panel has the button.
         container = "background"
 
     return {
@@ -29,43 +29,27 @@ def get_plugin_metadata(panel):
 
 
 def get_plugin_class():
-    from src.core.panel_mode import is_single_mode
+    from src.core.panel_mode import is_single_mode, single_edge_strip_height
     from src.plugins.core._base import BasePlugin
 
     class ShowDesktopPlugin(BasePlugin):
-        """A button that calls jff's ``show-desktop`` toggle.
-
-        jff does the work (minimize every shown window, restore them in their
-        old stacking order), so the button only sends the command. The socket
-        call blocks, so it runs on a worker thread.
-        """
+        """Thin edge button that sends jff's ``show-desktop`` toggle from a worker thread."""
 
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
             self.button = None
             self._single = is_single_mode(panel_instance)
-            self.add_hint(["Configuration for the Show Desktop button."], None)
-            self.icon_name = self.get_plugin_setting_add_hint(
-                ["icon"],
-                "user-desktop-symbolic",
-                "Icon name of the button that toggles show desktop.",
-            )
+            self._strip_height = single_edge_strip_height(panel_instance.config_handler)
 
         def on_start(self):
             if not self._single:
                 return
-            icon = self.gtk_helper.icon_exist(
-                str(self.icon_name),
-                [
-                    "video-display-symbolic",
-                    "view-restore-symbolic",
-                    "go-down-symbolic",
-                ],
-            )
-            self.button = self.gtk.Button.new_from_icon_name(icon)
+            self.button = self.gtk.Button()
             self.button.set_tooltip_text("Show desktop")
             self.button.add_css_class("show-desktop-button")
-            self.button.add_css_class("flat")
+            # The loader wraps the widget in a start aligned FlowBox, which would
+            # shrink an empty button to a dash, so the height is explicit.
+            self.button.set_size_request(-1, self._strip_height)
             self.button.connect("clicked", self._on_clicked)
             self.gtk_helper.add_cursor_effect(self.button)
             self.main_widget = (self.button, "append")

@@ -27,6 +27,7 @@ CONTAINER_OPTIONS = [
     "single-panel-systray",
     "single-panel-buttons",
     "single-panel-clock",
+    "single-panel-show-desktop",
     "background",
 ]
 
