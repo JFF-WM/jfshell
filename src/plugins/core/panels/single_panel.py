@@ -6,7 +6,7 @@ def get_plugin_metadata(panel_instance):
         "name": "Single Panel",
         "version": "1.0.0",
         "enabled": is_single_mode(panel_instance),
-        "priority": 1,
+        "priority": 10,
         "container": "single-panel",
         "deps": ["event_manager", "css_generator"],
         "description": "One exclusive bottom panel that hosts every widget when single panel mode is active.",
@@ -19,10 +19,14 @@ def get_plugin_class():
     class SinglePanelPlugin(BasePlugin):
         """
         Layout (left to right):
-            start | center (expands, hosts the taskbar) | end | systray | buttons | clock
+            start | center (the dock) | end | systray | buttons | clock
+        It is a CenterBox: the center is centered on the panel itself, not on
+        the room left between the sides, so the dock does not move when the
+        menu or the tray get wider or narrower. The last four boxes share the
+        right side.
         Every box name used by the classic panels is aliased to one of these
         boxes, so plugins keep their usual container strings.
-        Icons and buttons outside the center follow the taskbar's size.
+        The dock sizes itself; the tray and buttons get smaller, capped icons.
         """
 
         def on_start(self):
@@ -62,21 +66,22 @@ def get_plugin_class():
 
         def _start_size_normalizer(self):
             """Keeps every icon and button of the panel at the taskbar's size."""
-            from src.core.panel_mode import single_panel_metrics
+            from src.core.panel_mode import single_panel_metrics, single_tray_metrics
 
             self._metrics = single_panel_metrics(self._config_handler)
+            self._tray_metrics = single_tray_metrics(self._metrics)
             self._norm_timer = self.glib.timeout_add(1000, self._normalize_sizes)
 
         def _normalize_sizes(self):
             o = self.obj
+            for box in (o.single_panel_box_start, o.single_panel_box_end):
+                self._normalize_widget(box, False, self._metrics)
             for box in (
-                o.single_panel_box_start,
-                o.single_panel_box_end,
                 o.single_panel_box_systray,
                 o.single_panel_box_buttons,
                 o.single_panel_box_clock,
             ):
-                self._normalize_widget(box, False)
+                self._normalize_widget(box, False, self._tray_metrics)
             return True
 
         def _has_label(self, widget):
@@ -102,19 +107,21 @@ def get_plugin_class():
                     image.set_halign(self.gtk.Align.CENTER)
                     image.set_valign(self.gtk.Align.CENTER)
 
-        def _normalize_widget(self, widget, in_button):
-            """Applies the shared icon size and button height to a widget tree."""
+        def _normalize_widget(self, widget, in_button, m):
+            """Applies the given icon size and button height to a widget tree."""
             gtk = self.gtk
             if isinstance(widget, gtk.Popover):
                 return
-            m = self._metrics
+            if widget.has_css_class("dock-taskbar"):
+                return  # the dock sizes its own icons from the panel height
+
             if isinstance(widget, gtk.Image):
                 self._size_image(widget, m["icon_size"])
                 return
             if isinstance(widget, (gtk.Button, gtk.MenuButton)):
                 in_button = True
                 h = m["button_height"]
-                w = -1 if self._has_label(widget) else h
+                w = -1 if self._has_label(widget) else m.get("button_width", h)
                 if widget.get_size_request() != (w, h):
                     widget.set_size_request(w, h)
                 widget.set_valign(gtk.Align.CENTER)
@@ -123,7 +130,7 @@ def get_plugin_class():
                     widget.set_direction(gtk.ArrowType.UP)
             child = widget.get_first_child()
             while child is not None:
-                self._normalize_widget(child, in_button)
+                self._normalize_widget(child, in_button, m)
                 child = child.get_next_sibling()
 
         def _box(self, css_class, hexpand=False, spacing=0):
@@ -136,26 +143,33 @@ def get_plugin_class():
         def _build(self):
             o = self.obj
             o.single_panel_box_start = self._box("single-panel-start", spacing=4)
-            o.single_panel_box_center = self._box("single-panel-center", True, 2)
-            o.single_panel_box_center.set_halign(self.gtk.Align.FILL)
+            # Not expanding: a CenterBox gives the center its natural width and keeps
+            # it in the middle of the panel.
+            o.single_panel_box_center = self._box("single-panel-center", False, 2)
+            o.single_panel_box_center.set_halign(self.gtk.Align.CENTER)
             o.single_panel_box_end = self._box("single-panel-end", spacing=4)
-            o.single_panel_box_systray = self._box("single-panel-systray", spacing=4)
-            o.single_panel_box_buttons = self._box("single-panel-buttons", spacing=4)
+            o.single_panel_box_systray = self._box("single-panel-systray", spacing=2)
+            o.single_panel_box_buttons = self._box("single-panel-buttons", spacing=2)
             # Very last slot of the panel (right edge): reserved for the clock.
             o.single_panel_box_clock = self._box("single-panel-clock", spacing=0)
 
-            full = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
-            full.add_css_class("single-panel-full")
-            full.set_hexpand(True)
+            right = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
+            right.add_css_class("single-panel-right")
+            right.set_valign(self.gtk.Align.FILL)
             for child in (
-                o.single_panel_box_start,
-                o.single_panel_box_center,
                 o.single_panel_box_end,
                 o.single_panel_box_systray,
                 o.single_panel_box_buttons,
                 o.single_panel_box_clock,
             ):
-                full.append(child)
+                right.append(child)
+
+            full = self.gtk.CenterBox()
+            full.add_css_class("single-panel-full")
+            full.set_hexpand(True)
+            full.set_start_widget(o.single_panel_box_start)
+            full.set_center_widget(o.single_panel_box_center)
+            full.set_end_widget(right)
             o.single_panel_box_full = full
             self.main_widget = (full, "set_child")
 

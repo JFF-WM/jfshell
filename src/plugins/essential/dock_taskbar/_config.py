@@ -1,5 +1,7 @@
 """Settings of the dock taskbar."""
 
+from src.core.panel_mode import is_single_mode, single_dock_icon_size
+
 
 def _as_int(value, default, minimum=0):
     """An int setting, tolerating strings and junk from a hand-edited config."""
@@ -64,11 +66,44 @@ class DockTaskbarConfig:
             ),
             2,
         )
+        single = is_single_mode(self.plugin.config_handler)
+        self.fit_panel_height = bool(
+            h(
+                ["layout", "fit_panel_height"],
+                True,
+                "In single panel mode, size the icons to the height of the panel "
+                "(``layout.icon_size`` is then not used), so the dock never makes "
+                "the panel taller. Change the panel's own height to get bigger icons.",
+            )
+        )
+        if single and self.fit_panel_height:
+            self.icon_size = single_dock_icon_size(
+                self.plugin.config_handler, self.button_padding
+            )
+        style = (
+            str(
+                h(
+                    ["layout", "indicator_style"],
+                    "auto",
+                    "How the windows of an application show on its icon: 'badge' "
+                    "(a number in the corner from two windows on, and a thin bar "
+                    "while it runs; takes no room), 'dots' (one dot per window "
+                    "below the icon, which makes the bar taller) or 'auto' "
+                    "('badge' in single panel mode, 'dots' otherwise).",
+                )
+            )
+            .strip()
+            .lower()
+        )
+        if style not in ("badge", "dots"):
+            style = "badge" if single else "dots"
+        self.indicator_style = style
         self.show_indicators = bool(
             h(
                 ["layout", "show_indicators"],
                 True,
-                "Show one dot per open window next to the icon.",
+                "Show the open windows of an application on its icon (see "
+                "``indicator_style``).",
             )
         )
         self.show_audio_indicator = bool(

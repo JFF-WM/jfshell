@@ -3,6 +3,7 @@ import unittest
 from src.plugins.experimental.global_menu._menu_model import (
     MODES,
     normalize_mode,
+    resolve_mode,
     use_compact,
 )
 
@@ -18,6 +19,22 @@ class NormalizeModeTests(unittest.TestCase):
     def test_missing_or_unknown_falls_back_to_auto(self):
         for value in (None, "", "tiny", 3, True):
             self.assertEqual(normalize_mode(value), "auto")
+
+
+class ResolveModeTests(unittest.TestCase):
+    def test_auto_is_compact_in_the_single_panel(self):
+        self.assertEqual(resolve_mode("auto", True), "compact")
+
+    def test_auto_stays_auto_in_the_classic_panels(self):
+        self.assertEqual(resolve_mode("auto", False), "auto")
+
+    def test_a_mode_the_user_chose_is_kept_in_the_single_panel(self):
+        self.assertEqual(resolve_mode("full", True), "full")
+        self.assertEqual(resolve_mode("compact", True), "compact")
+
+    def test_unknown_values_count_as_auto(self):
+        self.assertEqual(resolve_mode("tiny", True), "compact")
+        self.assertEqual(resolve_mode(None, False), "auto")
 
 
 class UseCompactTests(unittest.TestCase):

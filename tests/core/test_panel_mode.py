@@ -1,4 +1,16 @@
-from src.core.panel_mode import SINGLE_DEFAULT_HEIGHT, single_panel_metrics
+from src.core.panel_mode import (
+    MODE_CLASSIC,
+    MODE_SINGLE,
+    SINGLE_DEFAULT_HEIGHT,
+    get_panel_mode,
+    is_single_mode,
+    normalize_panel_mode,
+    other_panel_mode,
+    set_panel_mode,
+    single_dock_icon_size,
+    single_tray_metrics,
+    single_panel_metrics,
+)
 
 
 class _Config:
@@ -35,3 +47,92 @@ def test_a_shorter_panel_gives_a_shorter_button():
     short = single_panel_metrics(_top(26), 0, "top")
     tall = single_panel_metrics(_top(40), 0, "top")
     assert short["button_height"] < tall["button_height"]
+
+
+class _Store:
+    """Config handler that keeps what set_root_setting is given."""
+
+    def __init__(self, mode=None, accepts=True):
+        self.values = {} if mode is None else {("org.jfshell.panel", "mode"): mode}
+        self.accepts = accepts
+        self.writes = []
+
+    def get_root_setting(self, path, default=None):
+        return self.values.get(tuple(path), default)
+
+    def set_root_setting(self, path, value):
+        self.writes.append((list(path), value))
+        if self.accepts:
+            self.values[tuple(path)] = value
+        return self.accepts
+
+
+def test_unset_mode_is_classic():
+    assert get_panel_mode(_Store()) == MODE_CLASSIC
+    assert not is_single_mode(_Store())
+
+
+def test_stored_mode_is_read_case_insensitively():
+    assert get_panel_mode(_Store(" Single ")) == MODE_SINGLE
+    assert is_single_mode(_Store("single"))
+
+
+def test_unknown_mode_falls_back_to_classic():
+    assert normalize_panel_mode("floating") == MODE_CLASSIC
+    assert normalize_panel_mode(None) == MODE_CLASSIC
+
+
+def test_toggle_target_alternates_between_the_two_modes():
+    assert other_panel_mode(MODE_CLASSIC) == MODE_SINGLE
+    assert other_panel_mode(MODE_SINGLE) == MODE_CLASSIC
+    assert other_panel_mode("floating") == MODE_SINGLE
+
+
+def test_changing_the_mode_stores_it():
+    store = _Store()
+    assert set_panel_mode(store, "single") is True
+    assert store.writes == [(["org.jfshell.panel", "mode"], MODE_SINGLE)]
+    assert get_panel_mode(store) == MODE_SINGLE
+
+
+def test_asking_for_the_active_mode_writes_nothing():
+    store = _Store("single")
+    assert set_panel_mode(store, "single") is False
+    assert store.writes == []
+
+
+def test_a_mode_that_could_not_be_stored_is_not_reported_as_changed():
+    assert set_panel_mode(_Store(accepts=False), "single") is False
+
+
+def _single(height):
+    return _Config({("org.jfshell.panel", "single", "height"): height})
+
+
+def test_dock_button_is_as_tall_as_the_panel_buttons():
+    metrics = single_panel_metrics(_single(40))
+    icon = single_dock_icon_size(_single(40), 2)
+    # icon + padding and border on both sides
+    assert icon + 2 * 2 + 2 == metrics["button_height"]
+
+
+def test_dock_icon_grows_with_the_panel_height():
+    assert single_dock_icon_size(_single(56), 2) > single_dock_icon_size(_single(40), 2)
+
+
+def test_dock_icon_is_never_unusably_small():
+    assert single_dock_icon_size(_single(10), 6) == 16
+
+
+def test_tray_icons_are_capped_on_a_tall_panel():
+    tall = single_panel_metrics(_top(80), 0, "top")
+    tray = single_tray_metrics(tall)
+    assert tray["icon_size"] <= 22
+    assert tray["icon_size"] < tall["icon_size"]
+    assert tray["button_height"] <= tall["button_height"]
+
+
+def test_tray_icons_never_exceed_the_panel_icon():
+    small = single_panel_metrics(_top(26), 0, "top")
+    tray = single_tray_metrics(small)
+    assert tray["icon_size"] <= small["icon_size"]

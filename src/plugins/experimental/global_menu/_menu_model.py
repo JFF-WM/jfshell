@@ -177,6 +177,19 @@ def normalize_mode(value: Any) -> str:
     return text if text in MODES else DEFAULT_MODE
 
 
+def resolve_mode(mode: str, single_panel: bool) -> str:
+    """The mode the bar really uses.
+
+    The single panel has no room to spare (the dock, the tray and the clock share
+    its width), so there ``auto`` is ``compact``: one Menu button that opens every
+    menu in a popover. ``full`` and ``compact`` set by the user are kept.
+    """
+    mode = normalize_mode(mode)
+    if single_panel and mode == "auto":
+        return "compact"
+    return mode
+
+
 def use_compact(mode: str, allocated_width: int, full_width: int) -> bool:
     """True when one Menu button should replace the row of top level entries.
 

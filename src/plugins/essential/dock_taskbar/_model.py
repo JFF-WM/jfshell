@@ -217,6 +217,11 @@ def build_entries(
     return entries, new_order
 
 
+def count_text(count: int, limit: int = 9) -> str:
+    """The number on the badge of an icon: how many windows the app has, ``9+`` past ``limit``."""
+    return str(count) if count <= limit else f"{limit}+"
+
+
 def state_flags(views: list) -> tuple[bool, bool]:
     """Whether any window of a group is always on top, and whether any is sticky.
 

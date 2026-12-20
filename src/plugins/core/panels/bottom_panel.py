@@ -1,9 +1,11 @@
-def get_plugin_metadata(_):
+def get_plugin_metadata(panel_instance):
+    from src.core.panel_mode import is_single_mode
+
     return {
         "id": "org.jfshell.plugin.bottom_panel",
         "name": "Bottom Panel",
         "version": "1.0.0",
-        "enabled": True,
+        "enabled": not is_single_mode(panel_instance),
         "priority": 1,
         "container": "bottom-panel",
         "deps": ["event_manager", "css_generator"],

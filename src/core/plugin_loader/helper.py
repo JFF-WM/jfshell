@@ -3,6 +3,7 @@ import importlib
 import os
 from gi.repository import GLib
 from typing import Any, Dict
+from src.core.panel_mode import is_single_mode
 
 try:
     SOURCE_REMOVE = GLib.SOURCE_REMOVE
@@ -72,6 +73,13 @@ class PluginLoaderHelpers:
             "bottom-panel-box-widgets-left": "bottom_panel_box_widgets_left",
             "bottom-panel-box-systray": "bottom_panel_box_systray",
             "bottom-panel-box-for-buttons": "bottom_panel_box_for_buttons",
+            "single-panel": "single_panel",
+            "single-panel-start": "single_panel_box_start",
+            "single-panel-center": "single_panel_box_center",
+            "single-panel-end": "single_panel_box_end",
+            "single-panel-systray": "single_panel_box_systray",
+            "single-panel-buttons": "single_panel_box_buttons",
+            "single-panel-clock": "single_panel_box_clock",
             "background": "background",
         }
 
@@ -186,6 +194,7 @@ class PluginLoaderHelpers:
         core_panels = {
             "org.jfshell.plugin.top_panel",
             "org.jfshell.plugin.bottom_panel",
+            "org.jfshell.plugin.single_panel",
         }
         if p_id in core_panels:
             return metadata.get("deps", [])
@@ -198,7 +207,18 @@ class PluginLoaderHelpers:
         dep_map = {
             "top": "top_panel",
             "bottom": "bottom_panel",
+            "single": "single_panel",
         }
+        if is_single_mode(self.panel_instance):
+            # The classic panels are not loaded in single mode: whatever waited
+            # for one of them waits for the single panel, which holds their boxes.
+            dep_map = dict.fromkeys(dep_map, "single_panel")
+            deps = list(
+                dict.fromkeys(
+                    "single_panel" if d in ("top_panel", "bottom_panel") else d
+                    for d in deps
+                )
+            )
 
         required_dep = dep_map.get(direction)
         if required_dep and required_dep not in deps:

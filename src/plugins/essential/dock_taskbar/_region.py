@@ -18,8 +18,10 @@ shape are the same rectangle. Anywhere else it is the dock itself.
 import math
 
 
-# The one box of the bottom panel (see ``panels/bottom_panel.py``).
-PANEL_BOX_CLASS = "bottom-panel-box-full"
+# The one box of the bottom panel (see ``panels/bottom_panel.py``) and of the single
+# panel (``panels/single_panel.py``): with the dock alone the menu, the tray and the
+# clock of a single panel would not take clicks.
+PANEL_BOX_CLASSES = ("bottom-panel-box-full", "single-panel-full")
 
 
 def region_rect(bounds, size):
@@ -109,7 +111,7 @@ class DockTaskbarRegion:
         """The widget whose rectangle takes the input: the panel's box, else the dock."""
         node = self._get_dock().get_parent()
         while node is not None:
-            if node.has_css_class(PANEL_BOX_CLASS):
+            if any(node.has_css_class(name) for name in PANEL_BOX_CLASSES):
                 return node
             node = node.get_parent()
         return self._get_dock()

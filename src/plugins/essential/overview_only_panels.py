@@ -11,8 +11,9 @@ def get_plugin_metadata(_) -> dict:
 
 
 def get_plugin_class():
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
-    from src.plugins.core.panels._outputs import in_overview
+    from src.plugins.core.panels._outputs import in_overview, panel_is_exclusive
 
     class OverviewOnlyPanels(BasePlugin):
         """Shows non-exclusive panel windows only while the overview is open.
@@ -130,8 +131,11 @@ def get_plugin_class():
             """Return True when the configured panel reserves screen space.
 
             panel_name is e.g. "top_panel"; the config section is
-            ``org.jfshell.panel.<type>`` with an ``Exclusive`` key.
+            ``org.jfshell.panel.<type>`` with an ``Exclusive`` key. The single
+            panel answers to both names and is always exclusive.
             """
+            if panel_is_exclusive(is_single_mode(self._panel_instance), None):
+                return True
             panel_type = panel_name.rsplit("_", 1)[0]
             try:
                 value = self._config_handler.get_root_setting(
@@ -140,7 +144,7 @@ def get_plugin_class():
                 )
             except Exception:
                 return False
-            return bool(value)
+            return panel_is_exclusive(False, value)
 
         def _current_workspace_is_empty(self) -> bool:
             """True when the focused workspace has no windows on it."""

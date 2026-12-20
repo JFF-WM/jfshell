@@ -359,6 +359,9 @@ def find_config_path():
 
 
 EXIT_NO_IPC = 3  # run.py treats this code as "do not restart"
+# run.py starts main.py again for every exit code it does not know, which is how
+# a change of panel layout mode (Panel.restart_shell) is applied.
+EXIT_RESTART = 10
 
 
 def ensure_ipc_available():
@@ -381,7 +384,10 @@ def main():
         _warm_imports()
         if hasattr(panel, "run_gc_cleanup"):
             panel.run_gc_cleanup()
-        return panel.run(["org.jfshell"])
+        status = panel.run(["org.jfshell"])
+        if getattr(panel, "restart_requested", False):
+            sys.exit(EXIT_RESTART)
+        return status
     except Exception:
         logger.critical("Fatal error during initialization", exc_info=True)
         raise

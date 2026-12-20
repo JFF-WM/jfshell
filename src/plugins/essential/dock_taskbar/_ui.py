@@ -4,7 +4,11 @@ import functools
 import os
 from typing import Any
 
-from ._model import frozen_flags, state_flags, transient_flag
+from ._model import count_text, frozen_flags, state_flags, transient_flag
+
+# How much smaller than the app icons the launcher icon is drawn (px). The launcher
+# glyph is cropped to fill its square, so it needs less room than an app icon.
+LAUNCHER_ICON_INSET = 2
 
 # Maps an alpha byte to 1 when _glyph_bounds counts it as drawn, else 0.
 _ALPHA_DRAWN = bytes(1 if value > 8 else 0 for value in range(256))
@@ -40,6 +44,25 @@ def _glyph_bounds(path):
     return (left / width, top / height, (right + 1) / width, (bottom + 1) / height)
 
 
+def _is_multicolor_svg(path):
+    """True when an SVG paints with more than one colour.
+
+    GTK recolours every shape of a "-symbolic" icon with the text colour, which
+    flattens a full colour drawing to one silhouette. Such a file can be told
+    apart by the several fill colours it sets.
+    """
+    import re
+
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            text = f.read(65536)
+    except OSError:
+        return False
+    fills = re.findall(r"""fill\s*[=:]\s*["']?\s*([#\w(),.%]+)""", text)
+    colors = {c.lower() for c in fills if c.lower() not in ("none", "currentcolor")}
+    return len(colors) > 1
+
+
 @functools.cache
 def _crop_paintable_class():
     """The paintable that draws an icon enlarged so its glyph fills the whole square."""
@@ -68,7 +91,7 @@ def _crop_paintable_class():
             snapshot.push_clip(Graphene.Rect().init(0, 0, width, height))
             snapshot.save()
             snapshot.translate(Graphene.Point().init(dx, dy))
-            if hasattr(self.source, "snapshot_symbolic"):
+            if self.color is not None and hasattr(self.source, "snapshot_symbolic"):
                 self.source.snapshot_symbolic(snapshot, full, full, [self.color])
             else:
                 self.source.snapshot(snapshot, full, full)
@@ -128,6 +151,32 @@ class DockTaskbarUI:
 .dock-taskbar-audio.muted {
   color: rgba(255, 255, 255, 0.8);
   background-color: #3a3a3a;
+}
+
+.dock-taskbar-count {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #3584e4;
+  background-color: var(--theme-status-accent, #3584e4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.dock-taskbar-running {
+  min-width: 14px;
+  min-height: 3px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.78);
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 78%, transparent);
+}
+
+.dock-taskbar-button.focused .dock-taskbar-running {
+  background-color: #3584e4;
+  background-color: var(--theme-status-accent, #3584e4);
 }
 
 .dock-taskbar-state {
@@ -300,17 +349,21 @@ class DockTaskbarUI:
             p.gtk_helper.add_cursor_effect(button)
         icon_name = p.launcher_icon
         image = self._launcher_image(icon_name)
-        dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
-        dots.add_css_class("dock-taskbar-dots")
-        dots.set_halign(Gtk.Align.CENTER)
-        dots.set_valign(Gtk.Align.CENTER)
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        if p.position == "bottom":
+        if self.config.indicator_style == "badge":
+            # No row below the icon: the launcher is as tall as its icon.
             inner.append(image)
-            inner.append(dots)
         else:
-            inner.append(dots)
-            inner.append(image)
+            dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+            dots.add_css_class("dock-taskbar-dots")
+            dots.set_halign(Gtk.Align.CENTER)
+            dots.set_valign(Gtk.Align.CENTER)
+            if p.position == "bottom":
+                inner.append(image)
+                inner.append(dots)
+            else:
+                inner.append(dots)
+                inner.append(image)
         button.set_child(inner)
         button.launcher_image = image  # pyright: ignore
         button.add_css_class("dock-taskbar-button")
@@ -328,10 +381,9 @@ class DockTaskbarUI:
         A symbolic icon is cropped to its glyph and scaled to fill the icon size,
         since its own margin would make it look smaller than the app icons.
         """
-        from gi.repository import Gdk, Gtk
+        from gi.repository import Gdk, GdkPixbuf, Gtk
 
-        size = self.config.icon_size
-        size = size - 10
+        size = self.config.icon_size - LAUNCHER_ICON_INSET
         image = Gtk.Image.new_from_icon_name(icon_name)
         image.add_css_class("dock-taskbar-icon")
         image.set_pixel_size(size)
@@ -343,15 +395,27 @@ class DockTaskbarUI:
                 128,
                 1,
                 Gtk.TextDirection.NONE,
-                Gtk.IconLookupFlags.FORCE_SYMBOLIC,
+                # A full colour icon keeps its own colours.
+                Gtk.IconLookupFlags.FORCE_SYMBOLIC
+                if icon_name.endswith("-symbolic")
+                else Gtk.IconLookupFlags.NONE,
             )
             gfile = icon.get_file()
-            box = _glyph_bounds(gfile.get_path()) if gfile is not None else None
+            path = gfile.get_path() if gfile is not None else None
+            box = _glyph_bounds(path) if path else None
             if box is None:
                 return image
-            image.set_from_paintable(
-                _crop_paintable_class()(icon, box, image.get_color())
-            )
+            source, color = icon, None
+            if icon_name.endswith("-symbolic"):
+                if _is_multicolor_svg(path):
+                    # GTK would flatten it to one colour; draw the file as it is.
+                    source = Gdk.Texture.new_for_pixbuf(
+                        GdkPixbuf.Pixbuf.new_from_file_at_size(path, 256, 256)
+                    )
+                else:
+                    # Only a symbolic icon is drawn in the text color.
+                    color = image.get_color()
+            image.set_from_paintable(_crop_paintable_class()(source, box, color))
             image.set_size_request(size, size)
             image.set_halign(Gtk.Align.CENTER)
             image.set_valign(Gtk.Align.CENTER)
@@ -425,7 +489,7 @@ class DockTaskbarUI:
         button.dots.set_valign(Gtk.Align.CENTER)  # pyright: ignore
         button.dot_widgets = []  # pyright: ignore
 
-        # The dots sit on the side of the screen edge the panel is on.
+        # The dots (style "dots") sit on the side of the screen edge the panel is on.
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         # A small speaker badge sits in the corner of the icon while its app
         # plays sound (see set_audio).
@@ -476,7 +540,28 @@ class DockTaskbarUI:
             state_badges.append(image)
         overlay.add_overlay(state_badges)
 
-        if p.position == "bottom":
+        if self.config.indicator_style == "badge":
+            # Drawn over the icon, so the button is as tall as the icon: a thin bar
+            # while the app runs, and a number in the bottom-right corner (the
+            # others are taken by the sound and state badges) from two windows on.
+            running = Gtk.Box()
+            running.add_css_class("dock-taskbar-running")
+            running.set_halign(Gtk.Align.CENTER)
+            running.set_valign(Gtk.Align.END)
+            running.set_can_target(False)
+            running.set_visible(False)
+            count = Gtk.Label()
+            count.add_css_class("dock-taskbar-count")
+            count.set_halign(Gtk.Align.END)
+            count.set_valign(Gtk.Align.END)
+            count.set_can_target(False)
+            count.set_visible(False)
+            overlay.add_overlay(running)
+            overlay.add_overlay(count)
+            button.running_bar = running  # pyright: ignore
+            button.count_badge = count  # pyright: ignore
+            inner.append(overlay)
+        elif p.position == "bottom":
             inner.append(overlay)
             inner.append(button.dots)  # pyright: ignore
         else:
@@ -869,7 +954,12 @@ class DockTaskbarUI:
                 button.add_css_class(css)
             else:
                 button.remove_css_class(css)
-        self._set_dots(button, dots)
+        if self.config.indicator_style == "badge":
+            self._set_count_badge(
+                button, count if self.config.show_indicators else 0
+            )
+        else:
+            self._set_dots(button, dots)
         self.set_state_badges(
             button, atop, sticky, any_frozen and not all_frozen, transient
         )
@@ -883,6 +973,14 @@ class DockTaskbarUI:
         else:
             image.set_from_icon_name(icon)
         image.set_pixel_size(size)
+
+    @staticmethod
+    def _set_count_badge(button, count):
+        """The bar of a running app, and the number of its windows from two on."""
+        button.running_bar.set_visible(count > 0)
+        button.count_badge.set_visible(count > 1)
+        if count > 1:
+            button.count_badge.set_label(count_text(count))
 
     @staticmethod
     def _set_dots(button, count):

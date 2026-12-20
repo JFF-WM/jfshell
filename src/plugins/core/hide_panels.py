@@ -12,6 +12,7 @@ def get_plugin_metadata(_):
 
 
 def get_plugin_class():
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
 
     class HidePanels(BasePlugin):
@@ -33,6 +34,10 @@ def get_plugin_class():
             self.glib.timeout_add(500, self.apply_layer_logic)
 
         def apply_layer_logic(self):
+            if is_single_mode(self._panel_instance):
+                # The single panel is the only panel and keeps its exclusive zone.
+                self.logger.info("HidePanels: the single panel is never hidden.")
+                return False
             for panel_key in self.panels_to_process:
                 should_hide = self.get_plugin_setting(
                     ["panels", f"hide_{panel_key}"], False

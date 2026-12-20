@@ -1,9 +1,16 @@
 def get_plugin_metadata(panel):
+    from src.core.panel_mode import is_single_mode
+
     about = "Adds an Overview button to the left of the top panel that toggles the overview."
 
     id = "org.jfshell.plugin.overview"
     default_container = "top-panel-left"
     container, id = panel.config_handler.get_plugin_container(default_container, id)
+    if is_single_mode(panel):
+        # The single panel has no button for it: the dock already starts with the
+        # launcher. The plugin stays loaded (other plugins depend on it) but has no
+        # widget. Not stored, so the configured container is back in classic mode.
+        container = "background"
 
     return {
         "id": id,
@@ -19,12 +26,14 @@ def get_plugin_metadata(panel):
 
 
 def get_plugin_class():
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
 
     class OverviewPlugin(BasePlugin):
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
             self.overview_button = None
+            self._single = is_single_mode(panel_instance)
             self.add_hint(
                 ["Configuration for the Overview button."],
                 None,
@@ -36,6 +45,8 @@ def get_plugin_class():
             )
 
         def on_start(self):
+            if self._single:
+                return
             self.create_overview_widget()
 
         def create_overview_widget(self):

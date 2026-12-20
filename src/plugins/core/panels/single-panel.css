@@ -26,7 +26,20 @@
   padding: 0 6px;
 }
 
-/* Taskbar buttons are styled by the single_taskbar plugin. */
+/* The dock is a floating pill in the other layouts; here the panel is the
+   background, so it loses its own box and shadow and only its icons are drawn. */
+.single-panel .dock-taskbar {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0 2px;
+}
+
+/* The generic panel button rule below must not square the dock's buttons. */
+.single-panel .dock-taskbar-button {
+  border-radius: 10px;
+}
 
 .single-panel button {
   background: transparent;
@@ -46,6 +59,17 @@
 
 .single-panel button:active {
   background-color: var(--color-bg-button-active);
+}
+
+/* GTK gives a plain button 10px of side padding, which made every icon-only
+   tray and quick button about 38px wide. Keep the padding small here; the
+   clock keeps its own. */
+.single-panel-systray button,
+.single-panel-systray menubutton > button.toggle,
+.single-panel-buttons button,
+.single-panel-buttons menubutton > button.toggle {
+  padding: 0 2px;
+  min-width: 0;
 }
 
 /* Clock lives at the far right edge of the panel */

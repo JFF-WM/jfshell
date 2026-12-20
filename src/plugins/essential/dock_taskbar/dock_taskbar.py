@@ -10,12 +10,18 @@ def get_plugin_metadata(panel_instance):
         "top": "top-panel-center",
         "bottom": "bottom-panel-center",
     }
+    from src.core.panel_mode import is_single_mode
+
+    container = containers.get(position, "bottom-panel-center")
+    if is_single_mode(panel_instance):
+        # Launchers and running apps sit in the middle of the panel.
+        container = "single-panel-center"
     return {
         "id": plugin_id,
         "name": "Dock Taskbar",
         "version": "1.0.0",
         "enabled": True,
-        "container": containers.get(position, "bottom-panel-center"),
+        "container": container,
         "deps": ["event_manager", "css_generator", "app_launcher"],
         "description": (
             "Dock and taskbar in one: pinned launchers plus running apps, always "

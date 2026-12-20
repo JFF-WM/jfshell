@@ -3,11 +3,26 @@
 Two layout modes exist:
   * "classic": top and bottom panels (default)
   * "single":  one exclusive bottom panel hosting every widget
+
+The mode is read once, at startup, and every part of the shell builds itself
+for it. Changing the mode therefore means storing it and starting again, see
+``set_panel_mode`` and ``Panel.restart_shell``.
 """
 
 PANEL_MODE_KEY = ["org.jfshell.panel", "mode"]
 MODE_CLASSIC = "classic"
 MODE_SINGLE = "single"
+PANEL_MODES = (MODE_CLASSIC, MODE_SINGLE)
+
+
+def normalize_panel_mode(value: object) -> str:
+    """Any stored value as one of PANEL_MODES; unknown values mean classic."""
+    return MODE_SINGLE if str(value).strip().lower() == MODE_SINGLE else MODE_CLASSIC
+
+
+def other_panel_mode(mode: str) -> str:
+    """The mode a toggle switches to."""
+    return MODE_CLASSIC if normalize_panel_mode(mode) == MODE_SINGLE else MODE_SINGLE
 
 
 def get_panel_mode(config_handler) -> str:
@@ -15,7 +30,19 @@ def get_panel_mode(config_handler) -> str:
         value = config_handler.get_root_setting(PANEL_MODE_KEY, MODE_CLASSIC)
     except Exception:
         return MODE_CLASSIC
-    return MODE_SINGLE if str(value).strip().lower() == MODE_SINGLE else MODE_CLASSIC
+    return normalize_panel_mode(value)
+
+
+def set_panel_mode(config_handler, mode: str) -> bool:
+    """Stores the layout mode. Returns True when it differs from the stored one.
+
+    Nothing is written when the mode does not change, so asking for the active
+    mode never restarts anything.
+    """
+    target = normalize_panel_mode(mode)
+    if get_panel_mode(config_handler) == target:
+        return False
+    return bool(config_handler.set_root_setting(list(PANEL_MODE_KEY), target))
 
 
 def is_single_mode(source) -> bool:
@@ -46,15 +73,21 @@ def _as_int(value, fallback):
 
 
 def single_panel_metrics(
-    config_handler, icon_override: int = 0, panel: str = "single"
+    config_handler,
+    icon_override: int = 0,
+    panel: str = "single",
+    default_height: int = SINGLE_DEFAULT_HEIGHT,
 ) -> dict:
-    """Sizes shared by every widget of the single panel, derived from its height."""
+    """Sizes shared by every widget of the single panel, derived from its height.
+
+    ``default_height`` is used when the panel has no height, or an unusable one.
+    """
     height = max(
         _as_int(
             config_handler.get_root_setting(
-                ["org.jfshell.panel", panel, "height"], SINGLE_DEFAULT_HEIGHT
+                ["org.jfshell.panel", panel, "height"], default_height
             ),
-            SINGLE_DEFAULT_HEIGHT,
+            default_height,
         ),
         1,
     )
@@ -74,6 +107,50 @@ def single_panel_metrics(
         "icon_size": icon,
         "button_margin": SINGLE_BUTTON_MARGIN,
     }
+
+
+# The tray and the quick buttons stay smaller than the dock's app icons.
+SINGLE_TRAY_MIN_ICON = 16
+SINGLE_TRAY_MAX_ICON = 22
+SINGLE_TRAY_PADDING = 10
+# Horizontal padding of an icon-only tray button, narrower than it is tall (px).
+SINGLE_TRAY_WIDTH_PADDING = 6
+
+
+def single_tray_metrics(metrics: dict) -> dict:
+    """Icon and button sizes for the tray, the buttons and the clock side.
+
+    The dock follows the panel height, but status icons would look huge on a tall
+    panel, so they are capped; their buttons stay centered in the panel.
+    """
+    icon = min(
+        max(round(metrics["icon_size"] * 0.6), SINGLE_TRAY_MIN_ICON),
+        SINGLE_TRAY_MAX_ICON,
+        metrics["icon_size"],
+    )
+    height = min(icon + SINGLE_TRAY_PADDING, metrics["button_height"])
+    width = min(icon + SINGLE_TRAY_WIDTH_PADDING, height)
+    return {
+        **metrics,
+        "icon_size": icon,
+        "button_height": height,
+        "button_width": width,
+    }
+
+
+# Border of a dock button, both sides together (px).
+DOCK_BUTTON_BORDER = 2
+DOCK_MIN_ICON = 16
+
+
+def single_dock_icon_size(config_handler, padding: int) -> int:
+    """Icon size at which a dock button is exactly as tall as the single panel's buttons.
+
+    The button is the icon plus its padding and border on both sides, so the dock
+    fills the height the panel gives its buttons and does not stretch the panel.
+    """
+    height = single_panel_metrics(config_handler)["button_height"]
+    return max(height - 2 * max(padding, 0) - DOCK_BUTTON_BORDER, DOCK_MIN_ICON)
 
 
 # Stock icon size of panel buttons (px), the -gtk-icon-size of the base CSS.

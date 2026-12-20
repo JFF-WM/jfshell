@@ -1,9 +1,18 @@
 def get_plugin_metadata(panel):
+    from src.core.panel_mode import is_single_mode
+
     about = "Displays current date and time in the top panel."
 
     id = "org.jfshell.plugin.clock"
     default_container = "top-panel-center"
-    container, id = panel.config_handler.get_plugin_container(default_container, id)
+    if is_single_mode(panel):
+        # Own slot at the right edge. Not stored, so the classic container the
+        # user may have configured is still there when the mode is switched back.
+        container = "single-panel-clock"
+    else:
+        container, id = panel.config_handler.get_plugin_container(
+            default_container, id
+        )
 
     return {
         "id": id,

@@ -98,9 +98,30 @@ def get_plugin_class():
                 50,
                 "The maximum number of recently launched applications to store in the database for sorting/prioritization.",
             )
+            # The jff icon is the default when it is installed for the user.
+            data_home = self.os.path.expanduser(
+                self.os.environ.get("XDG_DATA_HOME") or "~/.local/share"
+            )
+            # A system install (make install PREFIX=/usr) puts it under XDG_DATA_DIRS.
+            data_dirs = [data_home] + (
+                self.os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+            ).split(":")
+            icon_dirs = [
+                self.os.path.join(d, "icons", "hicolor", "scalable", "apps")
+                for d in data_dirs
+                if d
+            ]
+            default_icon = "start-here"
+            for icon_file in ("jff-start", "jff-start-symbolic"):
+                if any(
+                    self.os.path.isfile(self.os.path.join(d, icon_file + ".svg"))
+                    for d in icon_dirs
+                ):
+                    default_icon = icon_file
+                    break
             self.main_icon = self.get_plugin_setting_add_hint(
                 ["main_icon"],
-                "start-here",
+                default_icon,
                 "The default icon name (Gnome/Freedesktop standard) for the launcher button on the panel.",
             )
 
@@ -686,7 +707,7 @@ def get_plugin_class():
             self.scrolled_window.set_min_content_width(width)
             self.scrolled_window.set_min_content_height(self.min_app_grid_height)
             if self.popover_launcher:
-                # create_popover already parented it to the button; parenting a
+                # create_popover already parented it to the button, parenting a
                 # popover twice is a Gtk-CRITICAL.
                 if self.popover_launcher.get_parent() is not self.appmenu:  # pyright: ignore
                     self.popover_launcher.set_parent(self.appmenu)  # pyright: ignore

@@ -21,6 +21,12 @@ CONTAINER_OPTIONS = [
     "bottom-panel-right",
     "bottom-panel-box-systray",
     "bottom-panel-box-for-buttons",
+    "single-panel-start",
+    "single-panel-center",
+    "single-panel-end",
+    "single-panel-systray",
+    "single-panel-buttons",
+    "single-panel-clock",
     "background",
 ]
 

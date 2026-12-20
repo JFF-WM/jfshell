@@ -1,4 +1,8 @@
-from src.plugins.core.panels._outputs import in_overview, plan_mirrors
+from src.plugins.core.panels._outputs import (
+    in_overview,
+    panel_is_exclusive,
+    plan_mirrors,
+)
 
 
 def test_every_monitor_but_the_primary_gets_a_copy():
@@ -44,3 +48,14 @@ def test_overview_with_an_unknown_side_shows_the_dock():
     assert in_overview(None, "DP-1") is True
     assert in_overview("DP-1", None) is True
     assert in_overview(None, None) is True
+
+
+def test_the_single_panel_is_always_exclusive():
+    for configured in (None, 0, 0.0, False, 1.0, True):
+        assert panel_is_exclusive(True, configured) is True
+
+
+def test_a_classic_panel_follows_its_exclusive_setting():
+    assert panel_is_exclusive(False, 1.0) is True
+    assert panel_is_exclusive(False, 0) is False
+    assert panel_is_exclusive(False, None) is False

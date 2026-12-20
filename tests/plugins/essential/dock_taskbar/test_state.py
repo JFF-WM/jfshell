@@ -144,3 +144,16 @@ class TransientFlagTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CountTextTests(unittest.TestCase):
+    def test_small_counts_are_the_number(self):
+        for count in (2, 3, 9):
+            self.assertEqual(model.count_text(count), str(count))
+
+    def test_a_big_count_is_capped(self):
+        self.assertEqual(model.count_text(10), "9+")
+        self.assertEqual(model.count_text(40), "9+")
+
+    def test_the_cap_can_be_changed(self):
+        self.assertEqual(model.count_text(5, limit=4), "4+")

@@ -6,6 +6,12 @@ def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.global_menu"
     default_container = "top-panel-left"
     container, id = panel.config_handler.get_plugin_container(default_container, id)
+    from src.core.panel_mode import is_single_mode
+
+    if is_single_mode(panel):
+        # The single panel has no room for a menu bar: the plugin stays loaded but
+        # shows nothing. Not stored, so classic mode gets its container back.
+        container = "background"
 
     return {
         "id": id,
@@ -25,12 +31,14 @@ def get_plugin_class():
     from functools import partial
     from typing import Any, Dict, List, Optional, Set
 
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
     from ._adaptive import AdaptiveMenuBar
     from ._menu_model import (
         MenuEntry,
         entry_label,
         normalize_mode,
+        resolve_mode,
         select_gmenu_address,
         select_menu_address,
         split_sections,
@@ -98,18 +106,23 @@ def get_plugin_class():
             self._compact_popover: Any = None
             self._css_provider: Any = None
             self._entries: List[MenuEntry] = []
-            self._mode = normalize_mode(
+            self._hidden = is_single_mode(panel_instance)
+            self._mode = resolve_mode(
                 self.get_plugin_setting_add_hint(
                     ["mode"],
                     "auto",
                     "How the menu bar is shown: 'auto' collapses it into a single Menu "
-                    "button when it does not fit the panel, 'full' always shows every "
-                    "entry, 'compact' always shows the Menu button.",
-                )
+                    "button when it does not fit the panel (always, in single panel "
+                    "mode), 'full' always shows every entry, 'compact' always shows "
+                    "the Menu button.",
+                ),
+                is_single_mode(panel_instance),
             )
 
         # ---------------------------------------------------------- startup
         def on_start(self):
+            if self._hidden:
+                return
             self._install_css()
             self._box = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL)
             self._box.add_css_class("global-menu-box")
@@ -154,6 +167,8 @@ def get_plugin_class():
             self.global_executor.submit(self._load_snapshot)
 
         def on_stop(self):
+            if self._hidden:
+                return
             self._generation += 1
             if self._refresh_source:
                 self.glib.source_remove(self._refresh_source)

@@ -15,6 +15,12 @@ def get_plugin_metadata(panel_instance):
 def get_plugin_class():
     import time
     from typing import Any
+    from src.core.panel_mode import (
+        PANEL_MODES,
+        get_panel_mode,
+        other_panel_mode,
+        set_panel_mode,
+    )
     from src.plugins.core._base import BasePlugin
 
     class _DevDataStore:
@@ -79,8 +85,11 @@ def get_plugin_class():
                 self.ipc_server.register_command(
                     "plugin_control", self._handle_plugin_control
                 )
+                self.ipc_server.register_command(
+                    "panel_mode", self._handle_panel_mode
+                )
                 self.logger.info(
-                    "Dev IPC commands registered successfully: get_config_data, get_plugins_data, get_status_data, list_commands, plugin_control"
+                    "Dev IPC commands registered successfully: get_config_data, get_plugins_data, get_status_data, list_commands, plugin_control, panel_mode"
                 )
             else:
                 self.logger.error(
@@ -203,6 +212,60 @@ def get_plugin_class():
                     "command": command_name,
                     "message": str(e),
                 }
+
+        def _handle_panel_mode(self, args):
+            """Handler for 'panel_mode': reads, sets or toggles the panel layout.
+
+            Usage: [] or ['status'] to read it, ['toggle'], ['classic'] or
+            ['single'] to change it. A change is stored and the shell restarts
+            to apply it.
+            """
+            command_name = "panel_mode"
+            try:
+                current = get_panel_mode(self._config_handler)
+                request = str(args[0]).strip().lower() if args else "status"
+                if request == "status":
+                    target = current
+                elif request == "toggle":
+                    target = other_panel_mode(current)
+                elif request in PANEL_MODES:
+                    target = request
+                else:
+                    return {
+                        "status": "error",
+                        "command": command_name,
+                        "message": f"Invalid mode '{request}'. Use status, toggle, "
+                        f"{' or '.join(PANEL_MODES)}.",
+                    }
+                changing = target != current
+                if changing:
+                    # Storing the mode and quitting belong on the GTK main loop,
+                    # this handler runs on the IPC thread.
+                    self.glib.idle_add(self._apply_panel_mode, target)
+                return {
+                    "status": "ok",
+                    "command": command_name,
+                    "data": {
+                        "mode": current,
+                        "target": target,
+                        "restarting": changing,
+                    },
+                }
+            except Exception as e:
+                self.logger.error(f"Error handling {command_name}: {e}")
+                return {
+                    "status": "error",
+                    "command": command_name,
+                    "message": str(e),
+                }
+
+        def _apply_panel_mode(self, target):
+            """Stores the new layout mode and restarts the shell (main loop)."""
+            if set_panel_mode(self._config_handler, target):
+                self._panel_instance.restart_shell()
+            else:
+                self.logger.error(f"Panel mode '{target}' was not stored; no restart.")
+            return False
 
         async def on_stop(self):
             """Cleanup IPC handlers if needed (optional, depends on core design)."""

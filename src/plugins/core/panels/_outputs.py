@@ -30,6 +30,16 @@ def plan_mirrors(
     return to_add, to_remove
 
 
+def panel_is_exclusive(single_mode: bool, configured: object) -> bool:
+    """Whether a panel reserves its screen space and so stays visible at all times.
+
+    The single panel always does: it is the only panel, so it is never hidden
+    outside the overview and its exclusive zone is never released. In the classic
+    layout the ``Exclusive`` setting of the panel decides.
+    """
+    return True if single_mode else bool(configured)
+
+
 def in_overview(output: Optional[str], overview_output: Optional[str]) -> bool:
     """Whether the panel window on ``output`` belongs to the open overview.
 

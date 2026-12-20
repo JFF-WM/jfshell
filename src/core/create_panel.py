@@ -152,6 +152,11 @@ def setup_layer_shell(
         if exclusive:
             LayerShell.auto_exclusive_zone_enable(window)
 
+    if class_style == "single-panel":
+        # The single panel spans the whole output, whatever its width.
+        LayerShell.set_anchor(window, LayerShell.Edge.LEFT, True)
+        LayerShell.set_anchor(window, LayerShell.Edge.RIGHT, True)
+
     window.set_size_request(10, 10)
     window.add_css_class(class_style)
     window.add_css_class(f"{class_style}-window")

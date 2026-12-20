@@ -9,6 +9,7 @@
 # Layout ($(PREFIX) = /usr or ~/.local):
 #   $(PREFIX)/bin/jfshell                   launcher
 #   $(PREFIX)/lib/jfshell/jfshell/          main.py, run.py, src/, config/, resources/
+#   $(PREFIX)/share/icons/hicolor/scalable/apps/jff-start.svg   launcher icon
 # User data (~/.config/jfshell, ~/.local/share/jfshell) is never touched.
 
 PYTHON ?= python3
@@ -19,6 +20,8 @@ endif
 BINDIR ?= $(PREFIX)/bin
 LIBDIR ?= $(PREFIX)/lib/jfshell
 APPDIR := $(LIBDIR)/jfshell
+ICONDIR ?= $(PREFIX)/share/icons/hicolor/scalable/apps
+ICON := resources/icons/app_launcher/jff-start.svg
 
 .DEFAULT_GOAL := help
 .PHONY: help install uninstall
@@ -39,8 +42,12 @@ install:
 	$(PYTHON) -m compileall -q -o 0 -o 1 -d $(APPDIR) $(DESTDIR)$(APPDIR)
 	sed -e 's|@PYTHON@|$(PYTHON)|g' -e 's|@APPDIR@|$(APPDIR)|g' jfshell.in > $(DESTDIR)$(BINDIR)/jfshell
 	chmod 755 $(DESTDIR)$(BINDIR)/jfshell
+	install -d $(DESTDIR)$(ICONDIR)
+	install -m 644 $(ICON) $(DESTDIR)$(ICONDIR)/jff-start.svg
+	@if [ -z "$(DESTDIR)" ]; then gtk-update-icon-cache -q -t -f $(PREFIX)/share/icons/hicolor 2>/dev/null || true; fi
 	@echo "Installed: $(BINDIR)/jfshell"
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/jfshell
+	rm -f $(DESTDIR)$(ICONDIR)/jff-start.svg
 	rm -rf $(DESTDIR)$(LIBDIR)

@@ -4,6 +4,12 @@ import lazy_loader as lazy
 from typing import Any
 import gc
 from gi.repository import Adw, Gio, GLib, Gtk  # pyright: ignore
+from src.core.panel_mode import (
+    MODE_CLASSIC,
+    PANEL_MODE_KEY,
+    SINGLE_DEFAULT_HEIGHT,
+    is_single_mode,
+)
 from src.shared.config_handler import ConfigHandler
 
 # lazy_loader warns about every dotted name because it imports the parent packages
@@ -48,6 +54,9 @@ class Panel(Adw.Application):
         self.logger = logger
         self.panel_instance = None
         self.style_css_config = None
+        # Set by restart_shell(); main.py turns it into the exit code that makes
+        # the launcher start a new process.
+        self.restart_requested = False
         self.connect("activate", self.on_activate)
         self.config_handler = ConfigHandler(self)
         self.config_path = self.config_handler._setup_config_paths()
@@ -348,6 +357,23 @@ class Panel(Adw.Application):
         """
         self.logger.info("Setting up panels...")
         panel_kdl = self.config_data.get("org.jfshell.panel", {})
+        self.get_setting_add_hint(
+            list(PANEL_MODE_KEY),
+            MODE_CLASSIC,
+            "Panel layout: 'classic' (top and bottom panels) or 'single' (one "
+            "exclusive bottom panel). Takes effect on restart; the panel_mode IPC "
+            "command stores the mode and restarts.",
+        )
+        if is_single_mode(self):
+            single_config = panel_kdl.get("single")
+            try:
+                self._setup_single_panel(
+                    single_config if isinstance(single_config, dict) else {}
+                )
+            except Exception as e:
+                self.logger.error(f"Failed to set up single panel: {e}", exc_info=True)
+            self.logger.info("Panels setup completed.")
+            return
         for panel_type, config in panel_kdl.items():
             try:
                 if panel_type == "top":
@@ -361,6 +387,62 @@ class Panel(Adw.Application):
                     f"Failed to set up {panel_type} panel: {e}", exc_info=True
                 )
         self.logger.info("Panels setup completed.")
+
+    def _setup_single_panel(self, config):
+        """
+        Create the one exclusive bottom panel used by the single layout mode.
+
+        The window also answers to ``top_panel`` and ``bottom_panel``, so plugins
+        that look those up keep working without knowing which mode is active.
+        """
+        self.logger.debug("Setting up single panel...")
+        # Always exclusive: windows are laid out above it, never under it. There is
+        # no setting for this, a single panel that reserves nothing is a bug.
+        exclusive = True
+        layer_position = self.get_setting_add_hint(
+            ["org.jfshell.panel", "single", "layer_position"],
+            config.get("layer_position", "TOP"),
+            "Layer position (panels are always placed on TOP)",
+        )
+        height = self.get_setting_add_hint(
+            ["org.jfshell.panel", "single", "height"],
+            float(SINGLE_DEFAULT_HEIGHT),
+            "Height of the single panel",
+        )
+        margin_bottom = self.get_setting_add_hint(
+            ["org.jfshell.panel", "single", "margin_bottom"],
+            0,
+            "Margin bottom of the single panel",
+        )
+
+        self.single_panel = CREATE_PANEL_MODULE.CreatePanel(
+            self.panel_instance,  # pyright: ignore
+            "BOTTOM",
+            layer_position,
+            exclusive,
+            int(self.monitor_width),  # pyright: ignore
+            int(height),  # pyright: ignore
+            "single-panel",
+            "JFShell-Single",
+            margin_bottom=margin_bottom,  # pyright: ignore
+        )
+        self.top_panel = self.single_panel
+        self.bottom_panel = self.single_panel
+        if config.get("enabled", True):
+            self._hide_until_ready(self.single_panel)
+            self.single_panel.present()
+        self.logger.info("Single panel setup completed.")
+
+    def restart_shell(self) -> None:
+        """
+        Quit so that the launcher starts a fresh process.
+
+        The layout mode is read while the shell is built, so a new mode is applied
+        by starting again. main.py exits with a restart code when this was asked.
+        """
+        self.logger.info("Restart requested.")
+        self.restart_requested = True
+        self.quit()
 
     def _setup_top_panel(self, config):
         """

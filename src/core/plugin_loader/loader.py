@@ -5,6 +5,7 @@ from gi.repository import GLib, Gtk  # pyright: ignore
 import sys
 import gc
 import time
+from src.core.panel_mode import is_single_mode
 from src.core.plugin_loader.helper import PluginLoaderHelpers, PluginResolver
 from typing import Any, Dict, Tuple, Set
 
@@ -636,7 +637,11 @@ class PluginLoader:
                     )
                     # Widgets in a bottom bar are centered vertically instead of
                     # hugging the top edge next to a taller neighbour (the taskbar).
-                    if container.startswith("bottom"):
+                    # Every container of the single panel is such a bar, whatever
+                    # classic name a plugin asked for.
+                    if container.startswith(("bottom", "single")) or is_single_mode(
+                        self.panel_instance
+                    ):
                         flow = self.plugin_containers.get(f"{plugin_id}_box")
                         if flow:
                             flow.set_valign(Gtk.Align.CENTER)
