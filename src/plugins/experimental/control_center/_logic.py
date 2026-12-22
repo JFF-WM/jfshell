@@ -46,7 +46,7 @@ def get_logic_class():
                 values.THEME_KEY,
                 p.ui.create_theme_page(),
                 "theme",
-                "appearance theme style look gtk icon jfshell css",
+                "appearance theme style look dark light mode gtk icon jfshell css",
             )
 
             # Plugins with a .kdl file are listed even with nothing in config.kdl

@@ -41,6 +41,20 @@
   opacity: 0.8;
 }
 
+.home-page button.home-mode-button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  background: alpha(currentColor, 0.12);
+  box-shadow: none;
+}
+
+.home-page button.home-mode-button:hover {
+  background: alpha(currentColor, 0.22);
+}
+
 .home-page button.home-card {
   padding: 0;
   border-radius: 14px;

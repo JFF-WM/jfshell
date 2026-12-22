@@ -38,7 +38,7 @@ def get_plugin_class():
     from dbus_fast.aio import MessageBus
 
     from src.plugins.core._base import BasePlugin
-    from src.shared import user_picture
+    from src.shared import theme_mode, user_picture
     from src.shared.dbus_helpers import DbusHelpers
     from ._brightness import (
         BACKLIGHT,
@@ -604,10 +604,39 @@ def get_plugin_class():
                 lines.append(label)
             for label in (details, self.uptime_label):
                 label.add_css_class("home-user-line")
+            lines.set_hexpand(True)
             content.append(lines)
+            content.append(self._build_mode_button())
             card.add_overlay(content)
             self._refresh_uptime()
             return card
+
+        def _build_mode_button(self):
+            """Round button that switches between dark and light mode."""
+            self.mode_button = self.gtk.Button()
+            self.mode_button.add_css_class("home-mode-button")
+            self.mode_button.set_valign(self.gtk.Align.CENTER)
+            self.mode_button.connect("clicked", self._on_mode_clicked)
+            self.add_cursor_effect(self.mode_button)
+            css = self.plugins["css_generator"]
+            css.add_mode_listener(self._show_mode)
+            self._show_mode(css.mode())
+            return self.mode_button
+
+        def _show_mode(self, mode: str) -> None:
+            """The button shows what a click brings: the sun while it is dark."""
+            dark = mode == theme_mode.DARK
+            self.mode_button.set_icon_name(
+                "tabler-sun-symbolic" if dark else "tabler-moon-symbolic"
+            )
+            self.mode_button.set_tooltip_text(
+                "Switch to light mode" if dark else "Switch to dark mode"
+            )
+
+        def _on_mode_clicked(self, _button) -> None:
+            css = self.plugins["css_generator"]
+            dark = css.mode() == theme_mode.DARK
+            css.set_mode(theme_mode.LIGHT if dark else theme_mode.DARK)
 
         def _shell_version(self) -> str:
             """JFShell with its version when it is installed as a package."""
@@ -1095,6 +1124,9 @@ def get_plugin_class():
         # -------------------------------------------------------- lifecycle
         def on_disable(self) -> None:
             """Stops polling and helpers and takes the page out of the popover."""
+            css = self.plugins.get("css_generator")
+            if css is not None:
+                css.remove_mode_listener(self._show_mode)
             self._stop_timers()
             self._flush_brightness(send=False)
             for key in self._procs:

@@ -75,9 +75,6 @@ def get_plugin_class():
             self.declared = {}
             self.shown = {}
 
-            # CSS Provider stored here for UI access
-            self.current_wp_css_provider = None
-
             self.gtk = Gtk
             self.adw = Adw
 

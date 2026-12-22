@@ -1,5 +1,5 @@
 import os
-from gi.repository import Gtk, Adw, Gdk  # pyright: ignore
+from gi.repository import Gtk, Adw  # pyright: ignore
 from typing import Any, Dict
 
 from . import _schemas
@@ -17,7 +17,6 @@ class ControlCenterHelpers:
         Initializes the helper with a reference to the parent ControlCenter plugin.
         """
         self.parent = center
-        self.parent.current_wp_css_provider = Gtk.CssProvider.new()
 
     def _get_hint_for_path(self, current_dict: Dict[str, Any], *keys: str) -> str:
         """
@@ -292,75 +291,6 @@ class ControlCenterHelpers:
             self.display_notify(
                 f"Error applying {key.replace('-', ' ')}: {e}",
                 "dialog-error-symbolic",
-            )
-
-    def _get_available_themes(self) -> list[str]:
-        css_dir = os.path.expanduser("~/.local/share/jfshell/resources/themes/css")
-        if not os.path.isdir(css_dir):
-            return []
-        return sorted(
-            [
-                f.split(".")[0]
-                for f in os.listdir(css_dir)
-                if os.path.isfile(os.path.join(css_dir, f)) and f.endswith(".css")
-            ]
-        )
-
-    def _get_jfshell_css_path(self, theme_name: str) -> str:
-        """Determines the full path to the JFShell custom CSS file."""
-        return os.path.expanduser(
-            f"~/.local/share/jfshell/resources/themes/css/{theme_name}.css"
-        )
-
-    def _on_theme_selected(self, combobox):
-        """
-        Handles the combobox selection, applies the theme *live* by reloading
-        the JFShell custom CSS via Gtk.CssProvider, and saves the preference.
-        """
-        selected_theme = self.selected_text(combobox)
-        if not selected_theme:
-            return
-        MAIN_CONFIG_KEY = "org.jfshell.panel"
-        NESTED_CONFIG_KEY = "theme"
-        DEFAULT_KEY = "default"
-        css_path = self._get_jfshell_css_path(selected_theme)
-        display = Gdk.Display.get_default()
-        try:
-            if self.parent.current_wp_css_provider is None:
-                self.parent.current_wp_css_provider = Gtk.CssProvider()
-            provider = self.parent.current_wp_css_provider
-            provider.load_from_path(css_path)
-            Gtk.StyleContext.add_provider_for_display(
-                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-            )
-            self.parent.logger.info(
-                f"JFShell CSS applied live: {selected_theme} from {css_path}"
-            )
-        except Exception as e:
-            self.parent.logger.error(
-                f"Failed to load/apply JFShell CSS theme '{selected_theme}': {e}",
-                exc_info=True,
-            )
-            self.display_notify(
-                f"Error applying JFShell theme: {e}", "dialog-error-symbolic"
-            )
-        try:
-            self.parent.config_handler.set_root_setting(
-                [MAIN_CONFIG_KEY, NESTED_CONFIG_KEY, DEFAULT_KEY], selected_theme
-            )
-            self.parent.config = self.parent.config_handler.config_data
-            if hasattr(self.parent._panel_instance, "apply_theme"):
-                self.parent._panel_instance.apply_theme(selected_theme)
-            if "css_generator" in self.parent.plugins:
-                self.parent.plugins["css_generator"].remove_themes()
-        except Exception as e:
-            self.display_notify(
-                f"Error saving theme setting: {e}", "dialog-error-symbolic"
-            )
-        # The new theme's CSS lands asynchronously, so re-check the palette after it
-        if self.parent.win is not None:
-            self.parent.glib.timeout_add(
-                500, self.parent.ui.sync_color_scheme, self.parent.win
             )
 
     def _generate_plugin_map(self, config):

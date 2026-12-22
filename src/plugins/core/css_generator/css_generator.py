@@ -15,14 +15,20 @@ def get_plugin_class():
     import sys
     import hashlib
     from pathlib import Path
-    from gi.repository import Gio
+    from gi.repository import Adw, Gio
     from src.plugins.core._base import BasePlugin
+    from src.shared import theme_mode
 
     DEFAULT_THEME = "alpha"
     OUTPUT_CSS_FILE_NAME = "jfshell-styles.css"
     MY_ID = "org.jfshell.plugin.css_generator"
     # Identify themes by the standard resource path pattern
     THEME_INDICATOR = "resources/themes/css/"
+    THEME_KEY = ["org.jfshell.panel", "theme"]
+    # The preference that applications (and the desktop portal) read.
+    INTERFACE = "org.gnome.desktop.interface"
+    SCHEME = "color-scheme"
+    SCHEMES = {theme_mode.DARK: "prefer-dark", theme_mode.LIGHT: "prefer-light"}
 
     class CSSGeneratorPlugin(BasePlugin):
         def __init__(self, panel_instance):
@@ -34,6 +40,8 @@ def get_plugin_class():
             self.monitors = {}
             self._debounce_id = 0
             self._last_content_hash = None
+            self._mode_listeners = []
+            self._desktop = None
             self._import_regex = re.compile(r'@import\s+url\("([^"]+)"\);')
 
         def on_start(self):
@@ -47,6 +55,96 @@ def get_plugin_class():
             # 3. Register font settings
             self.generate_styles_css(is_startup=True)
             self.log_monitored_files()
+            self._apply_mode_to_widgets()
+            self._follow_desktop()
+
+        # ------------------------------------------------- dark and light mode
+        def themes(self) -> dict:
+            """``{name: mode}`` of the themes of the user and of jfshell."""
+            root = Path(self.path_handler.get_root_path())
+            folders = [Path(self.path_handler.get_data_dir()), root]
+            return theme_mode.modes_of(
+                theme_mode.find_themes(f / "resources/themes/css" for f in folders)
+            )
+
+        def current_theme(self) -> str:
+            return self._config_handler.get_root_setting(
+                THEME_KEY + ["default"], DEFAULT_THEME
+            )
+
+        def mode(self) -> str:
+            """``dark`` or ``light``: what the theme in use is."""
+            return self.themes().get(self.current_theme(), theme_mode.DARK)
+
+        def theme_of(self, mode: str) -> str:
+            """The theme that a mode uses."""
+            settings = self._config_handler.get_root_setting(THEME_KEY, {})
+            return theme_mode.theme_for(mode, settings, self.themes())
+
+        def choose_theme(self, mode: str, name: str) -> None:
+            """Sets the theme of a mode; it shows now when that mode is on."""
+            self._config_handler.set_root_setting(THEME_KEY + [mode], name)
+            if self.mode() == mode:
+                self._use_theme(name)
+
+        def set_mode(self, mode: str, tell_desktop: bool = True) -> None:
+            """Turns dark or light on, in the panel and in the applications."""
+            if mode != self.mode():
+                other, name = self.mode(), self.theme_of(mode)
+                if not name:
+                    self.logger.error(f"There is no {mode} theme.")
+                    return
+                # So that switching back finds the theme that was in use.
+                self._config_handler.set_root_setting(
+                    THEME_KEY + [other], self.current_theme()
+                )
+                self._use_theme(name)
+            if tell_desktop and self._desktop is not None:
+                if self._desktop.get_string(SCHEME) != SCHEMES[mode]:
+                    self._desktop.set_string(SCHEME, SCHEMES[mode])
+            for listener in list(self._mode_listeners):
+                listener(mode)
+
+        def add_mode_listener(self, listener) -> None:
+            """Calls ``listener(mode)`` whenever dark or light is turned on."""
+            self._mode_listeners.append(listener)
+
+        def remove_mode_listener(self, listener) -> None:
+            if listener in self._mode_listeners:
+                self._mode_listeners.remove(listener)
+
+        def _use_theme(self, name: str) -> None:
+            self._config_handler.set_root_setting(THEME_KEY + ["default"], name)
+            # Every theme that was loaded, or the last import would win.
+            for path_str in [p for p in self.monitors if THEME_INDICATOR in p]:
+                self.monitors.pop(path_str).cancel()
+                self.manual_css_registry.pop(path_str, None)
+            self._apply_mode_to_widgets()
+            self.generate_styles_css()
+
+        def _apply_mode_to_widgets(self) -> None:
+            """The parts that libadwaita draws follow the theme too."""
+            dark = self.mode() == theme_mode.DARK
+            Adw.StyleManager.get_default().set_color_scheme(
+                Adw.ColorScheme.FORCE_DARK if dark else Adw.ColorScheme.FORCE_LIGHT
+            )
+
+        def _follow_desktop(self) -> None:
+            """When another program changes the preference, the panel follows."""
+            source = Gio.SettingsSchemaSource.get_default()
+            schema = source.lookup(INTERFACE, True) if source else None
+            if schema is None or not schema.has_key(SCHEME):
+                return
+            self._desktop = Gio.Settings.new(INTERFACE)
+            self._desktop.connect(f"changed::{SCHEME}", self._on_desktop_changed)
+            self._desktop.get_string(SCHEME)  # it only reports a key that was read
+
+        def _on_desktop_changed(self, desktop, key) -> None:
+            wanted = desktop.get_string(key)
+            dark = wanted == SCHEMES[theme_mode.DARK]
+            mode = theme_mode.DARK if dark else theme_mode.LIGHT
+            if mode != self.mode():
+                self.set_mode(mode, tell_desktop=False)
 
         def on_disable(self):
             for monitor in self.monitors.values():
@@ -210,10 +308,13 @@ def get_plugin_class():
         def _get_injected_base_css(self):
             font_list = self.setting("font_family")
             font_stack = ", ".join([f"'{f}'" if " " in f else f for f in font_list])
+            # What the quiet panel is toned towards, for a theme that has none.
+            shade = "#FFFFFF" if self.mode() == theme_mode.LIGHT else "#07090a"
 
             return f"""/* INJECTED BASE CONFIGURATION */
 :root {{
   --font-family-default: {font_stack};
+  --panel-shade: {shade};
 
   /* Fallbacks for variables that plugin CSS uses but not every theme defines.
      Themes are imported after this block, so any theme that defines one of

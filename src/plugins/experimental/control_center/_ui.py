@@ -3,6 +3,7 @@ def get_ui_class():
     from typing import Any, List, Dict
     from ._helpers import ControlCenterHelpers
     from . import _values as values
+    from src.shared import theme_mode
 
     class ControlCenterUI:
         """Builds the window: a sidebar of categories and a page of settings.
@@ -19,6 +20,7 @@ def get_ui_class():
             self.adw = Adw
             self._helpers = ControlCenterHelpers(plugin_instance)
             self.parent = self._helpers.parent
+            self._mode_switch = None
 
         # ------------------------------------------------------------------ window
 
@@ -233,24 +235,49 @@ def get_ui_class():
             row.connect("notify::selected", lambda r, _p: on_selected(r))
             return row
 
-        def _create_theme_selector_widget(self) -> Adw.ComboRow:
-            theme_names = self._helpers._get_available_themes()
-            current_theme = (
-                self.parent.config.get("org.jfshell.panel", {})  # pyright: ignore
-                .get("theme", {})
-                .get("default", None)
+        def _on_mode(self, mode: str) -> None:
+            """Dark or light was turned on, maybe by the Home page."""
+            self._mode_switch.set_active(mode == theme_mode.DARK)
+
+        def _create_mode_rows(self) -> List[Gtk.Widget]:
+            """The dark mode switch, and the theme of each mode."""
+            css = self.p.plugins.get("css_generator")
+            if css is None:
+                return []
+            switch = self.adw.SwitchRow(
+                title="Dark mode",
+                subtitle="Also changes the applications that follow the system. "
+                "The Home page has a button for it.",
             )
-            if not current_theme or current_theme not in theme_names:
-                current_theme = theme_names[0] if theme_names else "default"
-            row = self._create_choice_row(
-                "JFShell Theme",
-                "The look of the panel, the dock and the other JFShell windows.",
-                theme_names or ["default"],
-                current_theme,
-                self._helpers._on_theme_selected,
-            )
-            row.add_css_class("control-center-setting-row")
-            return row
+            switch.set_active(css.mode() == theme_mode.DARK)
+
+            def on_switched(row, _pspec) -> None:
+                css.set_mode(theme_mode.DARK if row.get_active() else theme_mode.LIGHT)
+
+            switch.connect("notify::active", on_switched)
+            if self._mode_switch is None:
+                css.add_mode_listener(self._on_mode)
+            self._mode_switch = switch
+            rows: List[Gtk.Widget] = [switch]
+            modes = css.themes()
+            for mode, title in (
+                (theme_mode.DARK, "Dark theme"),
+                (theme_mode.LIGHT, "Light theme"),
+            ):
+                rows.append(
+                    self._create_choice_row(
+                        title,
+                        f"The look of JFShell in {mode} mode.",
+                        [name for name in modes if modes[name] == mode],
+                        css.theme_of(mode),
+                        lambda row, mode=mode: css.choose_theme(
+                            mode, self._helpers.selected_text(row)
+                        ),
+                    )
+                )
+            for row in rows:
+                row.add_css_class("control-center-setting-row")
+            return rows
 
         def _create_gsettings_theme_row(
             self,
@@ -283,7 +310,8 @@ def get_ui_class():
                 description="Choose how JFShell and your GTK applications look. "
                 "Changes apply right away.",
             )
-            group.add(self._create_theme_selector_widget())
+            for row in self._create_mode_rows():
+                group.add(row)
             group.add(
                 self._create_gsettings_theme_row(
                     title="GTK Theme",
