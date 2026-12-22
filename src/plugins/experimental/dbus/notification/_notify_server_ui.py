@@ -22,9 +22,9 @@ def get_plugin_class():
     Returns the UI plugin class.
     """
     import re
-    from src.core.create_panel import get_monitor_info, get_target_monitor
-    from src.core.panel_mode import POPOVER_GAP, is_single_mode
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
+    from src.shared.beside_clock import place_beside_clock
     from ._utils import NotifyUtils
     from ._activate import activate_notification, waits_for_answer
 
@@ -123,20 +123,6 @@ def get_plugin_class():
                 self.logger.error(f"Failed to invoke action {action_id}: {e}")
             self.dismiss_notification(notification.get("id", 0))
 
-        def _place_beside_clock(self, window, box):
-            """Above the single panel, at its right end, like the popovers."""
-            edge = self.layer_shell.Edge
-            self.layer_shell.set_anchor(window, edge.BOTTOM, True)
-            self.layer_shell.set_anchor(window, edge.RIGHT, True)
-            # Inside the window, so that the shadow has room.
-            for side in ("start", "end", "top", "bottom"):
-                getattr(box, f"set_margin_{side}")(POPOVER_GAP)
-            target = get_target_monitor(
-                self.config_handler.config_data, get_monitor_info()
-            )
-            if target and target.get("monitor"):
-                self.layer_shell.set_monitor(window, target["monitor"])
-
         def _place_at_top(self, window, box):
             """At the top; jff centers what is anchored to one edge only."""
             edge = self.layer_shell.Edge
@@ -175,7 +161,9 @@ def get_plugin_class():
             vbox = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=10)
             vbox.add_css_class("notification-box")
             if is_single_mode(self.panel):
-                self._place_beside_clock(window, vbox)
+                place_beside_clock(
+                    self.layer_shell, window, vbox, self.config_handler
+                )
             else:
                 self._place_at_top(window, vbox)
 

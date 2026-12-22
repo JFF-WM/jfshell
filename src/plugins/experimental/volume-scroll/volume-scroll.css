@@ -1,5 +1,9 @@
 /* Floating volume OSD */
 
+window.floating-volume-window {
+  background: transparent;
+}
+
 .floating-volume-widget {
   background-color: var(--color-bg-popover);
   border: 1px solid var(--color-separator-line);

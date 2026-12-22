@@ -22,7 +22,9 @@ def get_plugin_class():
     Returns:
         type: The VolumeScrollPlugin class.
     """
+    from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
+    from src.shared.beside_clock import place_beside_clock
     import pulsectl
     import typing
 
@@ -146,31 +148,19 @@ def get_plugin_class():
             Construct the OSD window using the Layer Shell protocol.
             """
             self.widget = self.gtk.Window()
-            self.widget.add_css_class("floating-volume-widget")
+            self.widget.add_css_class("floating-volume-window")
             self.layer_shell.init_for_window(self.widget)
             self.layer_shell.set_layer(self.widget, self.layer_shell.Layer.TOP)
 
-            for edge in ["TOP", "BOTTOM", "LEFT", "RIGHT"]:
-                if edge in self.default_anchor_edge:
-                    self.layer_shell.set_anchor(
-                        self.widget, getattr(self.layer_shell.Edge, edge), True
-                    )
-
-            self.layer_shell.set_margin(
-                self.widget, self.layer_shell.Edge.LEFT, self.anchor_edge_left
-            )
-            self.layer_shell.set_margin(
-                self.widget, self.layer_shell.Edge.RIGHT, self.anchor_edge_right
-            )
-            self.layer_shell.set_margin(
-                self.widget, self.layer_shell.Edge.TOP, self.anchor_edge_top
-            )
-            self.layer_shell.set_margin(
-                self.widget, self.layer_shell.Edge.BOTTOM, self.anchor_edge_bottom
-            )
-
             container = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
-            container.add_css_class("volume-osd-container")
+            container.add_css_class("floating-volume-widget")
+            # The top is the default edge, which only the classic layout has a panel at.
+            if is_single_mode(self.config_handler) and self.default_anchor_edge == ["TOP"]:
+                place_beside_clock(
+                    self.layer_shell, self.widget, container, self.config_handler
+                )
+            else:
+                self._place_at_edges()
 
             hbox = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=20)
             hbox.set_margin_start(24)
@@ -201,6 +191,27 @@ def get_plugin_class():
             container.append(hbox)
             self.widget.set_child(container)
             self.widget.set_default_size(self.popup_width, 1)
+
+        def _place_at_edges(self) -> None:
+            """Where the ``layout`` settings say."""
+            for edge in ["TOP", "BOTTOM", "LEFT", "RIGHT"]:
+                if edge in self.default_anchor_edge:
+                    self.layer_shell.set_anchor(
+                        self.widget, getattr(self.layer_shell.Edge, edge), True
+                    )
+
+            self.layer_shell.set_margin(
+                self.widget, self.layer_shell.Edge.LEFT, self.anchor_edge_left
+            )
+            self.layer_shell.set_margin(
+                self.widget, self.layer_shell.Edge.RIGHT, self.anchor_edge_right
+            )
+            self.layer_shell.set_margin(
+                self.widget, self.layer_shell.Edge.TOP, self.anchor_edge_top
+            )
+            self.layer_shell.set_margin(
+                self.widget, self.layer_shell.Edge.BOTTOM, self.anchor_edge_bottom
+            )
 
         def show_widget(self) -> None:
             """

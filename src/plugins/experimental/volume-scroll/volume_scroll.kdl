@@ -17,7 +17,7 @@ org.jfshell.plugin.volume_scroll {
                 default {
                     type "list"
                     (list)default "TOP"
-                    hint "Screen edges the volume popup is anchored to."
+                    hint "Screen edges the volume popup is anchored to. With only TOP, the single panel shows it by the clock instead."
                 }
                 top {
                     type "int"
