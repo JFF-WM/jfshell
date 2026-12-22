@@ -17,5 +17,10 @@ org.jfshell.plugin.system_monitor {
             default 420
             hint "Height in pixels the system monitor page grows to before it scrolls."
         }
+        background_history {
+            type "bool"
+            default true
+            hint "Keep measuring the CPU while the page is closed, so its graph is complete when you open it. When off, the graph starts empty each time."
+        }
     }
 }

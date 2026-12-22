@@ -1,50 +1,106 @@
-/* System monitor */
+/* System monitor page of the clock popover. The cards (.calendar-card and the
+   accent one, .calendar-today) come from calendar.css. */
 
-.system-monitor-menubutton {
-  -gtk-icon-size: 20px;
+.system-page .calendar-card.clickable {
+  transition: filter 150ms ease;
 }
 
-.system-monitor-popover.background > contents {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-window-float);
+.system-page .calendar-card.clickable:hover {
+  filter: brightness(1.12);
 }
 
-.system-monitor-popover.background > arrow {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
+.system-cpu {
+  padding: 0;
 }
 
-.system-monitor-vbox {
-  padding: 12px;
-  background: transparent;
+.system-cpu-head {
+  padding: 12px 14px 0 14px;
 }
 
-.system-monitor-listview {
-  background: transparent;
+.system-cpu-title,
+.system-cpu-temp {
+  font-size: 1.05em;
+  font-weight: 600;
 }
 
-.system-monitor-listitem {
-  padding: 4px 8px;
-  border-radius: var(--radius-m);
+.system-cpu-title {
+  opacity: 0.8;
 }
 
-.system-monitor-listitem:hover {
-  background-color: var(--color-bg-button-flat-hover);
+.system-cpu-value {
+  margin: -4px 0 -4px -2px;
+  font-size: 50px;
+  font-weight: 800;
 }
 
-.system-monitor-name-label {
-  color: var(--theme-fg-label-primary);
+.system-cpu-temp {
+  font-size: 1.35em;
 }
 
-.system-monitor-value-label {
-  color: var(--theme-fg-label-secondary);
-  font-size: 11px;
+.system-graph {
+  min-height: 80px;
+  color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 45%,
+    var(--main-text, #ffffff)
+  );
 }
 
-.critical-alert,
-.critical-alert label {
-  color: var(--theme-status-danger);
-  font-weight: var(--font-weight-bold);
+.system-title {
+  font-weight: 600;
+}
+
+.system-value {
+  font-size: 1.9em;
+  font-weight: 700;
+}
+
+.system-percent {
+  font-weight: 600;
+}
+
+.system-value,
+.system-percent,
+.system-cpu-value {
+  font-feature-settings: "tnum";
+}
+
+.system-note {
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+.system-bar > trough,
+.system-bar > trough > progress {
+  min-width: 0;
+  min-height: 6px;
+  border: none;
+  border-radius: 3px;
+}
+
+.system-bar > trough {
+  background-color: alpha(currentColor, 0.18);
+}
+
+.system-bar > trough > progress {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+/* High and critical values */
+.system-page label.warn {
+  color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+  opacity: 1;
+}
+
+.system-page label.critical {
+  color: color-mix(in srgb, #ed4a4a 72%, var(--main-text, #ffffff));
+  opacity: 1;
+}
+
+.system-bar.warn > trough > progress {
+  background-color: #ee9a3a;
+}
+
+.system-bar.critical > trough > progress {
+  background-color: #ed4a4a;
 }
