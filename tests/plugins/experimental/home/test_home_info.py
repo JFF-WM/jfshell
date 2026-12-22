@@ -157,9 +157,3 @@ def test_media_texts():
     )
     assert info.media_texts(_player("Song", "Paused")) == ("Song", "Paused · Artist")
     assert info.media_texts(_player("Song", "Paused", "")) == ("Song", "Paused")
-
-
-def test_location_text():
-    assert info.location_text("São Paulo") == "São Paulo"
-    assert info.location_text("  ") == "Location not set"
-    assert info.location_text("") == "Location not set"

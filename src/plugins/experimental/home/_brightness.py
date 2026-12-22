@@ -59,6 +59,12 @@ def percent_label(percent: Optional[int], kind: Optional[str]) -> str:
     return f"{percent}%"
 
 
+def average_level(levels: list) -> Optional[int]:
+    """Level of the slider for all the displays: the average of the known ones."""
+    known = [level for level in levels if level is not None]
+    return clamp_percent(sum(known) / len(known)) if known else None
+
+
 _CARD_PREFIX = re.compile(r"^card\d+-")
 
 

@@ -5,17 +5,10 @@
    The popover is a CSS child of the panel: the .home-page prefix is what makes
    these rules win over the panel's own ".single-panel button". */
 
-.home-title {
-  font-size: 1.25em;
-  font-weight: bold;
-}
-
 .home-page .home-user-card,
 .home-page .home-brightness,
 .home-page button.home-card,
-.home-page button.home-tile,
-.home-page button.home-header-button,
-.home-page menubutton.home-header-button > button {
+.home-page button.home-tile {
   border: 1px solid alpha(currentColor, 0.1);
   background-color: alpha(currentColor, 0.07);
   background-image: none;
@@ -23,19 +16,9 @@
 }
 
 .home-page button.home-card:hover,
-.home-page button.home-tile:hover,
-.home-page button.home-header-button:hover,
-.home-page menubutton.home-header-button > button:hover {
+.home-page button.home-tile:hover {
   border-color: alpha(currentColor, 0.18);
   background-color: alpha(currentColor, 0.14);
-}
-
-.home-page button.home-header-button,
-.home-page menubutton.home-header-button > button {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: 10px;
 }
 
 .home-page .home-user-card {
@@ -66,21 +49,14 @@
   opacity: 0.8;
 }
 
-.home-media-title,
-.home-clock-date {
+.home-media-title {
   font-size: 0.95em;
   font-weight: 600;
 }
 
-.home-media-subtitle,
-.home-clock-location {
+.home-media-subtitle {
   font-size: 0.85em;
   opacity: 0.7;
-}
-
-.home-clock-time {
-  font-size: 1.7em;
-  font-weight: bold;
 }
 
 /* Quick toggles: a grey icon when off, an accent icon and tint when on. */
@@ -125,11 +101,26 @@
 }
 
 .home-page .home-brightness {
-  padding: 8px 14px;
+  padding: 4px 14px;
   border-radius: 14px;
 }
 
-.home-page button.home-power-entry {
-  padding: 6px 12px;
+.home-brightness-value {
+  font-size: 0.9em;
+  opacity: 0.8;
+  font-feature-settings: "tnum";
+}
+
+.home-page button.home-brightness-toggle {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
   border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.home-page button.home-brightness-toggle:hover {
+  background-color: alpha(currentColor, 0.12);
 }

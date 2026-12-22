@@ -10,18 +10,14 @@ def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.home",
         "name": "Home",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "enabled": True,
         "container": "background",
         "deps": ["css_generator", "calendar"],
         "description": (
-            "Home page of the clock popover: user card, now playing, clock and "
-            "weather location, quick toggles (Wi-Fi, Bluetooth, airplane mode, "
-            "caffeine, night light, power profile), screen "
-            "brightness sliders "
-            "(jff brightness IPC) and buttons for the panel "
-            "settings, the jff compositor settings, the power menu and closing "
-            "the popover."
+            "Home page of the clock popover: user card, now playing, power "
+            "profile, quick toggles (Wi-Fi, Bluetooth, airplane mode, "
+            "caffeine, night light) and screen brightness (jff brightness IPC)."
         ),
     }
 
@@ -47,6 +43,7 @@ def get_plugin_class():
         BACKLIGHT,
         DDC,
         ERROR,
+        average_level,
         clamp_percent,
         parse_reply,
         percent_label,
@@ -55,7 +52,6 @@ def get_plugin_class():
     )
     from ._home_info import (
         PROFILE_ICONS,
-        location_text,
         media_texts,
         next_profile,
         on_off,
@@ -72,11 +68,9 @@ def get_plugin_class():
     from ._radios import airplane_active, enabled_kinds, read_radios
 
     PAGE_ID = "home"
-    WEATHER_ID = "org.jfshell.plugin.weather"
     NOW_PLAYING_PAGE = "now_playing"
-    WEATHER_PAGE = "weather"
     UPTIME_FILE = "/proc/uptime"
-    UPTIME_EVERY_TICKS = 30
+    UPTIME_SECONDS = 30
     TILE_ORDER = (
         "wifi",
         "bluetooth",
@@ -85,6 +79,11 @@ def get_plugin_class():
         "night_light",
         "profile",
     )
+    # Shown beside the player instead of in the grid.
+    TOP_TILE = "profile"
+    # Monitors listed at once when the brightness card is open, more scroll.
+    BRIGHTNESS_ROWS_SHOWN = 3
+    BRIGHTNESS_ROW_HEIGHT = 40
     # rfkill often lives in sbin, which a user's PATH may not include.
     RFKILL = shutil.which("rfkill") or shutil.which("rfkill", path="/usr/sbin:/sbin")
     PR_SET_PDEATHSIG = 1
@@ -124,7 +123,7 @@ def get_plugin_class():
             self.calendar = None
             self._procs = {"caffeine": None, "night_light": None}
             self._dbus = None
-            self._timers = {"clock": 0, "state": 0}
+            self._timers = {"uptime": 0, "state": 0}
             # Brightness: the backend is None until a monitor answered, then
             # BACKLIGHT or DDC, rows are keyed by monitor name (None = no
             # MONITOR argument). See the brightness section.
@@ -141,7 +140,6 @@ def get_plugin_class():
             self.state = {}
             self.tiles = {}
             self._tile_visible = {}
-            self._ticks = 0
             self._state_busy = False
             self._media_busy = False
             self._media_active = False
@@ -165,7 +163,6 @@ def get_plugin_class():
             """Reads the plugin settings, registering their hints and defaults."""
             self.main_icon = self.setting(["main_icon"])
             self.card_background = self.setting(["card_background"])
-            self.clock_24h = self.setting(["clock_24h"])
             self.show_brightness = bool(
                 self.setting(["brightness", "enabled"])
             )
@@ -176,34 +173,28 @@ def get_plugin_class():
                 ),
             )
             self.commands = {
-                "jff_settings": self.setting(["commands", "jff_settings"]),
-                "lock": self.setting(["commands", "lock_screen"]),
-                "logout": self.setting(["commands", "logout"]),
-                "suspend": self.setting(["commands", "suspend"]),
-                "reboot": self.setting(["commands", "reboot"]),
-                "shutdown": self.setting(["commands", "shutdown"]),
                 "caffeine": self.setting(["commands", "caffeine"]),
                 "night_light": self.setting(["commands", "night_light"]),
             }
 
         # ------------------------------------------------------------- build
         def _build_page(self):
-            """Constructs the page: header, user card, media, clock and tiles."""
+            """Constructs the page: user card, media, power profile, tiles, brightness."""
             Gtk = self.gtk
-            self.page_root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            self.page_root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             self.page_root.add_css_class("home-page")
             self.page_root.set_size_request(480, -1)
             for side in ("top", "bottom", "start", "end"):
                 getattr(self.page_root, f"set_margin_{side}")(12)
-            self.page_root.append(self._build_header())
             self.page_root.append(self._build_user_card())
 
+            tiles = self._build_tiles()
             cards = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             cards.set_homogeneous(True)
             cards.append(self._build_media_card())
-            cards.append(self._build_clock_card())
+            cards.append(self.tiles[TOP_TILE]["button"])
             self.page_root.append(cards)
-            self.page_root.append(self._build_tiles())
+            self.page_root.append(tiles)
             if self.show_brightness:
                 self.page_root.append(self._build_brightness_card())
 
@@ -216,29 +207,64 @@ def get_plugin_class():
         #   level    real level (backlight) or our own guess (DDC), or None
         #   serial   bumped by every user move, older replies are ignored
         #   timer    pending debounce source, 0 when none
+        # With several monitors the card shows one slider for all of them; the
+        # arrow opens the list, so the page keeps its size however many there are.
         def _build_brightness_card(self):
             """Card holding the brightness rows, filled once jff answered."""
             Gtk = self.gtk
             self.brightness_card = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL, spacing=6
+                orientation=Gtk.Orientation.VERTICAL, spacing=2
             )
             self.brightness_card.add_css_class("home-card")
             self.brightness_card.add_css_class("home-brightness")
             self.brightness_card.set_visible(False)
+
+            self.brightness_all = self._build_brightness_line(
+                "All displays", "Brightness of every display", self._on_all_moved
+            )
+            self.brightness_arrow = Gtk.Image()
+            self.brightness_toggle = Gtk.Button()
+            self.brightness_toggle.set_child(self.brightness_arrow)
+            self.brightness_toggle.add_css_class("home-brightness-toggle")
+            self.brightness_toggle.set_valign(Gtk.Align.CENTER)
+            self.brightness_toggle.connect(
+                "clicked",
+                lambda *_: self._open_brightness(not self.brightness_list.get_visible()),
+            )
+            self.add_cursor_effect(self.brightness_toggle)
+            self.brightness_all["line"].append(self.brightness_toggle)
+            self.brightness_card.append(self.brightness_all["box"])
+
+            self.brightness_rows_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self.brightness_list = Gtk.ScrolledWindow()
+            self.brightness_list.set_policy(
+                Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+            )
+            self.brightness_list.set_child(self.brightness_rows_box)
+            self.brightness_card.append(self.brightness_list)
+            self._open_brightness(False)
             return self.brightness_card
 
-        def _build_brightness_row(self, monitor):
-            """Label (monitor name), icon, slider (1..100), level and an error line."""
+        def _open_brightness(self, is_open: bool) -> None:
+            """Shows or hides the slider of each monitor. A single one always shows."""
+            several = len(self._brightness_rows) > 1
+            self.brightness_all["box"].set_visible(several)
+            shown = min(len(self._brightness_rows), BRIGHTNESS_ROWS_SHOWN)
+            self.brightness_list.set_min_content_height(shown * BRIGHTNESS_ROW_HEIGHT)
+            self.brightness_list.set_visible(is_open or not several)
+            self.brightness_arrow.set_from_icon_name(
+                "pan-up-symbolic" if is_open else "pan-down-symbolic"
+            )
+            self.brightness_toggle.set_tooltip_text(
+                "Hide the list" if is_open else "Set each display on its own"
+            )
+            self._refresh_all_displays(move=False)
+
+        def _build_brightness_line(self, title, tooltip, on_moved):
+            """Icon, name, slider (1..100), level and an error line."""
             Gtk = self.gtk
-            row = {
-                "monitor": monitor,
-                "kind": None,
-                "level": None,
-                "serial": 0,
-                "timer": 0,
-                "syncing": False,
-            }
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            line.set_size_request(-1, BRIGHTNESS_ROW_HEIGHT)
             icon = Gtk.Image.new_from_icon_name(
                 self.calendar.resolve_icon(
                     ["display-brightness-symbolic", "brightness-display-symbolic"]
@@ -246,37 +272,97 @@ def get_plugin_class():
             )
             icon.set_pixel_size(18)
             line.append(icon)
-            if monitor is not None:
-                name = Gtk.Label(label=short_monitor_name(monitor), xalign=0)
-                name.set_width_chars(8)
-                name.set_tooltip_text(monitor)
+            if title:
+                name = Gtk.Label(label=title, xalign=0)
+                name.set_width_chars(11)
+                name.set_max_width_chars(11)
+                name.set_ellipsize(self.pango.EllipsizeMode.END)
                 name.add_css_class("home-brightness-monitor")
                 line.append(name)
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
             scale.set_draw_value(False)
             scale.set_hexpand(True)
             scale.set_value(100)
-            scale.set_tooltip_text(
-                f"Brightness of {monitor}" if monitor else "Screen brightness"
-            )
+            scale.set_tooltip_text(tooltip)
             scale.add_css_class("home-brightness-scale")
-            scale.connect("value-changed", self._on_brightness_moved, row)
-            value = Gtk.Label(label=percent_label(None, None))
+            line.append(scale)
+            value = Gtk.Label(xalign=1)
             value.set_width_chars(5)
-            value.set_xalign(0)
+            value.set_visible(False)
             value.add_css_class("home-brightness-value")
             line.append(value)
-            line.append(scale)
             error = Gtk.Label(xalign=0)
             error.set_wrap(True)
             error.add_css_class("home-brightness-error")
             error.add_css_class("dim-label")
             error.set_visible(False)
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             box.append(line)
             box.append(error)
-            row.update(box=box, scale=scale, value=value, error=error)
+            row = {
+                "box": box,
+                "line": line,
+                "scale": scale,
+                "value": value,
+                "error": error,
+                "syncing": False,
+            }
+            scale.connect("value-changed", on_moved, row)
             return row
+
+        def _build_brightness_row(self, monitor):
+            """The slider of one monitor with its state."""
+            row = self._build_brightness_line(
+                short_monitor_name(monitor) if monitor else "",
+                f"Brightness of {monitor}" if monitor else "Screen brightness",
+                self._on_brightness_moved,
+            )
+            row.update(monitor=monitor, kind=None, level=None, serial=0, timer=0)
+            return row
+
+        def _show_level(self, row, percent, kind) -> None:
+            """The level beside a slider, nothing while it is unknown."""
+            text = percent_label(percent, kind)
+            row["value"].set_text(text)
+            row["value"].set_visible(bool(text))
+
+        def _place_slider(self, row, percent) -> None:
+            """Moves a slider without treating it as a move of the user."""
+            row["syncing"] = True
+            try:
+                row["scale"].set_value(percent)
+            finally:
+                row["syncing"] = False
+
+        def _refresh_all_displays(self, move: bool = True) -> None:
+            """The slider for every monitor follows the ones of the list."""
+            rows = [
+                r for r in self._brightness_rows.values() if r["scale"].get_sensitive()
+            ]
+            everything = self.brightness_all
+            everything["scale"].set_sensitive(bool(rows))
+            level = average_level([row["level"] for row in rows])
+            if move and level is not None:
+                self._place_slider(everything, level)
+            self._show_level(everything, level, DDC)
+            errors = [
+                f"{short_monitor_name(row['monitor'] or '')}: {row['error'].get_text()}"
+                for row in self._brightness_rows.values()
+                if row["error"].get_text()
+            ]
+            everything["error"].set_text("\n".join(errors))
+            everything["error"].set_visible(bool(errors))
+
+        def _on_all_moved(self, scale, row) -> None:
+            """The slider for every monitor was moved by the user."""
+            if row["syncing"]:
+                return
+            percent = scale.get_value()
+            for monitor_row in self._brightness_rows.values():
+                if monitor_row["scale"].get_sensitive():
+                    self._place_slider(monitor_row, percent)
+                    self._move_brightness(monitor_row, percent)
+            self._refresh_all_displays(move=False)
 
         def _request_brightness(self) -> None:
             """Page opened: list the monitors and read what is cheap to read.
@@ -330,20 +416,18 @@ def get_plugin_class():
                     if row["timer"]:
                         self.glib.source_remove(row["timer"])
                     del self._brightness_rows[monitor]
-            child = self.brightness_card.get_first_child()
-            while child is not None:
-                following = child.get_next_sibling()
-                self.brightness_card.remove(child)
-                child = following
+            while (child := self.brightness_rows_box.get_first_child()) is not None:
+                self.brightness_rows_box.remove(child)
             rows = {}
             for monitor in monitors:
                 row = self._brightness_rows.get(monitor) or self._build_brightness_row(
                     monitor
                 )
                 rows[monitor] = row
-                self.brightness_card.append(row["box"])
+                self.brightness_rows_box.append(row["box"])
             self._brightness_rows = rows
             self.brightness_card.set_visible(bool(rows))
+            self._open_brightness(False)
 
         def _brightness_call(self, row, action: str, percent, serial: int) -> None:
             """Thread: one jff brightness command; the reply goes to the GTK thread."""
@@ -355,32 +439,42 @@ def get_plugin_class():
         def _apply_brightness_reply(self, row, action: str, reply, serial: int) -> None:
             if reply.kind == ERROR:
                 row["error"].set_text(reply.error)
-                row["error"].set_visible(True)
+                # With several monitors the first slider shows the errors of all.
+                row["error"].set_visible(len(self._brightness_rows) == 1)
                 if action == "get":
                     # Nothing to control there (no ddcutil, no DDC/CI answer...).
                     row["scale"].set_sensitive(False)
+                self._refresh_all_displays()
                 return
+            row["error"].set_text("")
             row["error"].set_visible(False)
             row["scale"].set_sensitive(True)
             row["kind"] = reply.kind
             # A move made after this command was sent wins over its answer.
             if reply.kind == BACKLIGHT and serial == row["serial"]:
                 row["level"] = reply.percent
-                row["syncing"] = True
-                try:
-                    row["scale"].set_value(reply.percent)
-                finally:
-                    row["syncing"] = False
-            row["value"].set_text(percent_label(row["level"], row["kind"]))
+                self._place_slider(row, reply.percent)
+            self._show_level(row, row["level"], row["kind"])
+            self._refresh_all_displays(move=not self._brightness_pending())
+
+        def _brightness_pending(self) -> bool:
+            """True while a move is waiting to be sent, so a slider being
+            dragged is left where the user holds it."""
+            return any(row["timer"] for row in self._brightness_rows.values())
 
         def _on_brightness_moved(self, scale, row) -> None:
-            """Slider moved by the user: update at once, send after a pause."""
+            """The slider of one monitor was moved by the user."""
             if row["syncing"]:
                 return
-            row["level"] = clamp_percent(scale.get_value())
+            self._move_brightness(row, scale.get_value())
+            self._refresh_all_displays()
+
+        def _move_brightness(self, row, percent) -> None:
+            """Shows the new level at once and sends it after a pause."""
+            row["level"] = clamp_percent(percent)
             row["serial"] += 1
             kind = row["kind"] or self._brightness_backend or BACKLIGHT
-            row["value"].set_text(percent_label(row["level"], kind))
+            self._show_level(row, row["level"], kind)
             if row["timer"]:
                 self.glib.source_remove(row["timer"])
             row["timer"] = self.glib.timeout_add(
@@ -404,108 +498,12 @@ def get_plugin_class():
                         self._send_brightness(row)
                     row["timer"] = 0
 
-        def _icon_button(self, icons, tooltip, callback):
-            """Flat icon button of the header."""
-            button = self.gtk.Button.new_from_icon_name(
-                self.calendar.resolve_icon(icons)
-            )
-            button.add_css_class("flat")
-            button.add_css_class("home-header-button")
-            button.set_tooltip_text(tooltip)
-            button.connect("clicked", callback)
-            self.add_cursor_effect(button)
-            return button
-
-        def _build_header(self):
-            """Title with the panel and compositor settings, power and close buttons.
-
-            The two settings buttons use different icons and tooltips: a gear
-            for the panel (JFShell) and a display for the compositor (jff).
-            """
-            Gtk = self.gtk
-            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            header.add_css_class("home-header")
-            title = Gtk.Label(label="Home", xalign=0)
-            title.add_css_class("home-title")
-            title.set_hexpand(True)
-            header.append(title)
-            header.append(
-                self._icon_button(
-                    [
-                        "emblem-system-symbolic",
-                        "preferences-system-symbolic",
-                        "settings-configure-symbolic",
-                    ],
-                    "Panel settings (JFShell)",
-                    self._on_settings_clicked,
-                )
-            )
-            if self._command_available("jff_settings"):
-                header.append(
-                    self._icon_button(
-                        [
-                            "preferences-desktop-display-symbolic",
-                            "video-display-symbolic",
-                            "display-symbolic",
-                        ],
-                        "Compositor settings (jff)",
-                        self._on_jff_settings_clicked,
-                    )
-                )
-            header.append(self._build_power_button())
-            header.append(
-                self._icon_button(
-                    ["window-close-symbolic"], "Close", lambda *_: self._close_popover()
-                )
-            )
-            return header
-
-        def _build_power_button(self):
-            """Menu button with the lock, log out, suspend, reboot and shut down entries."""
-            Gtk = self.gtk
-            entries = (
-                ("Lock", "lock", ["system-lock-screen-symbolic", "lock-symbolic"]),
-                ("Log Out", "logout", ["system-log-out-symbolic"]),
-                ("Suspend", "suspend", ["system-suspend-symbolic"]),
-                ("Reboot", "reboot", ["system-reboot-symbolic"]),
-                ("Shut Down", "shutdown", ["system-shutdown-symbolic"]),
-            )
-            self.power_popover = Gtk.Popover()
-            self.power_popover.add_css_class("home-power-popover")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            for label, action, icons in entries:
-                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-                row.append(
-                    Gtk.Image.new_from_icon_name(self.calendar.resolve_icon(icons))
-                )
-                row.append(Gtk.Label(label=label, xalign=0))
-                button = Gtk.Button()
-                button.set_child(row)
-                button.add_css_class("flat")
-                button.add_css_class("home-power-entry")
-                button.connect("clicked", self._on_power_clicked, action)
-                self.add_cursor_effect(button)
-                box.append(button)
-            self.power_popover.set_child(box)
-            menu = Gtk.MenuButton()
-            menu.set_icon_name(
-                self.calendar.resolve_icon(
-                    ["system-shutdown-symbolic", "preferences-system-power-symbolic"]
-                )
-            )
-            menu.set_popover(self.power_popover)
-            menu.set_tooltip_text("Power")
-            menu.set_has_frame(False)
-            menu.add_css_class("home-header-button")
-            self.add_cursor_effect(menu)
-            return menu
-
         def _build_user_card(self):
-            """Card with avatar, user, host, uptime and versions over an optional image."""
+            """Card with avatar, user, host, versions and uptime over an optional image."""
             Gtk = self.gtk
             card = Gtk.Overlay()
             card.add_css_class("home-user-card")
-            card.set_size_request(-1, 104)
+            card.set_size_request(-1, 72)
             card.set_overflow(Gtk.Overflow.HIDDEN)
             picture = Gtk.Picture()
             picture.set_content_fit(Gtk.ContentFit.COVER)
@@ -516,12 +514,12 @@ def get_plugin_class():
                 picture.set_filename(self.os.path.expanduser(self.card_background))
             card.set_child(picture)
 
-            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
             content.set_valign(Gtk.Align.CENTER)
             content.set_margin_start(16)
             content.set_margin_end(16)
             user = self.glib.get_user_name()
-            avatar = self.adw.Avatar.new(64, user, True)
+            avatar = self.adw.Avatar.new(48, user, True)
             face = self.pathlib.Path.home() / ".face"
             if face.is_file():
                 try:
@@ -532,19 +530,19 @@ def get_plugin_class():
                     self.logger.warning(f"Home: could not load {face}: {e}")
             content.append(avatar)
 
-            lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             lines.set_valign(Gtk.Align.CENTER)
-            name = Gtk.Label(label=user, xalign=0)
+            name = Gtk.Label(label=f"{user}@{self.glib.get_host_name()}", xalign=0)
             name.add_css_class("home-user-name")
-            address = Gtk.Label(label=f"{user}@{self.glib.get_host_name()}", xalign=0)
-            self.uptime_label = Gtk.Label(xalign=0)
-            versions = Gtk.Label(
+            details = Gtk.Label(
                 label=f"{self._shell_version()} · {self._compositor_name()}", xalign=0
             )
-            lines.append(name)
-            for label in (address, self.uptime_label, versions):
-                label.add_css_class("home-user-line")
+            self.uptime_label = Gtk.Label(xalign=0)
+            for label in (name, details, self.uptime_label):
+                label.set_ellipsize(self.pango.EllipsizeMode.END)
                 lines.append(label)
+            for label in (details, self.uptime_label):
+                label.add_css_class("home-user-line")
             content.append(lines)
             card.add_overlay(content)
             self._refresh_uptime()
@@ -576,7 +574,7 @@ def get_plugin_class():
                     ["media-optical-symbolic", "multimedia-player-symbolic"]
                 )
             )
-            icon.set_pixel_size(32)
+            icon.set_pixel_size(28)
             icon.add_css_class("home-media-icon")
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             texts.set_valign(Gtk.Align.CENTER)
@@ -595,7 +593,6 @@ def get_plugin_class():
             row.append(texts)
             button = Gtk.Button()
             button.set_child(row)
-            button.set_size_request(-1, 72)
             button.add_css_class("flat")
             button.add_css_class("home-card")
             button.connect("clicked", self._on_media_clicked)
@@ -603,48 +600,8 @@ def get_plugin_class():
             self._apply_media(None)
             return button
 
-        def _build_clock_card(self):
-            """Card with the time, the date and the weather location."""
-            Gtk = self.gtk
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            row.set_valign(Gtk.Align.CENTER)
-            row.set_margin_start(12)
-            row.set_margin_end(12)
-            self.time_label = Gtk.Label(xalign=0)
-            self.time_label.add_css_class("home-clock-time")
-            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            texts.set_valign(Gtk.Align.CENTER)
-            self.date_label = Gtk.Label(xalign=0)
-            self.date_label.add_css_class("home-clock-date")
-            location = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            location.append(
-                Gtk.Image.new_from_icon_name(
-                    self.calendar.resolve_icon(
-                        ["weather-few-clouds-symbolic", "weather-clear-symbolic"]
-                    )
-                )
-            )
-            self.location_label = Gtk.Label(xalign=0)
-            self.location_label.set_ellipsize(self.pango.EllipsizeMode.END)
-            self.location_label.set_max_width_chars(14)
-            self.location_label.add_css_class("home-clock-location")
-            location.append(self.location_label)
-            texts.append(self.date_label)
-            texts.append(location)
-            row.append(self.time_label)
-            row.append(texts)
-            button = Gtk.Button()
-            button.set_child(row)
-            button.set_size_request(-1, 72)
-            button.add_css_class("flat")
-            button.add_css_class("home-card")
-            button.connect("clicked", self._on_clock_clicked)
-            self.add_cursor_effect(button)
-            self._refresh_clock()
-            return button
-
         def _build_tiles(self):
-            """Two column grid of quick toggles."""
+            """Two column grid of quick toggles. The power profile stays out of it."""
             Gtk = self.gtk
             self.tile_grid = Gtk.Grid()
             self.tile_grid.set_row_spacing(8)
@@ -784,11 +741,13 @@ def get_plugin_class():
                     changed = True
             if not changed and self.tile_grid.get_first_child() is not None:
                 return
-            for key in TILE_ORDER:
+            self.tiles[TOP_TILE]["button"].set_visible(self._tile_visible[TOP_TILE])
+            grid_tiles = [key for key in TILE_ORDER if key != TOP_TILE]
+            for key in grid_tiles:
                 button = self.tiles[key]["button"]
                 if button.get_parent() is self.tile_grid:
                     self.tile_grid.remove(button)
-            shown = [key for key in TILE_ORDER if self._tile_visible[key]]
+            shown = [key for key in grid_tiles if self._tile_visible[key]]
             for position, key in enumerate(shown):
                 # The last one of an odd number fills its row.
                 alone = position % 2 == 0 and position == len(shown) - 1
@@ -803,13 +762,13 @@ def get_plugin_class():
         # ------------------------------------------------------ page hooks
         def _on_page_show(self) -> None:
             """Page visible: refresh everything and keep the page live."""
-            self._ticks = 0
-            self._refresh_clock()
             self._refresh_uptime()
             self._request_state()
             self._request_brightness()
-            if not self._timers["clock"]:
-                self._timers["clock"] = self.glib.timeout_add_seconds(1, self._on_tick)
+            if not self._timers["uptime"]:
+                self._timers["uptime"] = self.glib.timeout_add_seconds(
+                    UPTIME_SECONDS, self._on_uptime_tick
+                )
             if not self._timers["state"]:
                 self._timers["state"] = self.glib.timeout_add_seconds(
                     self.refresh_seconds, self._on_state_tick
@@ -820,6 +779,8 @@ def get_plugin_class():
             its debounce is sent now instead of being dropped."""
             self._flush_brightness(send=True)
             self._stop_timers()
+            if self.show_brightness:
+                self._open_brightness(False)
 
         def _stop_timers(self) -> None:
             for name, source in self._timers.items():
@@ -827,11 +788,8 @@ def get_plugin_class():
                     self.glib.source_remove(source)
                     self._timers[name] = 0
 
-        def _on_tick(self) -> bool:
-            self._ticks += 1
-            self._refresh_clock()
-            if self._ticks % UPTIME_EVERY_TICKS == 0:
-                self._refresh_uptime()
+        def _on_uptime_tick(self) -> bool:
+            self._refresh_uptime()
             return True
 
         def _on_state_tick(self) -> bool:
@@ -839,18 +797,6 @@ def get_plugin_class():
             return True
 
         # ---------------------------------------------------------- refresh
-        def _refresh_clock(self) -> None:
-            """Time, date and weather location."""
-            now = self.glib.DateTime.new_now_local()
-            time_format = "%H:%M" if self.clock_24h else "%I:%M %p"
-            self.time_label.set_label(now.format(time_format) or "")
-            self.date_label.set_label(now.format("%A, %x") or "")
-            self.location_label.set_label(
-                location_text(
-                    self.get_root_setting([WEATHER_ID, "location", "name"], "")
-                )
-            )
-
         def _refresh_uptime(self) -> None:
             """Uptime row of the user card."""
             try:
@@ -960,48 +906,10 @@ def get_plugin_class():
             self.media_subtitle.set_label(subtitle)
 
         # ---------------------------------------------------------- actions
-        def _close_popover(self) -> None:
-            """Closes the clock popover that hosts the page."""
-            popover = getattr(self.calendar, "popover_calendar", None)
-            if popover:
-                popover.popdown()
-
-        def _on_settings_clicked(self, *_) -> None:
-            """Opens the panel settings (the Control Center window)."""
-            control_center = self.plugins.get("control_center")
-            if control_center is None:
-                self.logger.error("Control Center plugin is not loaded.")
-                return
-            self._close_popover()
-            control_center.do_activate()
-
-        def _on_jff_settings_clicked(self, *_) -> None:
-            """Opens jff-settings, the control center of the jff compositor."""
-            self._close_popover()
-            try:
-                self.subprocess.Popen(
-                    shlex.split(self.commands["jff_settings"]), start_new_session=True
-                )
-            except (OSError, ValueError) as e:
-                self.logger.error(f"Home: jff settings failed: {e}")
-
-        def _on_power_clicked(self, _button, action: str) -> None:
-            """Runs the command of a power menu entry."""
-            self.power_popover.popdown()
-            self._close_popover()
-            try:
-                self.subprocess.Popen(shlex.split(self.commands[action]))
-            except (OSError, ValueError) as e:
-                self.logger.error(f"Home: {action} failed: {e}")
-
         def _on_media_clicked(self, *_) -> None:
             """Opens the media page when a player is active."""
             if self._media_active:
                 self.calendar.show_page(NOW_PLAYING_PAGE)
-
-        def _on_clock_clicked(self, *_) -> None:
-            """Opens the weather page."""
-            self.calendar.show_page(WEATHER_PAGE)
 
         def _run_then_refresh(self, args: list[str]) -> None:
             """Thread: runs a command, then checks the state again."""

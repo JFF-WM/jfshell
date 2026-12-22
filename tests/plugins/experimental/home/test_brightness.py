@@ -80,3 +80,9 @@ def test_slider_monitors():
     # A backlight ignores MONITOR: one slider for the panel.
     assert br.slider_monitors(br.BACKLIGHT, names) == [None]
     assert br.slider_monitors(br.DDC, []) == [None]
+
+
+def test_average_level():
+    assert br.average_level([]) is None
+    assert br.average_level([None, None]) is None
+    assert br.average_level([40, None, 60]) == 50

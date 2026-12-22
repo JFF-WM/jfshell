@@ -147,8 +147,3 @@ def media_texts(player: Optional[dict]) -> tuple[str, str]:
     if (player.get("status") or "").strip().lower() == "paused":
         return title, f"Paused · {artist}" if artist else "Paused"
     return title, artist or "Playing"
-
-
-def location_text(name: str) -> str:
-    """Location row of the clock card."""
-    return (name or "").strip() or "Location not set"
