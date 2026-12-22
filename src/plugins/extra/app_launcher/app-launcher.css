@@ -229,19 +229,6 @@
   border-top: 1px solid alpha(currentColor, 0.12);
 }
 
-.launcher-user {
-  min-width: 34px;
-  min-height: 34px;
-  border-radius: 17px;
-  background-color: color-mix(
-    in srgb,
-    var(--theme-status-accent, #3584e4) 74%,
-    #0c2a55
-  );
-  color: #ffffff;
-  font-weight: 700;
-}
-
 .launcher-user-name {
   margin-left: 6px;
   font-weight: 600;

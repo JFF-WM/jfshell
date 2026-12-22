@@ -38,6 +38,7 @@ def get_plugin_class():
     from dbus_fast.aio import MessageBus
 
     from src.plugins.core._base import BasePlugin
+    from src.shared import user_picture
     from src.shared.dbus_helpers import DbusHelpers
     from ._brightness import (
         BACKLIGHT,
@@ -520,14 +521,7 @@ def get_plugin_class():
             content.set_margin_end(16)
             user = self.glib.get_user_name()
             avatar = self.adw.Avatar.new(48, user, True)
-            face = self.pathlib.Path.home() / ".face"
-            if face.is_file():
-                try:
-                    avatar.set_custom_image(
-                        self.gdk.Texture.new_from_filename(str(face))
-                    )
-                except self.glib.Error as e:
-                    self.logger.warning(f"Home: could not load {face}: {e}")
+            user_picture.show_on(avatar)
             content.append(avatar)
 
             lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

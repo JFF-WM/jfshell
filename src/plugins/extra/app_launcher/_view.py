@@ -4,7 +4,9 @@ import os
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
+
+from src.shared import user_picture
 
 from ._apps import ago_text
 
@@ -326,10 +328,10 @@ class LauncherView(Gtk.Box):
         footer = _box(spacing=6)
         footer.add_css_class("launcher-footer")
         user = GLib.get_user_name()
-        circle = Gtk.Label(label=user[:1].upper())
-        circle.add_css_class("launcher-user")
-        circle.set_valign(Gtk.Align.CENTER)
-        footer.append(circle)
+        avatar = Adw.Avatar.new(40, user, True)
+        avatar.set_valign(Gtk.Align.CENTER)
+        user_picture.show_on(avatar)
+        footer.append(avatar)
         name = _label(user, "launcher-user-name")
         name.set_hexpand(True)
         footer.append(name)
