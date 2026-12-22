@@ -141,20 +141,34 @@ class DockTaskbarPreview:
         """A texture of one window, or None. Runs on a worker thread.
 
         The picture is decoded into memory and its file is deleted right away,
-        so no PNG outlives the frame it carries (also when the preview was
+        so no picture outlives the frame it carries (also when the preview was
         closed while the request was running).
         """
-        from gi.repository import Gdk
+        from gi.repository import Gdk, GLib
 
         cfg = self.plugin.config
         thumb = self.plugin.ipc.get_window_thumbnail(
             view_id,
             max(1, int(cfg.preview_width * scale)),
             max(1, int(cfg.preview_height * scale)),
+            raw=True,
         )
         if not thumb:
             return None
         try:
+            if thumb["format"] == "rgba":
+                with open(thumb["path"], "rb") as file:
+                    pixels = file.read()
+                width, height = thumb["width"], thumb["height"]
+                if len(pixels) != width * height * 4:
+                    return None
+                return Gdk.MemoryTexture.new(
+                    width,
+                    height,
+                    Gdk.MemoryFormat.R8G8B8A8_PREMULTIPLIED,
+                    GLib.Bytes.new(pixels),
+                    width * 4,
+                )
             return Gdk.Texture.new_from_filename(thumb["path"])
         except Exception:
             return None

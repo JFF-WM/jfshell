@@ -229,6 +229,9 @@ def handle_ipc_error(func):
 
 @apply_type_checked
 class IPC:
+    # Whether this jff knows ``window-thumbnail ... raw``, until it says it does not.
+    _raw_thumbnails = True
+
     def __init__(self):
         self.is_connected_flag = False
         self.socket_path = _jff_socket_path()
@@ -325,22 +328,39 @@ class IPC:
 
     @handle_ipc_error
     def get_window_thumbnail(
-        self, window_id: int, max_width: int = 320, max_height: int = 200
+        self,
+        window_id: int,
+        max_width: int = 320,
+        max_height: int = 200,
+        raw: bool = False,
     ) -> Optional[Dict[str, Any]]:
-        """Ask jff for a small PNG of a window (``window-thumbnail``).
+        """Ask jff for a small picture of a window (``window-thumbnail``).
 
-        Returns ``{"path", "width", "height"}``, or None when jff has no such
-        command (an older jff) or cannot draw the window right now.
+        Args:
+            raw: Ask for bare pixels (premultiplied RGBA) instead of a PNG, which is
+                much less work for both sides. An older jff still gives a PNG.
+
+        Returns ``{"path", "width", "height", "format"}`` with a format of ``png`` or
+        ``rgba``, or None when jff has no such command (an older jff) or cannot draw
+        the window right now.
         """
-        r = jff_msg(
-            f"window-thumbnail {int(window_id)} {int(max_width)} {int(max_height)}"
-        )
+        command = f"window-thumbnail {int(window_id)} {int(max_width)} {int(max_height)}"
+        r: Dict[str, Any] = {}
+        if raw and self._raw_thumbnails:
+            r = jff_msg(command + " raw")
+            # What a jff without the word says; a window it can't draw is another error.
+            error = str(r.get("error") or "")
+            if not r.get("ok") and ("raw" in error or "optionally" in error):
+                self._raw_thumbnails = False
+        if not raw or not self._raw_thumbnails:
+            r = jff_msg(command)
         if not r.get("ok") or not r.get("path"):
             return None
         return {
             "path": r["path"],
             "width": int(r.get("width", 0)),
             "height": int(r.get("height", 0)),
+            "format": r.get("format") or "png",
         }
 
     @handle_ipc_error
