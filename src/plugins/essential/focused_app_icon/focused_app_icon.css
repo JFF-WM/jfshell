@@ -1,7 +1,0 @@
-/* Focused app name (focused_app_icon plugin). Overridable from custom.css. */
-
-.focused-app-name {
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-}

@@ -23,7 +23,6 @@ _CATEGORIES = {
     "desktop": "device-desktop",
     "dock_taskbar": "layout-bottombar",
     "dockbar": "layout-bottombar",
-    "focused_app_icon": "app-window",
     "folders": "folder",
     "global_menu": "world",
     "global_shortcuts": "keyboard",
@@ -54,6 +53,7 @@ _CATEGORIES = {
     "universal_update": "download",
     "volume_scroll": "mouse",
     "weather": "cloud",
+    "window_title": "app-window",
 }
 
 # for plugins not listed above, by a word of their name

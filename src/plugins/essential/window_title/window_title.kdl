@@ -1,0 +1,31 @@
+// Settings of window_title: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.window_title {
+    description "The icon and title of the focused window, at the left of the panel."
+    settings {
+        text {
+            type "string"
+            default "title"
+            (list)options "title" "app"
+            hint "What to show: 'title' is the title of the window, 'app' is the name of its app."
+        }
+        show_icon {
+            type "bool"
+            default true
+            hint "Show the icon of the app before the text."
+        }
+        icon_size {
+            type "int"
+            default 20
+            min 12
+            max 64
+            hint "Size of the icon in pixels."
+        }
+        max_name_chars {
+            type "int"
+            default 40
+            min 4
+            hint "Longest text shown, in characters; a longer one ends in '…'."
+        }
+    }
+}

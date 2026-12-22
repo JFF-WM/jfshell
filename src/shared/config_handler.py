@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Dict, Tuple, Union
 from gi.repository import Gio  # pyright: ignore
 from src.shared import config_template, kdl_config
+from src.shared.renamed_plugins import apply_renames
 
 
 class _ConfigState:
@@ -231,11 +232,15 @@ class ConfigHandler:
                 )
                 config_from_file = {}
         self._load_successful = load_succeeded
+        renamed = apply_renames(config_from_file)
         self._recursive_merge(config_from_file, self.default_config_stripped)
         self.config_data = config_from_file
         self._cached_config = config_from_file
         if file_must_be_created:
             self.logger.info("Writing default configuration to new file.")
+            self.save_config()
+        elif renamed:
+            self.logger.info("Moved the settings of renamed plugins.")
             self.save_config()
         self.logger.debug("Configuration loaded and synchronized.")
         return self.config_data
