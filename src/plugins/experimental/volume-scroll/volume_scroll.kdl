@@ -1,0 +1,52 @@
+// Settings of volume_scroll: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.volume_scroll {
+    settings {
+        popup_timeout {
+            type "int"
+            default 1
+            hint "The duration in seconds the OSD remains visible."
+        }
+        max_volume {
+            type "int"
+            default 150
+            hint "The maximum volume percentage allowed. Must be > 100."
+        }
+        layout {
+            anchor_edge {
+                default {
+                    type "list"
+                    (list)default "TOP"
+                    hint "Screen edges the volume popup is anchored to."
+                }
+                top {
+                    type "int"
+                    default 0
+                    hint "Margin from the top edge, in pixels."
+                }
+                bottom {
+                    type "int"
+                    default 0
+                    hint "Margin from the bottom edge, in pixels."
+                }
+                left {
+                    type "int"
+                    default 0
+                    hint "Margin from the left edge, in pixels."
+                }
+                right {
+                    type "int"
+                    default 0
+                    hint "Margin from the right edge, in pixels."
+                }
+            }
+            popup_size {
+                width {
+                    type "int"
+                    default 400
+                    hint "Width of the volume popup, in pixels."
+                }
+            }
+        }
+    }
+}

@@ -51,32 +51,16 @@ def get_plugin_class():
             self.clock_box = None
             self.clock_label = None
             self.update_timeout_id = None
-            self.add_hint(
-                ["Configuration for the Clock plugin display."],
-                None,
-            )
             self.date_format = None
             self.font_px = 0
             if is_single_mode(panel_instance):
                 metrics = single_panel_metrics(panel_instance.config_handler)
                 self.font_px = clock_font_px(metrics["button_height"])
                 # The single panel is short, so the date goes below the time.
-                self.time_format = self.get_plugin_setting_add_hint(
-                    ["single_time_format"],
-                    "%H:%M",
-                    "The strftime format of the first line of the clock. Example: %H:%M",
-                )
-                self.date_format = self.get_plugin_setting_add_hint(
-                    ["single_date_format"],
-                    "%d %b",
-                    "The strftime format of the line below the time; empty for none. Example: %a, %d %b",
-                )
+                self.time_format = self.setting(["single_time_format"])
+                self.date_format = self.setting(["single_date_format"])
             else:
-                self.time_format = self.get_plugin_setting_add_hint(
-                    ["format"],
-                    "%d %b %H:%M",
-                    "The datetime format string (strftime) used to display the time. Example: %A, %B %d, %Y",
-                )
+                self.time_format = self.setting(["format"])
 
         def on_start(self):
             self.create_clock_widget()

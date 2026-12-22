@@ -39,10 +39,8 @@ def get_plugin_class():
             """
             LIFECYCLE: Logic using verified setting methods from _base.py.
             """
-            # get_plugin_setting_add_hint: Registers Control Center hint and fetches value
-            self.prefix = self.get_plugin_setting_add_hint(
-                ["ui", "label_prefix"], "Total", "Text shown before the counter"
-            )
+            # setting: a value declared in example_settings.kdl (type, default, hint)
+            self.prefix = self.setting(["ui", "label_prefix"])
 
             # get_plugin_setting: Standard fetch for plugin-scoped keys
             self.counter = self.get_plugin_setting("data/current", 0)

@@ -1,0 +1,18 @@
+// Settings of hide_panels: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.hide_panels {
+    settings {
+        panels {
+            hide_top_panel {
+                type "bool"
+                default false
+                hint "Sink the top panel into the background and release screen space."
+            }
+            hide_bottom_panel {
+                type "bool"
+                default false
+                hint "Sink the bottom panel into the background and release screen space."
+            }
+        }
+    }
+}

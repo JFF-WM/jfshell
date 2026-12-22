@@ -1,0 +1,11 @@
+// Settings of on_output_connect: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.on_output_connect {
+    settings {
+        debounce_delay_ms {
+            type "int"
+            default 150
+            hint "Delay (ms) before moving the panel after an output change."
+        }
+    }
+}

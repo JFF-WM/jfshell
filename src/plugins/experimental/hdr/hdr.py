@@ -44,27 +44,10 @@ def get_plugin_class():
             self._restore_done = False
             self.client = HdrClient(jff_msg)
 
-            self.add_hint(["Settings of the HDR page in the clock popover."], None)
-            icon = self.get_plugin_setting_add_hint(
-                ["icon"],
-                "video-display-symbolic",
-                "Icon name of the HDR button in the popover's sidebar.",
-            )
-            peak_max = self.get_plugin_setting_add_hint(
-                ["peak_max"],
-                4000,
-                "Upper end of the peak brightness slider, in nits (100 to 10000).",
-            )
-            max_height = self.get_plugin_setting_add_hint(
-                ["max_height"],
-                420,
-                "Height in pixels the settings list grows to before it scrolls.",
-            )
-            self.refresh_seconds = self.get_plugin_setting_add_hint(
-                ["refresh_seconds"],
-                2,
-                "How often the page re-reads the monitor while it is open, in seconds.",
-            )
+            icon = self.setting(["icon"])
+            peak_max = self.setting(["peak_max"])
+            max_height = self.setting(["max_height"])
+            self.refresh_seconds = self.setting(["refresh_seconds"])
             self.restore_on_start = bool(self.get_plugin_setting(RESTORE_KEY, True))
 
             if "calendar" not in self.plugins:

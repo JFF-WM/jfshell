@@ -29,11 +29,6 @@ def get_plugin_class():
             self.plugins["css_generator"].install_css("monitor-devices.css")
 
             # Register settings for Control Center
-            self.get_plugin_setting_add_hint(
-                "behavior/auto_open",
-                False,
-                "Automatically open file manager when a device is mounted",
-            )
 
             # GTK4 MenuButton
             self.button = Gtk.MenuButton()
@@ -76,7 +71,7 @@ def get_plugin_class():
                         self.button.set_visible(True)
                         self._rebuild_ui()
 
-                        if self.get_plugin_setting("behavior/auto_open"):
+                        if self.setting("behavior/auto_open"):
                             subprocess.Popen(["xdg-open", str(mount_path)])
 
                     self.notify_send(

@@ -30,11 +30,7 @@ def get_plugin_class():
         DEFAULT_LATITUDE,
         DEFAULT_LOCATION_NAME,
         DEFAULT_LONGITUDE,
-        DEFAULT_REFRESH_MINUTES,
-        DEFAULT_USER_AGENT,
-        MAX_HOURS_SHOWN,
         MAX_REFRESH_MINUTES,
-        MIN_HOURS_SHOWN,
         MIN_REFRESH_MINUTES,
         PRECIPITATION_UNITS,
         TEMPERATURE_UNITS,
@@ -140,55 +136,18 @@ def get_plugin_class():
             )
             latitude, longitude = legacy or (DEFAULT_LATITUDE, DEFAULT_LONGITUDE)
             name = "" if legacy else DEFAULT_LOCATION_NAME
-            setting = self.get_plugin_setting_add_hint
             raw = {
-                "location_name": setting(
-                    ["location", "name"],
-                    name,
-                    "Name shown in the weather header. Filled in by the city search on the weather page.",
-                ),
-                "latitude": setting(
-                    ["location", "latitude"],
-                    latitude,
-                    "Latitude in decimal degrees, -90 to 90. Example: -23.5505",
-                ),
-                "longitude": setting(
-                    ["location", "longitude"],
-                    longitude,
-                    "Longitude in decimal degrees, -180 to 180. Example: -46.6333",
-                ),
-                "altitude": setting(
-                    ["location", "altitude"],
-                    "",
-                    "Optional altitude in metres. Improves the temperature in hilly terrain. Leave empty to let MET Norway use its own terrain model.",
-                ),
-                "temperature_unit": setting(
-                    ["units", "temperature"], "celsius", "celsius or fahrenheit"
-                ),
-                "wind_unit": setting(
-                    ["units", "wind"], "m/s", "Wind speed unit: m/s, km/h, mph or kn"
-                ),
-                "precipitation_unit": setting(
-                    ["units", "precipitation"], "mm", "Rain amount unit: mm or in"
-                ),
-                "refresh_minutes": setting(
-                    ["refresh_minutes"],
-                    DEFAULT_REFRESH_MINUTES,
-                    f"Minutes between forecast updates ({MIN_REFRESH_MINUTES} to {MAX_REFRESH_MINUTES}). MET Norway asks clients not to poll more often.",
-                ),
-                "hours_shown": setting(
-                    ["hours_shown"],
-                    12,
-                    f"Number of hourly slots in the forecast strip ({MIN_HOURS_SHOWN} to {MAX_HOURS_SHOWN}).",
-                ),
-                "clock_24h": setting(
-                    ["clock_24h"], True, "Show times in 24-hour format."
-                ),
-                "user_agent": setting(
-                    ["user_agent"],
-                    DEFAULT_USER_AGENT,
-                    "Sent to MET Norway, whose terms require a User-Agent that identifies the app and a contact (URL or email). Put your own here if you fork the plugin.",
-                ),
+                "location_name": self.setting(["location", "name"], name),
+                "latitude": self.setting(["location", "latitude"], latitude),
+                "longitude": self.setting(["location", "longitude"], longitude),
+                "altitude": self.setting(["location", "altitude"]),
+                "temperature_unit": self.setting(["units", "temperature"]),
+                "wind_unit": self.setting(["units", "wind"]),
+                "precipitation_unit": self.setting(["units", "precipitation"]),
+                "refresh_minutes": self.setting(["refresh_minutes"]),
+                "hours_shown": self.setting(["hours_shown"]),
+                "clock_24h": self.setting(["clock_24h"]),
+                "user_agent": self.setting(["user_agent"]),
             }
             return build_settings(raw)
 

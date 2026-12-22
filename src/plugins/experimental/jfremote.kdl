@@ -1,0 +1,46 @@
+// Settings of jfremote: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.jfremote {
+    settings {
+        admin_port {
+            type "int"
+            default 5001
+            hint "Fallback local jfremote admin HTTP port (auto-read from admin.json)"
+        }
+        state_dir {
+            type "string"
+            hint "jfremote state directory containing admin.json"
+        }
+        pair_host {
+            type "string"
+            default ""
+            hint "Optional PC LAN IP override put into generated pairing QR codes"
+        }
+        refresh_interval {
+            type "int"
+            default 3
+            hint "Background refresh interval in seconds (0 to disable)"
+        }
+        notifications {
+            on_connect {
+                type "bool"
+                default true
+                hint "Show a desktop notification when a phone connects or disconnects"
+            }
+        }
+        dialog_width {
+            type "int"
+            default 940
+            hint "The width (in pixels) of the JFRemote dialog."
+        }
+        dialog_height {
+            type "int"
+            default 640
+            hint "The height (in pixels) of the JFRemote dialog."
+        }
+        main_icon {
+            type "string"
+            hint "Panel button icon name for JFRemote"
+        }
+    }
+}

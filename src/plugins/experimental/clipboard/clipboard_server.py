@@ -68,9 +68,7 @@ def get_plugin_class():
             os.makedirs(self.assets_path, exist_ok=True)
 
         def on_start(self):
-            self.max_items = self.get_plugin_setting_add_hint(
-                "server/max_items", 100, "Max history size"
-            )
+            self.max_items = self.setting("server/max_items")
             verify_db(self._panel_instance)
 
         async def start(self):

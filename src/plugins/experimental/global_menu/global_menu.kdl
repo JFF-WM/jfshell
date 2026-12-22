@@ -1,0 +1,11 @@
+// Settings of global_menu: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.global_menu {
+    settings {
+        mode {
+            type "string"
+            default "auto"
+            hint "How the menu bar is shown: 'auto' collapses it into a single Menu button when it does not fit the panel (always, in single panel mode), 'full' always shows every entry, 'compact' always shows the Menu button."
+        }
+    }
+}

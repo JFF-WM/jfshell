@@ -42,11 +42,7 @@ def get_plugin_class():
             self.overview_output = None
             self._mirror_host = None
             self.event_mgr = self.plugins.get("event_manager")
-            enabled = self.get_plugin_setting_add_hint(
-                ["enabled"],
-                True,
-                "Hide every non-exclusive panel unless the overview is open.",
-            )
+            enabled = self.setting(["enabled"])
             if not enabled or not self.event_mgr:
                 return
             self.event_mgr.subscribe_to_event(

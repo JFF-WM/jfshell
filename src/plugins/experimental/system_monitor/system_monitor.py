@@ -135,28 +135,12 @@ def get_plugin_class():
 
             self.create_gesture = self.plugins["gestures_setup"].create_gesture
 
-            self.main_icon = self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                "system-monitor-app-symbolic",
-                "The default icon name for the system monitor plugin.",
-            )
+            self.main_icon = self.setting(["main_icon"])
 
-            self.fallback_main_icons = self.get_plugin_setting_add_hint(
-                ["fallback_main_icons"],
-                [
-                    "utilities-system-monitor-symbolic",
-                    "com.github.stsdc.monitor-symbolic",
-                    "org.gnome.Settings-device-diagnostics-symbolic",
-                ],
-                "A prioritized list of fallback icons to use if the main icon is not found.",
-            )
+            self.fallback_main_icons = self.setting(["fallback_main_icons"])
 
             self.max_height = int(
-                self.get_plugin_setting_add_hint(
-                    ["max_height"],
-                    420,
-                    "Height in pixels the system monitor page grows to before it scrolls.",
-                )
+                self.setting(["max_height"])
             )
             if "calendar" not in self.plugins:
                 self.logger.error(

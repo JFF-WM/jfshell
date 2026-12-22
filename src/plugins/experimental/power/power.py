@@ -77,46 +77,24 @@ def get_plugin_class():
             self.poll()
 
         def read_settings(self):
-            setting = self.get_plugin_setting_add_hint
-            self.add_hint(["Settings of the Power page and battery indicator."], None)
             self.poll_seconds = max(
                 2,
-                int(setting(["poll_seconds"], 15, "Seconds between battery reads.")),
+                int(self.setting(["poll_seconds"])),
             )
             self.low_percent = int(
-                setting(
-                    ["notifications", "low_percent"],
-                    20,
-                    "Battery level that sends a low battery notification. 0 disables it.",
-                )
+                self.setting(["notifications", "low_percent"])
             )
             self.critical_percent = int(
-                setting(
-                    ["notifications", "critical_percent"],
-                    10,
-                    "Battery level that sends a critical notification. 0 disables it.",
-                )
+                self.setting(["notifications", "critical_percent"])
             )
             self.auto_profile = bool(
-                setting(
-                    ["auto_profile", "enabled"],
-                    False,
-                    "Switch the power profile when the charger is plugged or unplugged.",
-                )
+                self.setting(["auto_profile", "enabled"])
             )
             self.profile_on_battery = str(
-                setting(
-                    ["auto_profile", "on_battery"],
-                    "power-saver",
-                    "Profile used on battery: power-saver, balanced or performance.",
-                )
+                self.setting(["auto_profile", "on_battery"])
             )
             self.profile_on_ac = str(
-                setting(
-                    ["auto_profile", "on_ac"],
-                    "balanced",
-                    "Profile used while plugged in: power-saver, balanced or performance.",
-                )
+                self.setting(["auto_profile", "on_ac"])
             )
 
         def add_power_page(self):

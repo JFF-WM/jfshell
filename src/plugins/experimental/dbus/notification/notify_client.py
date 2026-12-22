@@ -42,47 +42,12 @@ def get_plugin_class():
             self.show_messages = None
             self.cached_notifications = []
 
-            self.add_hint(
-                [
-                    "Configuration for the Notification Client plugin, managing the history and UI."
-                ],
-                None,
-            )
-            self.max_notifications = self.get_plugin_setting_add_hint(
-                ["max_notifications"],
-                100,
-                "The maximum number of recent notifications to display in the popover history.",
-            )
-            self.get_plugin_setting_add_hint(
-                ["server_timeout"],
-                10,
-                "The timeout (in seconds) before a new notification disappears (server-side setting).",
-            )
-            self.list_width = self.get_plugin_setting_add_hint(
-                ["list_width"],
-                300,
-                "Fixed width (in pixels) of the notification list in the clock popover; long text wraps.",
-            )
-            self.list_height = self.get_plugin_setting_add_hint(
-                ["list_height"],
-                270,
-                "Fixed height (in pixels) of the notification list in the clock popover, about 3 notifications; the rest scroll.",
-            )
-            self.body_max_width_chars = self.get_plugin_setting_add_hint(
-                ["body_max_width_chars"],
-                30,
-                "The maximum character width for the notification body text before it wraps in the popover.",
-            )
-            self.notification_icon_size = self.get_plugin_setting_add_hint(
-                ["notification_icon_size"],
-                40,
-                "The size (in pixels) for the application icon displayed in a notification box.",
-            )
-            self.show_messages = self.get_plugin_setting_add_hint(
-                ["show_messages"],
-                True,
-                "If True, the server shows messages; False enables Do Not Disturb mode (server-side setting).",
-            )
+            self.max_notifications = self.setting(["max_notifications"])
+            self.list_width = self.setting(["list_width"])
+            self.list_height = self.setting(["list_height"])
+            self.body_max_width_chars = self.setting(["body_max_width_chars"])
+            self.notification_icon_size = self.setting(["notification_icon_size"])
+            self.show_messages = self.setting(["show_messages"])
             self.notification_on_popover = {}
             # Sidebar button of the page in the clock popover (set by init_page).
             # notify_watcher shows and hides it.
@@ -118,10 +83,6 @@ def get_plugin_class():
             state: False means DND is OFF (Show messages)
             """
             new_show_messages = not state
-            self.get_plugin_setting(
-                ["show_messages"],
-                new_show_messages,
-            )
             self.set_plugin_setting(["show_messages"], new_show_messages)
 
             self.show_messages = new_show_messages

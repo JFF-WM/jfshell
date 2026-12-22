@@ -59,11 +59,7 @@ def get_plugin_class():
             try:
                 chars = int(
                     float(
-                        self.get_plugin_setting_add_hint(
-                            ["max_name_chars"],
-                            40,
-                            "Longest app name shown, in characters; longer ones end in '...'.",
-                        )
+                        self.setting(["max_name_chars"])
                     )
                 )
             except (TypeError, ValueError):

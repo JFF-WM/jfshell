@@ -1,0 +1,75 @@
+// Settings of the notes plugin: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+"org.jfshell.plugin.notes" {
+    description "Notes plugin with a dialog centered on the screen: quick add, search, inline edit, reminders and undo."
+    settings {
+        dialog_width {
+            type "int"
+            default 980
+            min 400
+            hint "The width (in pixels) of the notes dialog."
+        }
+        dialog_height {
+            type "int"
+            default 580
+            min 300
+            hint "The height (in pixels) of the notes dialog."
+        }
+        reminder_check_interval {
+            type "int"
+            default 10
+            min 1
+            hint "How often (in seconds) due note reminders are checked."
+        }
+        search_placeholder_text {
+            type "string"
+            default "Filter notes..."
+            hint "The placeholder text displayed in the note search bar."
+        }
+        add_entry_placeholder_text {
+            type "string"
+            default "Title"
+            hint "The placeholder text displayed in the note title field."
+        }
+        add_desc_placeholder_text {
+            type "string"
+            default "Write something... (optional)"
+            hint "The placeholder text displayed in the note description field."
+        }
+        add_button_label {
+            type "string"
+            default "Add"
+            hint "The label text for the button that saves a new note."
+        }
+        clear_button_label {
+            type "string"
+            default "Clear All"
+            hint "The label text for the button that confirms deleting all notes."
+        }
+        delete_icon {
+            type "string"
+            default "user-trash-symbolic"
+            hint "The icon name used for the delete buttons. Falls back to 'edit-delete'."
+        }
+        edit_icon {
+            type "string"
+            default "document-edit-symbolic"
+            hint "The icon name used for the edit button. Falls back to 'document-edit'."
+        }
+        alarm_icon {
+            type "string"
+            default "alarm-symbolic"
+            hint "The icon name used for reminders."
+        }
+        main_icon {
+            type "string"
+            default "ymuse-replace-queue-symbolic"
+            hint "The default icon name for the notes plugin."
+        }
+        fallback_main_icons {
+            type "list"
+            (list)default "view-paged-symbolic" "org.gnome.Notes-symbolic" "notes-app-symbolic" "accessories-notes-symbolic" "xapp-annotations-text-symbolic" "accessories-text-editor-symbolic" "x-office-document-symbolic" "ymuse-replace-queue-symbolic"
+            hint "A prioritized list of fallback icons to use if the main icon is not found."
+        }
+    }
+}

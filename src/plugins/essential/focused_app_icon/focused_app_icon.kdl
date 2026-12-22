@@ -1,0 +1,11 @@
+// Settings of focused_app_icon: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.focused_app_icon {
+    settings {
+        max_name_chars {
+            type "int"
+            default 40
+            hint "Longest app name shown, in characters; longer ones end in '...'."
+        }
+    }
+}

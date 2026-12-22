@@ -572,38 +572,13 @@ def get_plugin_class():
             Raises:
                 RecorderError: The helper is gone or a setting is not usable.
             """
-            out_dir = self.get_plugin_setting_add_hint(
-                ["output_dir"],
-                "",
-                "Folder for the recordings. Empty: the Videos folder.",
-            )
-            fps = self.get_plugin_setting_add_hint(
-                ["fps"], 30, "Frame rate of the video file."
-            )
-            crf = self.get_plugin_setting_add_hint(
-                ["crf"], 23, "Quality (VAAPI quantizer), lower is better."
-            )
-            cursor = self.get_plugin_setting_add_hint(
-                ["cursor"], False, "Paint the pointer into the video."
-            )
-            linear = self.get_plugin_setting_add_hint(
-                ["linear"],
-                False,
-                "Use linear buffers only, for a GPU that can't import tiled ones.",
-            )
-            codec = self.get_plugin_setting_add_hint(
-                ["codec"],
-                "",
-                "VAAPI encoder, for example hevc_vaapi or av1_vaapi. "
-                "Empty: h264_vaapi, or hevc_vaapi above 4096 pixels.",
-            )
-            self.audio_default = self.get_plugin_setting_add_hint(
-                ["audio"],
-                "",
-                "Audio the popover starts with: empty for none, desktop (the sound "
-                "of the default output), mic (the default input) or a source name "
-                "from pactl list sources short.",
-            )
+            out_dir = self.setting(["output_dir"])
+            fps = self.setting(["fps"])
+            crf = self.setting(["crf"])
+            cursor = self.setting(["cursor"])
+            linear = self.setting(["linear"])
+            codec = self.setting(["codec"])
+            self.audio_default = self.setting(["audio"])
             encoder = usable_helper()
             if encoder is None:
                 raise RecorderError("jff-desktop-encode is not installed")

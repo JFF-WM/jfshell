@@ -110,8 +110,27 @@ By inheriting from `BasePlugin`, your class gains access to a comprehensive suit
 
 - **`self.get_plugin_setting(key, default)`**: Retrieves a value from `config.kdl` specific to your plugin ID.
 - **`self.set_plugin_setting(key, value)`**: Persists a value to the configuration file.
-- **`self.get_plugin_setting_add_hint(key, default, hint)`**: Retrieves a setting and registers a documentation hint for the Control Center UI.
+- **`self.setting(key)`**: Reads a setting declared in the plugin's `.kdl` file (see below). Use this for anything the user may configure.
 - **`self.update_config(key_path, value)`**: Updates and reloads configuration dynamically.
+
+#### Settings file
+
+Declare the settings of `my_plugin.py` in `my_plugin.kdl`, next to it:
+
+```kdl
+org.example.plugin.my_plugin {
+    settings {
+        refresh_seconds {
+            type "int"
+            default 30
+            min 5
+            hint "Seconds between updates."
+        }
+    }
+}
+```
+
+`type` is `bool`, `int`, `float`, `string`, `list`, `map` or `any`. A nested block is a group, so `self.setting(["ui", "width"])` reads `width` inside `ui`. Users change values in `~/.config/jfshell/config.kdl`; an invalid value is logged and the default used.
 
 ### UI & GTK Utilities (`self.gtk_helper`)
 

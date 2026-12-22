@@ -1,0 +1,124 @@
+// Settings of dock_taskbar: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.dock_taskbar {
+    settings {
+        panel {
+            position {
+                type "string"
+                default "bottom"
+                hint "Which panel the bar sits on (bottom, top)."
+            }
+            layer_always_exclusive {
+                type "bool"
+                default false
+                hint "If True, the panel is set to Layer.TOP and reserves space."
+            }
+            all_monitors {
+                type "bool"
+                default true
+                hint "Show the dock on every monitor, not only on the one of the panel (bottom panel only)."
+            }
+        }
+        layout {
+            icon_size {
+                type "int"
+                default 40
+                hint "Size of the application icons."
+            }
+            spacing {
+                type "int"
+                default 6
+                hint "Spacing in pixels between the icons."
+            }
+            button_padding {
+                type "int"
+                default 2
+                hint "Padding in pixels around each icon, inside its hover highlight."
+            }
+            fit_panel_height {
+                type "bool"
+                default true
+                hint "In single panel mode, size the icons to the height of the panel (``layout.icon_size`` is then not used), so the dock never makes the panel taller. Change the panel's own height to get bigger icons."
+            }
+            indicator_style {
+                type "string"
+                default "auto"
+                hint "How the windows of an application show on its icon: 'badge' (a number in the corner from two windows on, and a thin bar under the icon while it runs), 'dots' (one dot per window below the icon, which makes the bar taller) or 'auto' ('badge' in single panel mode, 'dots' otherwise)."
+            }
+            show_indicators {
+                type "bool"
+                default true
+                hint "Show the open windows of an application on its icon (see ``indicator_style``)."
+            }
+            show_audio_indicator {
+                type "bool"
+                default true
+                hint "Show a small speaker badge on the icon of an application that is playing sound."
+            }
+            show_state_badges {
+                type "bool"
+                default true
+                hint "Show small badges on the icon of an application that has a window that is always on top, sticky (visible on all workspaces) and/or on a transient output."
+            }
+            blur_to_dock {
+                type "bool"
+                default true
+                hint "Make only the dock take input in its panel window, so the compositor blurs just the dock (not the whole window). Round its corners with `layer-radius` in the blur block of the jff config."
+            }
+            max_indicators {
+                type "int"
+                default 4
+                hint "Most dots drawn for one application."
+            }
+            show_running_apps {
+                type "bool"
+                default true
+                hint "Also show running applications that are not pinned."
+            }
+        }
+        behavior {
+            cycle_on_click {
+                type "bool"
+                default true
+                hint "Clicking the icon of the focused application with several windows focuses the next window."
+            }
+            hide_on_overview_drag {
+                type "bool"
+                default true
+                hint "Hide the panel (its layer) while a window is dragged from the overview."
+            }
+        }
+        preview {
+            enabled {
+                type "bool"
+                default true
+                hint "Show the window thumbnails when hovering an icon."
+            }
+            delay_ms {
+                type "int"
+                default 300
+                hint "Hover time before the thumbnails open (ms)."
+            }
+            fps {
+                type "int"
+                default 24
+                hint "Frames per second open thumbnails are redrawn at (0 = still pictures)."
+            }
+            max_width {
+                type "int"
+                default 320
+                hint "Widest thumbnail, in logical pixels."
+            }
+            max_height {
+                type "int"
+                default 200
+                hint "Tallest thumbnail, in logical pixels."
+            }
+            max_windows {
+                type "int"
+                default 6
+                hint "Most windows of one application shown in the thumbnails."
+            }
+        }
+    }
+}

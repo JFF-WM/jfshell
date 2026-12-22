@@ -1,0 +1,11 @@
+// Settings of sync_plugins: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.plugin_sync {
+    settings {
+        source_folders {
+            type "list"
+            (list)default "~/Git/jfshell-plugins" "~/Git/jfshell-plugins-extra/"
+            hint "List of absolute paths to folders containing plugins to be synced."
+        }
+    }
+}

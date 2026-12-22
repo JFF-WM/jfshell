@@ -1,0 +1,16 @@
+// Settings of now_playing: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.now_playing {
+    settings {
+        max_height {
+            type "int"
+            default 480
+            hint "Height in pixels the media page grows to before it scrolls."
+        }
+        art_size {
+            type "int"
+            default 200
+            hint "Size in pixels of the album art on the media page."
+        }
+    }
+}

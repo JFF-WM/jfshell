@@ -87,11 +87,9 @@ def get_plugin_class():
             # NOTE: If 'main_icon' exists in the configuration, it will override
             # the 'icon_name' provided in create_popover_button above during
             # subsequent configuration loads.
-            self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                "org.gnome.Settings-about-symbolic",
-                "main icon from popover helper demo, this will override the default icon from create_popover_button",
-            )
+
+            # Declared in example_popover.kdl; adds it to the user's config.
+            self.setting("main_icon")
 
             # Assign to main_widget for automatic panel placement by the loader.
             self.main_widget = (self.button, "append")

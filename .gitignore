@@ -29,6 +29,7 @@
 !*.toml
 !*.png
 !*.cfg
+!*.kdl
 
 # Block caches, virtualenvs, and build/dist artifacts
 __pycache__/

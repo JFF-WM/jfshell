@@ -1,0 +1,11 @@
+// Settings of example_popover: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.popover_helper_demo {
+    settings {
+        main_icon {
+            type "string"
+            default "org.gnome.Settings-about-symbolic"
+            hint "main icon from popover helper demo, this will override the default icon from create_popover_button"
+        }
+    }
+}

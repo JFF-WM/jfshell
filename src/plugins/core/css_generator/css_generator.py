@@ -45,22 +45,6 @@ def get_plugin_class():
                 self._register_and_monitor(self.custom_css_path)
 
             # 3. Register font settings
-            self.get_plugin_setting_add_hint(
-                "font_family",
-                [
-                    "Oxanium",
-                    "Tektur",
-                    "Geist Mono",
-                    "Google Sans Code",
-                    "Orbitron",
-                    "MesloLGS Nerd Font Mono",
-                    "Motiva Sans",
-                    "Inter",
-                    "Segoe UI",
-                    "monospace",
-                ],
-                "The primary font stack for the panel",
-            )
             self.generate_styles_css(is_startup=True)
             self.log_monitored_files()
 
@@ -224,21 +208,7 @@ def get_plugin_class():
             return "\n".join(lines)
 
         def _get_injected_base_css(self):
-            font_list = self.get_plugin_setting(
-                "font_family",
-                [
-                    "Oxanium",
-                    "Tektur",
-                    "Geist Mono",
-                    "Google Sans Code",
-                    "Orbitron",
-                    "MesloLGS Nerd Font Mono",
-                    "Motiva Sans",
-                    "Inter",
-                    "Segoe UI",
-                    "monospace",
-                ],
-            )
+            font_list = self.setting("font_family")
             font_stack = ", ".join([f"'{f}'" if " " in f else f for f in font_list])
 
             return f"""/* INJECTED BASE CONFIGURATION */

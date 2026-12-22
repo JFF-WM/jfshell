@@ -108,14 +108,7 @@ def get_plugin_class():
             self._entries: List[MenuEntry] = []
             self._hidden = is_single_mode(panel_instance)
             self._mode = resolve_mode(
-                self.get_plugin_setting_add_hint(
-                    ["mode"],
-                    "auto",
-                    "How the menu bar is shown: 'auto' collapses it into a single Menu "
-                    "button when it does not fit the panel (always, in single panel "
-                    "mode), 'full' always shows every entry, 'compact' always shows "
-                    "the Menu button.",
-                ),
+                self.setting(["mode"]),
                 is_single_mode(panel_instance),
             )
 

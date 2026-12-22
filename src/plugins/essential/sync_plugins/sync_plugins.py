@@ -40,11 +40,6 @@ def get_plugin_class():
                 self.path_handler.get_data_dir(), "sync_plugins", "sync_state.json"
             )
             self._is_syncing = False
-            self.get_plugin_setting_add_hint(
-                ["source_folders"],
-                ["~/Git/jfshell-plugins", "~/Git/jfshell-plugins-extra/"],
-                "List of absolute paths to folders containing plugins to be synced.",
-            )
 
             if not shutil.which("rsync"):
                 self.logger.warning("rsync not found. Synchronizer disabled.")
@@ -103,7 +98,7 @@ def get_plugin_class():
                     except OSError:
                         pass
 
-            source_folders = self.get_plugin_setting("source_folders", [])
+            source_folders = self.setting("source_folders")
             if not source_folders or not isinstance(source_folders, list):
                 self._is_syncing = False
                 return

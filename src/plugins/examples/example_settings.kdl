@@ -1,0 +1,13 @@
+// Settings of example_settings: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.settings_demo {
+    settings {
+        ui {
+            label_prefix {
+                type "string"
+                default "Total"
+                hint "Text shown before the counter"
+            }
+        }
+    }
+}

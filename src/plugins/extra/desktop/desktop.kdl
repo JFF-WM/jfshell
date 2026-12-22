@@ -1,0 +1,71 @@
+// Settings of desktop: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.desktop {
+    settings {
+        icon_size {
+            type "int"
+            default 48
+            hint "Icon size in pixels (view presets: 32, 48, 64)."
+        }
+        show_icons {
+            type "bool"
+            default true
+            hint "Show the icons on the desktop."
+        }
+        sort_by {
+            type "string"
+            default "name"
+            hint "Sort order: name, size, type or modified."
+        }
+        auto_arrange {
+            type "bool"
+            default false
+            hint "Keep the icons packed in sort order instead of where they were dropped."
+        }
+        show_home {
+            type "bool"
+            default true
+            hint "Show the home folder icon."
+        }
+        show_trash {
+            type "bool"
+            default true
+            hint "Show the Recycle Bin icon."
+        }
+        show_hidden {
+            type "bool"
+            default false
+            hint "Show hidden files of the desktop folder."
+        }
+        label_lines {
+            type "int"
+            default 2
+            hint "Lines of text under an icon before the name is cut."
+        }
+        margin {
+            type "int"
+            default 8
+            hint "Space around the icon grid in pixels."
+        }
+        extend_under_panels {
+            type "bool"
+            default false
+            hint "Let the desktop cover the space of the panels as well."
+        }
+        output {
+            type "string"
+            default ""
+            hint "Monitor connector that carries the desktop. Empty means the panel monitor."
+        }
+        folder {
+            type "string"
+            default ""
+            hint "Folder shown as the desktop. Empty means the user's Desktop folder."
+        }
+        terminal {
+            type "string"
+            default ""
+            hint "Command of 'Open in Terminal'. Empty looks for a known terminal."
+        }
+    }
+}

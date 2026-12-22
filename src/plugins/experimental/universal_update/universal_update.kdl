@@ -1,0 +1,83 @@
+// Settings of universal_update: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.universal_update {
+    settings {
+        commands {
+            pacman {
+                type "string"
+                default ""
+                hint "Custom command for Pacman."
+            }
+            dnf {
+                type "string"
+                default ""
+                hint "Custom command for DNF."
+            }
+            apt {
+                type "string"
+                default ""
+                hint "Custom command for APT."
+            }
+            zypper {
+                type "string"
+                default ""
+                hint "Custom command for Zypper."
+            }
+            xbps {
+                type "string"
+                default ""
+                hint "Custom command for XBPS."
+            }
+            apk {
+                type "string"
+                default ""
+                hint "Custom command for APK."
+            }
+            flatpak {
+                type "string"
+                default ""
+                hint "Custom command for Flatpak."
+            }
+        }
+        timing {
+            check_interval_seconds {
+                type "int"
+                default 3600
+                hint "Background check interval."
+            }
+            check_timeout_seconds {
+                type "int"
+                default 20
+                hint "Command timeout per backend."
+            }
+            terminal_monitor_interval_seconds {
+                type "int"
+                default 2
+                hint "PID check interval."
+            }
+        }
+        actions {
+            system_update_command {
+                type "string"
+                hint "Combined update command for all detected managers."
+            }
+            terminal_preference {
+                type "list"
+                (list)default "kitty" "alacritty" "terminator" "xterm" "gnome-terminal"
+                hint "Preferred terminals."
+            }
+        }
+        ui {
+            list_max_height {
+                type "int"
+                default 320
+                hint "Height in pixels after which the package list scrolls."
+            }
+        }
+        main_icon {
+            type "string"
+            default "software-update-available-symbolic"
+            hint "Icon of the update button in the clock popover's sidebar."
+        }
+    }
+}

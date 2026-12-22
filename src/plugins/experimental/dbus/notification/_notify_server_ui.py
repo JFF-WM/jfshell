@@ -130,8 +130,8 @@ def get_plugin_class():
                 return
 
             nid = notification.get("id", 0)
-            popup_width = self.get_plugin_setting(["popup_width"], 399)
-            popup_height = self.get_plugin_setting(["popup_height"], 150)
+            popup_width = self.setting(["popup_width"])
+            popup_height = self.setting(["popup_height"])
 
             # --- Centering Logic ---
             focused_output = self.ipc.get_focused_output()
@@ -143,7 +143,7 @@ def get_plugin_class():
             # FIXME: remove this hardcoded value at some point
             hardcoded_y_offset_plus = 8
             top_y_offset = (
-                self.get_plugin_setting(["popup_position_y"], 32)
+                self.setting(["popup_position_y"])
                 + hardcoded_y_offset_plus
             )
 

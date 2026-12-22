@@ -52,65 +52,27 @@ def get_plugin_class():
         def delay_on_start(self):
             """Initializes the UI popover and starts the periodic update checking loop."""
             custom_cmds = {
-                "pacman": self.get_plugin_setting_add_hint(
-                    ["commands", "pacman"], "", "Custom command for Pacman."
-                ),
-                "dnf": self.get_plugin_setting_add_hint(
-                    ["commands", "dnf"], "", "Custom command for DNF."
-                ),
-                "apt": self.get_plugin_setting_add_hint(
-                    ["commands", "apt"], "", "Custom command for APT."
-                ),
-                "zypper": self.get_plugin_setting_add_hint(
-                    ["commands", "zypper"], "", "Custom command for Zypper."
-                ),
-                "xbps": self.get_plugin_setting_add_hint(
-                    ["commands", "xbps"], "", "Custom command for XBPS."
-                ),
-                "apk": self.get_plugin_setting_add_hint(
-                    ["commands", "apk"], "", "Custom command for APK."
-                ),
-                "flatpak": self.get_plugin_setting_add_hint(
-                    ["commands", "flatpak"], "", "Custom command for Flatpak."
-                ),
+                "pacman": self.setting(["commands", "pacman"]),
+                "dnf": self.setting(["commands", "dnf"]),
+                "apt": self.setting(["commands", "apt"]),
+                "zypper": self.setting(["commands", "zypper"]),
+                "xbps": self.setting(["commands", "xbps"]),
+                "apk": self.setting(["commands", "apk"]),
+                "flatpak": self.setting(["commands", "flatpak"]),
             }
             UpdateManager = get_manager()
             self.manager = UpdateManager(
                 config={k: v for k, v in custom_cmds.items() if v}
             )
-            self.check_interval_seconds = self.get_plugin_setting_add_hint(
-                ["timing", "check_interval_seconds"], 3600, "Background check interval."
-            )
-            self.check_timeout_seconds = self.get_plugin_setting_add_hint(
-                ["timing", "check_timeout_seconds"], 20, "Command timeout per backend."
-            )
-            self.terminal_monitor_interval_seconds = self.get_plugin_setting_add_hint(
-                ["timing", "terminal_monitor_interval_seconds"],
-                2,
-                "PID check interval.",
-            )
+            self.check_interval_seconds = self.setting(["timing", "check_interval_seconds"])
+            self.check_timeout_seconds = self.setting(["timing", "check_timeout_seconds"])
+            self.terminal_monitor_interval_seconds = self.setting(["timing", "terminal_monitor_interval_seconds"])
 
-            self.update_command = self.get_plugin_setting_add_hint(
-                ["actions", "system_update_command"],
-                self.manager.get_combined_command(),
-                "Combined update command for all detected managers.",
-            )
+            self.update_command = self.setting(["actions", "system_update_command"], self.manager.get_combined_command())
 
-            self.terminal_preference = self.get_plugin_setting_add_hint(
-                ["actions", "terminal_preference"],
-                ["kitty", "alacritty", "terminator", "xterm", "gnome-terminal"],
-                "Preferred terminals.",
-            )
-            self.list_max_height = self.get_plugin_setting_add_hint(
-                ["ui", "list_max_height"],
-                320,
-                "Height in pixels after which the package list scrolls.",
-            )
-            self.main_icon = self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                "software-update-available-symbolic",
-                "Icon of the update button in the clock popover's sidebar.",
-            )
+            self.terminal_preference = self.setting(["actions", "terminal_preference"])
+            self.list_max_height = self.setting(["ui", "list_max_height"])
+            self.main_icon = self.setting(["main_icon"])
             if "calendar" not in self.plugins:
                 self.logger.error(
                     "Calendar plugin is not loaded. Cannot add Universal Update page."

@@ -1,0 +1,27 @@
+// Settings of hdr: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.hdr {
+    description "Settings of the HDR page in the clock popover."
+    settings {
+        icon {
+            type "string"
+            default "video-display-symbolic"
+            hint "Icon name of the HDR button in the popover's sidebar."
+        }
+        peak_max {
+            type "int"
+            default 4000
+            hint "Upper end of the peak brightness slider, in nits (100 to 10000)."
+        }
+        max_height {
+            type "int"
+            default 420
+            hint "Height in pixels the settings list grows to before it scrolls."
+        }
+        refresh_seconds {
+            type "int"
+            default 2
+            hint "How often the page re-reads the monitor while it is open, in seconds."
+        }
+    }
+}

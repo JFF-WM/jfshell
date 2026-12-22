@@ -1,0 +1,17 @@
+// Settings of network_manager: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.network_manager {
+    description "Settings for the Network Manager plugin, which controls and displays network connection status."
+    settings {
+        auto_connect_ssids {
+            type "list"
+            (list)default "Wi-Fi-NAME"
+            hint "Wi-Fi networks to connect to automatically."
+        }
+        scan_interval {
+            type "int"
+            default 300
+            hint "Time in (Seconds) to scan for Wi-Fi networks."
+        }
+    }
+}

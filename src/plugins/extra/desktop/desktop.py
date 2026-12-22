@@ -94,21 +94,6 @@ def get_plugin_class():
         "konsole",
         "xterm",
     )
-    DEFAULTS = {
-        "icon_size": DEFAULT_ICON_SIZE,
-        "show_icons": True,
-        "sort_by": "name",
-        "auto_arrange": False,
-        "show_home": True,
-        "show_trash": True,
-        "show_hidden": False,
-        "label_lines": 2,
-        "margin": 8,
-        "extend_under_panels": False,
-        "output": "",
-        "folder": "",
-        "terminal": "",
-    }
 
     def as_int(value, fallback, low=None, high=None):
         try:
@@ -204,7 +189,10 @@ def get_plugin_class():
     class DesktopPlugin(BasePlugin):
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
-            self._cfg = dict(DEFAULTS)
+            self._cfg = {
+                path[0]: declared.default
+                for path, declared in self.schema.settings.items()
+            }
             self._window = None
             self._overlay = None
             self._fixed = None
@@ -260,7 +248,6 @@ def get_plugin_class():
         # ------------------------------------------------------------------
 
         def on_start(self):
-            self._register_settings()
             self._read_settings()
             self.logger.info(f"Desktop starting, folder: {self._folder}")
             self.plugins["css_generator"].install_css("desktop.css")
@@ -327,27 +314,8 @@ def get_plugin_class():
         # Settings
         # ------------------------------------------------------------------
 
-        def _register_settings(self):
-            hint = self.get_plugin_setting_add_hint
-            hint(["icon_size"], DEFAULTS["icon_size"], "Icon size in pixels (view presets: 32, 48, 64).")
-            hint(["show_icons"], DEFAULTS["show_icons"], "Show the icons on the desktop.")
-            hint(["sort_by"], DEFAULTS["sort_by"], "Sort order: name, size, type or modified.")
-            hint(["auto_arrange"], DEFAULTS["auto_arrange"], "Keep the icons packed in sort order instead of where they were dropped.")
-            hint(["show_home"], DEFAULTS["show_home"], "Show the home folder icon.")
-            hint(["show_trash"], DEFAULTS["show_trash"], "Show the Recycle Bin icon.")
-            hint(["show_hidden"], DEFAULTS["show_hidden"], "Show hidden files of the desktop folder.")
-            hint(["label_lines"], DEFAULTS["label_lines"], "Lines of text under an icon before the name is cut.")
-            hint(["margin"], DEFAULTS["margin"], "Space around the icon grid in pixels.")
-            hint(["extend_under_panels"], DEFAULTS["extend_under_panels"], "Let the desktop cover the space of the panels as well.")
-            hint(["output"], DEFAULTS["output"], "Monitor connector that carries the desktop. Empty means the panel monitor.")
-            hint(["folder"], DEFAULTS["folder"], "Folder shown as the desktop. Empty means the user's Desktop folder.")
-            hint(["terminal"], DEFAULTS["terminal"], "Command of 'Open in Terminal'. Empty looks for a known terminal.")
-
         def _read_settings(self):
-            get = self.get_plugin_setting
-            cfg = {}
-            for key, default in DEFAULTS.items():
-                cfg[key] = get([key], default)
+            cfg = {path[0]: self.setting(list(path)) for path in self.schema.settings}
             cfg["icon_size"] = as_int(cfg["icon_size"], DEFAULT_ICON_SIZE, 16, 256)
             cfg["label_lines"] = as_int(cfg["label_lines"], 2, 1, 5)
             cfg["margin"] = as_int(cfg["margin"], 8, 0, 200)
@@ -359,7 +327,7 @@ def get_plugin_class():
                 "show_hidden",
                 "extend_under_panels",
             ):
-                cfg[key] = as_bool(cfg[key], DEFAULTS[key])
+                cfg[key] = as_bool(cfg[key], self.schema.settings[(key,)].default)
             if cfg["sort_by"] not in SORT_KEYS:
                 cfg["sort_by"] = "name"
             for key in ("output", "folder", "terminal"):

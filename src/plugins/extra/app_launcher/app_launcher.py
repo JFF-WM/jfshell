@@ -73,31 +73,11 @@ def get_plugin_class():
             self.opens_upward = self.container.startswith("bottom")
             self.remote_widgets = []
             self.search_timeout_id = None
-            self.popover_width = self.get_plugin_setting_add_hint(
-                ["layout", "popover_width"],
-                600,
-                "The fixed width (in pixels) of the main launcher popover window.",
-            )
-            self.popover_height = self.get_plugin_setting_add_hint(
-                ["layout", "popover_height"],
-                420,
-                "The fixed height (in pixels) of the main launcher popover window.",
-            )
-            self.min_app_grid_height = self.get_plugin_setting_add_hint(
-                ["layout", "min_app_grid_height"],
-                500,
-                "The minimum height (in pixels) reserved for the application grid (FlowBox) inside the popover.",
-            )
-            self.max_apps_per_row = self.get_plugin_setting_add_hint(
-                ["layout", "max_apps_per_row"],
-                5,
-                "The maximum number of application icons to display horizontally per row in the grid layout.",
-            )
-            self.max_recent_apps_db = self.get_plugin_setting_add_hint(
-                ["behavior", "max_recent_apps_db"],
-                50,
-                "The maximum number of recently launched applications to store in the database for sorting/prioritization.",
-            )
+            self.popover_width = self.setting(["layout", "popover_width"])
+            self.popover_height = self.setting(["layout", "popover_height"])
+            self.min_app_grid_height = self.setting(["layout", "min_app_grid_height"])
+            self.max_apps_per_row = self.setting(["layout", "max_apps_per_row"])
+            self.max_recent_apps_db = self.setting(["behavior", "max_recent_apps_db"])
             # The jff icon is the default when it is installed for the user.
             data_home = self.os.path.expanduser(
                 self.os.environ.get("XDG_DATA_HOME") or "~/.local/share"
@@ -119,133 +99,51 @@ def get_plugin_class():
                 ):
                     default_icon = icon_file
                     break
-            self.main_icon = self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                default_icon,
-                "The default icon name (Gnome/Freedesktop standard) for the launcher button on the panel.",
-            )
+            self.main_icon = self.setting(["main_icon"], default_icon)
 
             # System Action Commands
-            self.exit_panel_command = self.get_plugin_setting_add_hint(
-                ["commands", "exit_panel"],
-                "pkill -f jfshell/main.py",
-                "Command to immediately stop all JFShell processes.",
-            )
-            self.logout_command = self.get_plugin_setting_add_hint(
-                ["commands", "logout"],
-                "jff msg quit",
-                "Command to end the Wayland session (quits jff).",
-            )
-            self.shutdown_command = self.get_plugin_setting_add_hint(
-                ["commands", "shutdown"],
-                "shutdown -h now",
-                "Command to immediately power off the system.",
-            )
-            self.suspend_command = self.get_plugin_setting_add_hint(
-                ["commands", "suspend"],
-                "systemctl suspend",
-                "Command to put the system into a low-power sleep state.",
-            )
-            self.reboot_command = self.get_plugin_setting_add_hint(
-                ["commands", "reboot"],
-                "reboot",
-                "Command to restart the system.",
-            )
-            self.lock_command = self.get_plugin_setting_add_hint(
-                ["commands", "lock_screen"],
-                "swaylock",
-                "The full command used to lock the screen.",
-            )
-            self.jff_settings_command = self.get_plugin_setting_add_hint(
-                ["commands", "jff_settings"],
-                "jff-settings",
-                "Command of the jff Settings button (the jff compositor's control center). The button is hidden when the program is not installed.",
-            )
-            self.get_plugin_setting_add_hint(
-                ["behavior", "only_flatpak"],
-                False,
-                "Only show Flatpak applications in the launcher",
-            )
+            self.exit_panel_command = self.setting(["commands", "exit_panel"])
+            self.logout_command = self.setting(["commands", "logout"])
+            self.shutdown_command = self.setting(["commands", "shutdown"])
+            self.suspend_command = self.setting(["commands", "suspend"])
+            self.reboot_command = self.setting(["commands", "reboot"])
+            self.lock_command = self.setting(["commands", "lock_screen"])
+            self.jff_settings_command = self.setting(["commands", "jff_settings"])
             # Customizable System Action Icons. "label" is the text shown when
             # it differs from the action name.
             self.system_button_config = {
                 "Settings": {
                     "label": "Panel Settings",
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "settings"],
-                        [
-                            "settings-configure-symbolic",
-                            "systemsettings-symbolic",
-                            "settings",
-                        ],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "settings"]),
                 },
             }
             if self._jff_settings_available():
                 # The compositor's settings, told apart from the panel's by
                 # the label and a display icon instead of a gear.
                 self.system_button_config["jff Settings"] = {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "jff_settings"],
-                        [
-                            "preferences-desktop-display-symbolic",
-                            "video-display-symbolic",
-                            "display-symbolic",
-                        ],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "jff_settings"]),
                 }
             self.system_button_config |= {
                 "Lock": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "lock"],
-                        ["system-lock-screen-symbolic", "lock-symbolic"],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "lock"]),
                 },
                 "Logout": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "logout"],
-                        ["system-log-out-symbolic", "gnome-logout-symbolic"],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "logout"]),
                 },
                 "Suspend": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "suspend"],
-                        [
-                            "system-suspend-hibernate-symbolic",
-                            "system-suspend-symbolic",
-                        ],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "suspend"]),
                 },
                 "Reboot": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "system-reboot-symbolic"],
-                        ["system-reboot-symbolic", "reboot"],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "system-reboot-symbolic"]),
                 },
                 "Shutdown": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "system-shutdown-symbolic"],
-                        [
-                            "system-shutdown-symbolic",
-                            "system-shutdown-panel",
-                            "gnome-shutdown-symbolic",
-                            "system-shutdown-symbolic",
-                            "switch-off-symbolic",
-                            "preferences-system-power-symbolic",
-                        ],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "system-shutdown-symbolic"]),
                 },
                 "Restart Panel": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "restart"],
-                        ["view-refresh-symbolic", "system-reboot-symbolic"],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "restart"]),
                 },
                 "Exit Panel": {
-                    "icons": self.get_plugin_setting(
-                        ["buttons", "icons", "exit"],
-                        ["application-exit-symbolic", "application-exit", "exit"],
-                    ),
+                    "icons": self.setting(["buttons", "icons", "exit"]),
                 },
             }
 
@@ -258,11 +156,7 @@ def get_plugin_class():
                 f"logo{distributor_id}",
                 f"{distributor_id}logo",
             ]
-            self.fallback_main_icons = self.get_plugin_setting_add_hint(
-                ["fallback_main_icons"],
-                distributor_logo_fallback_icons,
-                "A prioritized list of fallback icons to use if the main icon is not found.",
-            )
+            self.fallback_main_icons = self.setting(["fallback_main_icons"], distributor_logo_fallback_icons)
 
             self.scanner = AppScanner()
             self.menu_handler = AppMenuHandler(self)
@@ -288,11 +182,7 @@ def get_plugin_class():
                 self.main_icon, self.fallback_main_icons
             )
             self.appmenu.set_icon_name(icon_name)
-            self.show_ignored = self.get_plugin_setting_add_hint(
-                ["behavior", "show_ignored"],
-                False,
-                "Whether to show applications marked as ignored.",
-            )
+            self.show_ignored = self.setting(["behavior", "show_ignored"])
             self.main_widget = (self.appmenu, "append")
             try:
                 self.settings = self.gio.Settings.new("org.gnome.desktop.interface")
@@ -500,7 +390,7 @@ def get_plugin_class():
             flatpak_lbl = self.gtk.Label.new("Only Flatpaks")
             flatpak_lbl.add_css_class("app-launcher-footer-label")
             self.flatpak_switch = self.gtk.Switch.new()
-            only_fp = self.get_plugin_setting(["behavior", "only_flatpak"], False)
+            only_fp = self.setting(["behavior", "only_flatpak"])
             self.flatpak_switch.set_active(only_fp)
             self.flatpak_switch.add_css_class("app-launcher-footer-switch")
             self.flatpak_switch.connect("state-set", self.on_flatpak_switch_toggled)
@@ -638,7 +528,7 @@ def get_plugin_class():
             if self.popover_launcher is None:
                 return  # grid not built yet; it is filled when the popover is
             self.all_apps = self.scanner.scan()
-            only_flatpak = self.get_plugin_setting(["behavior", "only_flatpak"], False)
+            only_flatpak = self.setting(["behavior", "only_flatpak"])
 
             if only_flatpak:
                 flatpak_ids = self.get_installed_flatpak_ids()

@@ -1,0 +1,11 @@
+// Settings of power_icon: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.power_icon {
+    settings {
+        show_percentage {
+            type "bool"
+            default true
+            hint "Show the battery percentage next to the icon."
+        }
+    }
+}

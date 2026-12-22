@@ -1,0 +1,11 @@
+// Settings of monitor_devices: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.monitor_devices {
+    settings {
+        "behavior/auto_open" {
+            type "bool"
+            default false
+            hint "Automatically open file manager when a device is mounted"
+        }
+    }
+}

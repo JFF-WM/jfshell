@@ -161,78 +161,27 @@ def get_plugin_class():
 
         def _read_settings(self):
             """Reads the plugin settings, registering their hints and defaults."""
-            setting = self.get_plugin_setting_add_hint
-            self.main_icon = setting(
-                ["main_icon"],
-                "user-home-symbolic",
-                "Icon of the Home button in the clock popover's sidebar.",
-            )
-            self.card_background = setting(
-                ["card_background"],
-                "",
-                "Path of an image drawn behind the user card. Empty keeps the theme gradient.",
-            )
-            self.clock_24h = setting(
-                ["clock_24h"], True, "Show the time in 24-hour format."
-            )
+            self.main_icon = self.setting(["main_icon"])
+            self.card_background = self.setting(["card_background"])
+            self.clock_24h = self.setting(["clock_24h"])
             self.show_brightness = bool(
-                setting(
-                    ["brightness", "enabled"],
-                    True,
-                    "Show the screen brightness sliders (jff brightness IPC): one per monitor over DDC/CI, or one for a laptop backlight.",
-                )
+                self.setting(["brightness", "enabled"])
             )
             self.refresh_seconds = max(
                 2,
                 int(
-                    setting(
-                        ["timing", "refresh_seconds"],
-                        5,
-                        "Seconds between state checks while the Home page is open.",
-                    )
+                    self.setting(["timing", "refresh_seconds"])
                 ),
             )
             self.commands = {
-                "jff_settings": setting(
-                    ["commands", "jff_settings"],
-                    "jff-settings",
-                    "Command of the Compositor settings button (the jff control center). The button is hidden when the program is not installed.",
-                ),
-                "lock": setting(
-                    ["commands", "lock_screen"],
-                    "swaylock",
-                    "Command of the Lock entry in the power menu.",
-                ),
-                "logout": setting(
-                    ["commands", "logout"],
-                    "jff msg quit",
-                    "Command of the Log Out entry in the power menu (quits jff).",
-                ),
-                "suspend": setting(
-                    ["commands", "suspend"],
-                    "systemctl suspend",
-                    "Command of the Suspend entry in the power menu.",
-                ),
-                "reboot": setting(
-                    ["commands", "reboot"],
-                    "reboot",
-                    "Command of the Reboot entry in the power menu.",
-                ),
-                "shutdown": setting(
-                    ["commands", "shutdown"],
-                    "shutdown -h now",
-                    "Command of the Shut Down entry in the power menu.",
-                ),
-                "caffeine": setting(
-                    ["commands", "caffeine"],
-                    "systemd-inhibit --what=idle:sleep --who=JFShell --why=Caffeine --mode=block sleep infinity",
-                    "Long running command that keeps the system awake while Caffeine is on. It is stopped when Caffeine is turned off.",
-                ),
-                "night_light": setting(
-                    ["commands", "night_light"],
-                    "gammastep -O 4500",
-                    "Long running command that tints the screen while Night Light is on. It is stopped when Night Light is turned off.",
-                ),
+                "jff_settings": self.setting(["commands", "jff_settings"]),
+                "lock": self.setting(["commands", "lock_screen"]),
+                "logout": self.setting(["commands", "logout"]),
+                "suspend": self.setting(["commands", "suspend"]),
+                "reboot": self.setting(["commands", "reboot"]),
+                "shutdown": self.setting(["commands", "shutdown"]),
+                "caffeine": self.setting(["commands", "caffeine"]),
+                "night_light": self.setting(["commands", "night_light"]),
             }
 
         # ------------------------------------------------------------- build

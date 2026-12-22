@@ -1,0 +1,11 @@
+// Settings of css_generator: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.css_generator {
+    settings {
+        font_family {
+            type "list"
+            (list)default "Oxanium" "Tektur" "Geist Mono" "Google Sans Code" "Orbitron" "MesloLGS Nerd Font Mono" "Motiva Sans" "Inter" "Segoe UI" "monospace"
+            hint "The primary font stack for the panel"
+        }
+    }
+}

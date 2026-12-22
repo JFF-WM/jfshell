@@ -47,34 +47,16 @@ def get_plugin_class():
             """
             Setup configuration, lifecycle-dependent objects, and UI hooks.
             """
-            self.timeout_in_seconds = self.get_plugin_setting_add_hint(
-                ["popup_timeout"], 1, "The duration in seconds the OSD remains visible."
-            )
-            self.max_volume_limit = self.get_plugin_setting_add_hint(
-                ["max_volume"],
-                150,
-                "The maximum volume percentage allowed. Must be > 100.",
-            )
+            self.timeout_in_seconds = self.setting(["popup_timeout"])
+            self.max_volume_limit = self.setting(["max_volume"])
 
             # Layout Settings
-            self.default_anchor_edge = self.get_plugin_setting(
-                ["layout", "anchor_edge", "default"], ["TOP"]
-            )
-            self.anchor_edge_top = self.get_plugin_setting(
-                ["layout", "anchor_edge", "top"], 0
-            )
-            self.anchor_edge_bottom = self.get_plugin_setting(
-                ["layout", "anchor_edge", "bottom"], 0
-            )
-            self.anchor_edge_left = self.get_plugin_setting(
-                ["layout", "anchor_edge", "left"], 0
-            )
-            self.anchor_edge_right = self.get_plugin_setting(
-                ["layout", "anchor_edge", "right"], 0
-            )
-            self.popup_width = self.get_plugin_setting(
-                ["layout", "popup_size", "width"], 400
-            )
+            self.default_anchor_edge = self.setting(["layout", "anchor_edge", "default"])
+            self.anchor_edge_top = self.setting(["layout", "anchor_edge", "top"])
+            self.anchor_edge_bottom = self.setting(["layout", "anchor_edge", "bottom"])
+            self.anchor_edge_left = self.setting(["layout", "anchor_edge", "left"])
+            self.anchor_edge_right = self.setting(["layout", "anchor_edge", "right"])
+            self.popup_width = self.setting(["layout", "popup_size", "width"])
 
             self.plugins["css_generator"].install_css("volume-scroll.css")
             self.run_in_thread(self.setup_scroll_event)

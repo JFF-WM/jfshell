@@ -52,9 +52,7 @@ def get_plugin_class():
             self.glib.timeout_add_seconds(2, self.reveal)
 
         def reveal(self):
-            auto_reveal = self.get_plugin_setting_add_hint(
-                ["auto_reveal"], False, "auto reveal"
-            )
+            auto_reveal = self.setting(["auto_reveal"])
             self.revealer.set_reveal_child(auto_reveal)
             return False
 

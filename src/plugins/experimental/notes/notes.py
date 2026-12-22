@@ -1,8 +1,8 @@
 def get_plugin_metadata(panel):
-    about = (
-        "Notes plugin with a dialog centered on the screen: quick add, search, "
-        "inline edit, reminders and undo."
-    )
+    import os
+    from src.shared.plugin_schema import load_schema
+
+    schema = load_schema(os.path.join(os.path.dirname(__file__), "notes.kdl"))
 
     id = "org.jfshell.plugin.notes"
     default_container = "top-panel-systray"
@@ -16,7 +16,7 @@ def get_plugin_metadata(panel):
         "index": 1,
         "container": container,
         "deps": ["css_generator"],
-        "description": about,
+        "description": schema.description,
     }
 
 
@@ -28,6 +28,7 @@ def get_plugin_class():
     import time
     from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
     from src.plugins.core._base import BasePlugin
+    from src.shared.backdrop import create_backdrop
     from ._notes_format import (
         first_line,
         format_age,
@@ -107,76 +108,19 @@ def get_plugin_class():
             self._calendar_attach_id = None
             self._calendar_attach_tries = 0
 
-            self.dialog_width = self.get_plugin_setting_add_hint(
-                ["dialog_width"], 980, "The width (in pixels) of the notes dialog."
-            )
-            self.dialog_height = self.get_plugin_setting_add_hint(
-                ["dialog_height"], 580, "The height (in pixels) of the notes dialog."
-            )
-            self.reminder_check_interval = self.get_plugin_setting_add_hint(
-                ["reminder_check_interval"],
-                10,
-                "How often (in seconds) due note reminders are checked.",
-            )
-            self.search_placeholder = self.get_plugin_setting_add_hint(
-                ["search_placeholder_text"],
-                "Filter notes...",
-                "The placeholder text displayed in the note search bar.",
-            )
-            self.add_entry_placeholder = self.get_plugin_setting_add_hint(
-                ["add_entry_placeholder_text"],
-                "Title",
-                "The placeholder text displayed in the note title field.",
-            )
-            self.add_desc_placeholder = self.get_plugin_setting_add_hint(
-                ["add_desc_placeholder_text"],
-                "Write something... (optional)",
-                "The placeholder text displayed in the note description field.",
-            )
-            self.add_button_label = self.get_plugin_setting_add_hint(
-                ["add_button_label"],
-                "Add",
-                "The label text for the button that saves a new note.",
-            )
-            self.clear_button_label = self.get_plugin_setting_add_hint(
-                ["clear_button_label"],
-                "Clear All",
-                "The label text for the button that confirms deleting all notes.",
-            )
-            self.delete_icon_name = self.get_plugin_setting_add_hint(
-                ["delete_icon"],
-                "user-trash-symbolic",
-                "The icon name used for the delete buttons. Falls back to 'edit-delete'.",
-            )
-            self.edit_icon_name = self.get_plugin_setting_add_hint(
-                ["edit_icon"],
-                "document-edit-symbolic",
-                "The icon name used for the edit button. Falls back to 'document-edit'.",
-            )
-            self.alarm_icon_name = self.get_plugin_setting_add_hint(
-                ["alarm_icon"],
-                "alarm-symbolic",
-                "The icon name used for reminders.",
-            )
-            self.main_icon = self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                "ymuse-replace-queue-symbolic",
-                "The default icon name for the notes plugin.",
-            )
-            self.fallback_main_icons = self.get_plugin_setting_add_hint(
-                ["fallback_main_icons"],
-                [
-                    "view-paged-symbolic",
-                    "org.gnome.Notes-symbolic",
-                    "notes-app-symbolic",
-                    "accessories-notes-symbolic",
-                    "xapp-annotations-text-symbolic",
-                    "accessories-text-editor-symbolic",
-                    "x-office-document-symbolic",
-                    "ymuse-replace-queue-symbolic",
-                ],
-                "A prioritized list of fallback icons to use if the main icon is not found.",
-            )
+            self.dialog_width = self.setting("dialog_width")
+            self.dialog_height = self.setting("dialog_height")
+            self.reminder_check_interval = self.setting("reminder_check_interval")
+            self.search_placeholder = self.setting("search_placeholder_text")
+            self.add_entry_placeholder = self.setting("add_entry_placeholder_text")
+            self.add_desc_placeholder = self.setting("add_desc_placeholder_text")
+            self.add_button_label = self.setting("add_button_label")
+            self.clear_button_label = self.setting("clear_button_label")
+            self.delete_icon_name = self.setting("delete_icon")
+            self.edit_icon_name = self.setting("edit_icon")
+            self.alarm_icon_name = self.setting("alarm_icon")
+            self.main_icon = self.setting("main_icon")
+            self.fallback_main_icons = self.setting("fallback_main_icons")
 
             icon = self.gtk_helper.icon_exist
             self._icons = {
@@ -331,29 +275,14 @@ def get_plugin_class():
             root.append(self._build_detail())
             window.set_child(root)
             self.dialog = window
-            self.backdrop = self._build_backdrop()
+            self.backdrop = create_backdrop(
+                self.layer_shell,
+                "JFShell-Notes-Backdrop",
+                "notes-backdrop",
+                self.close_dialog,
+            )
             window.connect("notify::visible", self._sync_backdrop)
             self.detail_stack.connect("notify::visible-child-name", self._sync_backdrop)
-
-        def _build_backdrop(self):
-            """An invisible full screen surface that closes the dialog on click."""
-            window = Gtk.Window()
-            window.add_css_class("notes-backdrop")
-            window.remove_css_class("background")
-            self.layer_shell.init_for_window(window)
-            self.layer_shell.set_namespace(window, "JFShell-Notes-Backdrop")
-            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
-            for edge in ("TOP", "BOTTOM", "LEFT", "RIGHT"):
-                self.layer_shell.set_anchor(
-                    window, getattr(self.layer_shell.Edge, edge), True
-                )
-            # Covers the panels too.
-            self.layer_shell.set_exclusive_zone(window, -1)
-            window.set_child(Gtk.Box(hexpand=True, vexpand=True))
-            click = Gtk.GestureClick(button=0)
-            click.connect("released", lambda *_: self.close_dialog())
-            window.add_controller(click)
-            return window
 
         def _sync_backdrop(self, *_):
             # Off while editing: a stray click must not drop the text, and images

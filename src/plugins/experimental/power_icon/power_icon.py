@@ -31,11 +31,7 @@ def get_plugin_class():
         def on_start(self):
             """Create the systray button and follow the power plugin."""
             self.show_percentage = bool(
-                self.get_plugin_setting_add_hint(
-                    ["show_percentage"],
-                    True,
-                    "Show the battery percentage next to the icon.",
-                )
+                self.setting(["show_percentage"])
             )
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
             self.image = Gtk.Image.new_from_icon_name("battery-symbolic")

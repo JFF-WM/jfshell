@@ -32,11 +32,7 @@ def get_plugin_class():
                 ["org.jfshell.panel", "primary_output", "name"], None
             )
 
-            self.debounce_delay_ms = self.get_plugin_setting_add_hint(
-                ["debounce_delay_ms"],
-                150,
-                "Delay (ms) before moving the panel after an output change.",
-            )
+            self.debounce_delay_ms = self.setting(["debounce_delay_ms"])
 
             # FIX: Access event_manager via self.plugins
             self.event_mgr = self.plugins.get("event_manager")

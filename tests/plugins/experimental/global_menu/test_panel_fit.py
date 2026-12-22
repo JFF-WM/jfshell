@@ -56,8 +56,8 @@ def _install_stubs():
         def __init__(self, panel_instance):
             self.logger = logging.getLogger("global-menu-test")
 
-        def get_plugin_setting_add_hint(self, path, default, hint):
-            return default
+        def setting(self, key, fallback=None):
+            return "auto"
 
     base = types.ModuleType("src.plugins.core._base")
     base.BasePlugin = BasePlugin

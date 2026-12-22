@@ -1,0 +1,21 @@
+// Settings of _notify_server_ui: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.notify_server_ui {
+    settings {
+        popup_width {
+            type "int"
+            default 399
+            hint "Width of the notification popup, in pixels."
+        }
+        popup_height {
+            type "int"
+            default 150
+            hint "Height of the notification popup, in pixels."
+        }
+        popup_position_y {
+            type "int"
+            default 32
+            hint "Distance of the popup from the top, in pixels."
+        }
+    }
+}

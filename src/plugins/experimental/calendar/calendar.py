@@ -37,7 +37,6 @@ def get_plugin_class():
         parse_zone_tab,
     )
     from ._calendar_info import (
-        DEFAULT_WORLD_CLOCKS,
         clean_zone_list,
         day_facts,
         format_day_summary,
@@ -248,7 +247,7 @@ def get_plugin_class():
             """Country and subdivision whose holidays to show, None when unknown."""
             if self.holidays_module is None:
                 return None
-            country = clean_country(self.get_plugin_setting(["holidays", "country"], ""))
+            country = clean_country(self.setting(["holidays", "country"]))
             if not country:
                 latitude, longitude = self.read_location()
                 key = (latitude, longitude)
@@ -259,7 +258,7 @@ def get_plugin_class():
                 country = self.country_cache[key]
             if not country:
                 return None
-            subdivision = self.get_plugin_setting(["holidays", "subdivision"], "")
+            subdivision = self.setting(["holidays", "subdivision"])
             return country, str(subdivision or "").strip().upper()
 
         def holiday_map(self, country, subdivision, year):
@@ -530,82 +529,16 @@ def get_plugin_class():
                 self.logger.info(
                     "Calendar: install the 'holidays' package to show holidays."
                 )
-            self.get_plugin_setting_add_hint(
-                ["holidays", "country"],
-                "",
-                "Two letter country code (BR, US, DE...) whose holidays the calendar "
-                "header shows. Empty uses the country of the weather location.",
-            )
-            self.get_plugin_setting_add_hint(
-                ["holidays", "subdivision"],
-                "",
-                "Optional state or province code for regional holidays, "
-                "for example SP for Brazil or CA for the United States.",
-            )
             self.world_clock_zones = clean_zone_list(
-                self.get_plugin_setting_add_hint(
-                    ["world_clocks"],
-                    list(DEFAULT_WORLD_CLOCKS),
-                    "Time zones shown as world clocks under the calendar, at most four, "
-                    "as IANA names such as America/New_York or Asia/Tokyo. "
-                    "An empty list hides the clocks.",
-                )
+                self.setting(["world_clocks"])
             )
-            self.add_hint(
-                [
-                    "Settings controlling the layout, spacing, and margins of the Calendar popover's internal grid."
-                ],
-                ["layout"],
-            )
-            self.layout_row_spacing = self.get_plugin_setting(
-                ["layout", "row_spacing"], 10
-            )
-            self.add_hint(
-                ["Vertical spacing (in pixels) between rows in the calendar grid."],
-                ["layout", "row_spacing"],
-            )
-            self.layout_column_spacing = self.get_plugin_setting(
-                ["layout", "column_spacing"], 10
-            )
-            self.add_hint(
-                [
-                    "Horizontal spacing (in pixels) between columns in the calendar grid."
-                ],
-                ["layout", "column_spacing"],
-            )
-            self.layout_margin_top = self.get_plugin_setting(
-                ["layout", "margin_to_top"], 10
-            )
-            self.add_hint(
-                ["Top margin (in pixels) for the calendar grid content."],
-                ["layout", "margin_to_top"],
-            )
-            self.layout_margin_bottom = self.get_plugin_setting(
-                ["layout", "margin_to_bottom"], 10
-            )
-            self.add_hint(
-                ["Bottom margin (in pixels) for the calendar grid content."],
-                ["layout", "margin_to_bottom"],
-            )
-            self.layout_margin_start = self.get_plugin_setting(
-                ["layout", "margin_from_start"], 10
-            )
-            self.add_hint(
-                ["Start (left) margin (in pixels) for the calendar grid content."],
-                ["layout", "margin_from_start"],
-            )
-            self.layout_margin_end = self.get_plugin_setting(
-                ["layout", "margin_from_end"], 10
-            )
-            self.add_hint(
-                ["End (right) margin (in pixels) for the calendar grid content."],
-                ["layout", "margin_from_end"],
-            )
-            self.remember_page = self.get_plugin_setting_add_hint(
-                ["sidebar", "remember_page"],
-                False,
-                "When true the popover reopens on the page that was open when it closed, otherwise it always opens on the calendar.",
-            )
+            self.layout_row_spacing = self.setting(["layout", "row_spacing"])
+            self.layout_column_spacing = self.setting(["layout", "column_spacing"])
+            self.layout_margin_top = self.setting(["layout", "margin_to_top"])
+            self.layout_margin_bottom = self.setting(["layout", "margin_to_bottom"])
+            self.layout_margin_start = self.setting(["layout", "margin_from_start"])
+            self.layout_margin_end = self.setting(["layout", "margin_from_end"])
+            self.remember_page = self.setting(["sidebar", "remember_page"])
 
             self.setup_calendar()
             self.plugins["css_generator"].install_css("calendar.css")

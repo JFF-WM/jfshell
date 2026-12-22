@@ -24,13 +24,6 @@ def get_plugin_class():
             ]
 
         def on_start(self):
-            for panel_key in self.panels_to_process:
-                self.get_plugin_setting_add_hint(
-                    ["panels", f"hide_{panel_key}"],
-                    False,
-                    f"Sink the {panel_key.replace('_', ' ')} into the background and release screen space.",
-                )
-
             self.glib.timeout_add(500, self.apply_layer_logic)
 
         def apply_layer_logic(self):
@@ -39,9 +32,7 @@ def get_plugin_class():
                 self.logger.info("HidePanels: the single panel is never hidden.")
                 return False
             for panel_key in self.panels_to_process:
-                should_hide = self.get_plugin_setting(
-                    ["panels", f"hide_{panel_key}"], False
-                )
+                should_hide = self.setting(["panels", f"hide_{panel_key}"])
                 if should_hide:
                     panel_window = getattr(self._panel_instance, panel_key, None)
                     if panel_window:

@@ -1,0 +1,41 @@
+// Settings of power: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.power {
+    description "Settings of the Power page and battery indicator."
+    settings {
+        poll_seconds {
+            type "int"
+            default 15
+            hint "Seconds between battery reads."
+        }
+        notifications {
+            low_percent {
+                type "int"
+                default 20
+                hint "Battery level that sends a low battery notification. 0 disables it."
+            }
+            critical_percent {
+                type "int"
+                default 10
+                hint "Battery level that sends a critical notification. 0 disables it."
+            }
+        }
+        auto_profile {
+            enabled {
+                type "bool"
+                default false
+                hint "Switch the power profile when the charger is plugged or unplugged."
+            }
+            on_battery {
+                type "string"
+                default "power-saver"
+                hint "Profile used on battery: power-saver, balanced or performance."
+            }
+            on_ac {
+                type "string"
+                default "balanced"
+                hint "Profile used while plugged in: power-saver, balanced or performance."
+            }
+        }
+    }
+}

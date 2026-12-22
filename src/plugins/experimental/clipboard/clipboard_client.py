@@ -32,8 +32,8 @@ def get_plugin_class():
     from urllib.parse import unquote, urlparse
     from gi.repository import GdkPixbuf, Gtk, Gdk, Pango
     from src.plugins.core._base import BasePlugin
+    from src.shared.backdrop import create_backdrop
     from .clipboard_server import get_plugin_class as get_server_class
-    from ._clipboard_template import Helpers
     from ._clipboard_format import format_age, format_size, first_line
     from ._clipboard_helpers import ClipboardHelpers, ClipboardManager
     import gc
@@ -50,32 +50,19 @@ def get_plugin_class():
         def on_start(self):
             self.manager = ClipboardManager(self.panel, get_server_class)
             self.dialog = None
+            self.backdrop = None
             self.listbox = None
             self.clipboard_helper = ClipboardHelpers(self)
             self._is_populating = False
             self._selected_id = None
 
-            self.dialog_width = self.get_plugin_setting_add_hint(
-                ["client", "dialog_width"], 720, "Clipboard dialog width"
-            )
-            self.dialog_height = self.get_plugin_setting_add_hint(
-                ["client", "dialog_height"], 560, "Clipboard dialog height"
-            )
-            self.row_thumbnail_size = self.get_plugin_setting_add_hint(
-                ["client", "row_thumbnail_size"], 40, "Image thumbnail size in the list"
-            )
-            self.preview_text_length = self.get_plugin_setting_add_hint(
-                ["client", "preview_text_length"], 50, "Text preview limit"
-            )
-            self.preview_max_chars = self.get_plugin_setting_add_hint(
-                ["client", "preview_max_chars"], 20000, "Max characters in the preview"
-            )
+            self.dialog_width = self.setting(["client", "dialog_width"])
+            self.dialog_height = self.setting(["client", "dialog_height"])
+            self.row_thumbnail_size = self.setting(["client", "row_thumbnail_size"])
+            self.preview_text_length = self.setting(["client", "preview_text_length"])
+            self.preview_max_chars = self.setting(["client", "preview_max_chars"])
 
-            helpers = Helpers(self)
-            helpers.apply_hints()
-            self.main_icon = self.get_plugin_setting(
-                ["main_icon"], "edit-paste-symbolic"
-            )
+            self.main_icon = self.setting(["main_icon"])
             icon = self.gtk_helper.icon_exist
             self._icons = {
                 "text": icon("text-x-generic-symbolic", ["document-symbolic"]),
@@ -218,7 +205,8 @@ def get_plugin_class():
             # No anchor: layer-shell centers the surface on the output.
             self.layer_shell.init_for_window(window)
             self.layer_shell.set_namespace(window, "JFShell-Clipboard")
-            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
+            # Above the backdrop, however late that one is mapped again.
+            self.layer_shell.set_layer(window, self.layer_shell.Layer.OVERLAY)
             self.layer_shell.set_keyboard_mode(
                 window, self.layer_shell.KeyboardMode.EXCLUSIVE
             )
@@ -236,6 +224,16 @@ def get_plugin_class():
             root.append(self._build_detail())
             window.set_child(root)
             self.dialog = window
+            self.backdrop = create_backdrop(
+                self.layer_shell,
+                "JFShell-Clipboard-Backdrop",
+                "clipboard-backdrop",
+                self.close_dialog,
+            )
+            window.connect(
+                "notify::visible",
+                lambda w, _: self.backdrop.set_visible(w.get_visible()),
+            )
 
         def _icon_button(self, icon_key, tooltip, callback, danger=False):
             button = Gtk.Button.new_from_icon_name(self._icons[icon_key])
@@ -753,5 +751,8 @@ def get_plugin_class():
             if self.dialog is not None:
                 self.dialog.destroy()
                 self.dialog = None
+            if self.backdrop is not None:
+                self.backdrop.destroy()
+                self.backdrop = None
 
     return ClipboardClient

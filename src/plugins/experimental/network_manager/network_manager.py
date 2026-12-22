@@ -122,17 +122,8 @@ def get_plugin_class():
             self.message_label = None
             self.init_ui()
             self.global_loop.create_task(self.periodic_check_async())
-            self.ssids_to_auto_connect = self.get_plugin_setting(
-                ["auto_connect_ssids"], ["Wi-Fi-NAME"]
-            )
-            self.scan_interval = self.get_plugin_setting(["scan_interval"], 300)
-            self.add_hint(
-                "Settings for the Network Manager plugin",
-                "which controls and displays network connection status.",
-            )
-            self.add_hint(
-                "Time in (Seconds) to scan for Wi-Fi networks.", "scan_interval"
-            )
+            self.ssids_to_auto_connect = self.setting(["auto_connect_ssids"])
+            self.scan_interval = self.setting(["scan_interval"])
             self.global_loop.create_task(self.start_periodic_wifi_scan_async())
             self.global_loop.create_task(
                 self._apply_config_autoconnect_settings_async()

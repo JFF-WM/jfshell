@@ -1,0 +1,21 @@
+// Settings of system_monitor: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.system_monitor {
+    settings {
+        main_icon {
+            type "string"
+            default "system-monitor-app-symbolic"
+            hint "The default icon name for the system monitor plugin."
+        }
+        fallback_main_icons {
+            type "list"
+            (list)default "utilities-system-monitor-symbolic" "com.github.stsdc.monitor-symbolic" "org.gnome.Settings-device-diagnostics-symbolic"
+            hint "A prioritized list of fallback icons to use if the main icon is not found."
+        }
+        max_height {
+            type "int"
+            default 420
+            hint "Height in pixels the system monitor page grows to before it scrolls."
+        }
+    }
+}

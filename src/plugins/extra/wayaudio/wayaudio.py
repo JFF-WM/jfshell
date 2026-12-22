@@ -49,18 +49,10 @@ def get_plugin_class():
                 self.plugins["css_generator"].install_css("wayaudio.css")
                 self.plugins["css_generator"].install_css("wayaudio-cards.css")
 
-            self.max_name_lenght = self.get_plugin_setting_add_hint(
-                ["name_lenght"], 35, "Maximum character length for device names."
-            )
-            self.soundcard_blacklist = self.get_plugin_setting_add_hint(
-                ["soundcard", "blacklist"], ["Navi"], "Keywords to hide output devices."
-            )
-            self.mic_blacklist = self.get_plugin_setting_add_hint(
-                ["microphone", "blacklist"], ["Navi"], "Keywords to hide input devices."
-            )
-            self.ignored_streams = self.get_plugin_setting_add_hint(
-                ["ignored_streams"], [], "List of application names currently hidden."
-            )
+            self.max_name_lenght = self.setting(["name_lenght"])
+            self.soundcard_blacklist = self.setting(["soundcard", "blacklist"])
+            self.mic_blacklist = self.setting(["microphone", "blacklist"])
+            self.ignored_streams = self.setting(["ignored_streams"])
 
             self.init_page()
 

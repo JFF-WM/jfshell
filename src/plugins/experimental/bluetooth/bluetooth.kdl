@@ -1,0 +1,31 @@
+// Settings of bluetooth: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.bluetooth {
+    settings {
+        main_icon {
+            type "string"
+            default "bluetooth-active-symbolic"
+            hint "Icon of the panel button."
+        }
+        fallback_main_icons {
+            type "list"
+            (list)default "org.gnome.Settings-bluetooth-symbolic" "bluetooth"
+            hint "Icons tried when the main one is not found."
+        }
+        auto_connect {
+            type "list"
+            (list)default "B4:B7:42:F7:9B:AD"
+            hint "A list of **Bluetooth MAC addresses** (e.g., ['00:1A:7D:XX:XX:XX']) for devices JFShell should automatically attempt to connect to when it starts."
+        }
+        scan_on_open {
+            type "bool"
+            default true
+            hint "Look for new devices every time the Bluetooth page is opened."
+        }
+        scan_duration {
+            type "int"
+            default 20
+            hint "Seconds a scan runs before it stops by itself."
+        }
+    }
+}

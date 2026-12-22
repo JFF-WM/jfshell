@@ -13,6 +13,7 @@ from src.shared.compositor_helpers import CompositorHelpers
 from src.shared.gtk_helpers import GtkHelpers
 from src.shared.data_helpers import DataHelpers
 from src.shared.config_handler import ConfigHandler
+from src.shared.plugin_schema import load_schema
 from src.shared.command_runner import CommandRunner
 from src.shared.concurrency_helper import ConcurrencyHelper
 from src.shared.install_helpers import InstallHelpers
@@ -205,6 +206,53 @@ class BasePlugin:
     ) -> Any:
         self.add_hint(hint, key)
         return self.get_plugin_setting(key, default_value)
+
+    def setting(self, key: list[str] | str, fallback: Any = None) -> Any:
+        """A setting declared in the .kdl file named after the plugin's module.
+
+        Returns the user's value, else the default of the file (``fallback`` for
+        defaults only known while running). A missing setting is added to the
+        user's config, which is where the settings screens find it.
+        """
+        path = [key] if isinstance(key, str) else list(key)
+        declared = self.schema.settings[tuple(path)]
+        default = declared.resolve(None, fallback)
+        value = self.get_plugin_setting(path, default)
+        if value is not None and not declared.accepts(value):
+            self.logger.warning(
+                f"Invalid value for {self.schema.plugin_id} {'.'.join(path)}: "
+                f"{value!r}; using the default."
+            )
+        return declared.resolve(value, fallback)
+
+    @property
+    def schema(self):
+        """The parsed .kdl file, registering its descriptions on first use."""
+        if getattr(self, "_schema", None) is None:
+            module = sys.modules[type(self).__module__]
+            self._schema = load_schema(os.path.splitext(module.__file__)[0] + ".kdl")
+            self._register_hints(self._schema)
+            # The settings screens list what is in the user's config.
+            for path, declared in self._schema.settings.items():
+                if declared.default is not None:
+                    self.get_plugin_setting(list(path), declared.resolve(None))
+        return self._schema
+
+    def _register_hints(self, schema) -> None:
+        metadata = self.get_plugin_metadata()
+        if not metadata or not metadata.get("id"):
+            return
+        plugin_id = metadata["id"]
+        section = metadata.get("description") or schema.description
+        if section:
+            self._config_handler.set_section_hint(plugin_id, section)
+        for path, description in schema.groups.items():
+            self._config_handler.set_setting_hint(plugin_id, list(path), description)
+        for path, declared in schema.settings.items():
+            if declared.hint:
+                self._config_handler.set_setting_hint(
+                    plugin_id, list(path), declared.hint
+                )
 
     def panel_for_container(self, container: str) -> Any:
         """Return the panel window that hosts a container such as 'bottom-panel-center'.

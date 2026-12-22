@@ -1,0 +1,11 @@
+// Settings of overflow_indicator: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.overflow_indicator {
+    settings {
+        auto_reveal {
+            type "bool"
+            default false
+            hint "auto reveal"
+        }
+    }
+}

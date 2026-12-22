@@ -34,15 +34,7 @@ def get_plugin_class():
             super().__init__(panel_instance)
             self.overview_button = None
             self._single = is_single_mode(panel_instance)
-            self.add_hint(
-                ["Configuration for the Overview button."],
-                None,
-            )
-            self.icon_name = self.get_plugin_setting_add_hint(
-                ["icon"],
-                "view-app-grid-symbolic",
-                "Icon name of the button that toggles the overview.",
-            )
+            self.icon_name = self.setting(["icon"])
 
         def on_start(self):
             if self._single:

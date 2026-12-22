@@ -1,0 +1,22 @@
+// Settings of clock: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.clock {
+    description "Configuration for the Clock plugin display."
+    settings {
+        single_time_format {
+            type "string"
+            default "%H:%M"
+            hint "The strftime format of the first line of the clock. Example: %H:%M"
+        }
+        single_date_format {
+            type "string"
+            default "%d %b"
+            hint "The strftime format of the line below the time; empty for none. Example: %a, %d %b"
+        }
+        format {
+            type "string"
+            default "%d %b %H:%M"
+            hint "The datetime format string (strftime) used to display the time. Example: %A, %B %d, %Y"
+        }
+    }
+}

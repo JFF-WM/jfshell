@@ -144,47 +144,23 @@ def get_plugin_class():
             self._detected_admin_base: str | None = None
 
             # Register Control Center / config.kdl setting hints
-            self.admin_port: int = self._safe_int_setting(
-                ["admin_port"],
-                5001,
-                "Fallback local jfremote admin HTTP port (auto-read from admin.json)",
-            )
+            self.admin_port: int = self._safe_int_setting(["admin_port"])
             self.state_dir: str = str(
-                self.get_plugin_setting_add_hint(
-                    ["state_dir"],
-                    os.environ.get("JFREMOTE_STATE_DIR") or "~/.local/share/jfremote",
-                    "jfremote state directory containing admin.json",
-                )
+                self.setting(["state_dir"], os.environ.get("JFREMOTE_STATE_DIR") or "~/.local/share/jfremote")
             ).strip()
             self.pair_host: str = str(
-                self.get_plugin_setting_add_hint(
-                    ["pair_host"],
-                    "",
-                    "Optional PC LAN IP override put into generated pairing QR codes",
-                )
+                self.setting(["pair_host"])
             ).strip()
-            self.refresh_interval: int = self._safe_int_setting(
-                ["refresh_interval"],
-                3,
-                "Background refresh interval in seconds (0 to disable)",
-            )
+            self.refresh_interval: int = self._safe_int_setting(["refresh_interval"])
             self.notify_on_connect: bool = bool(
-                self.get_plugin_setting_add_hint(
-                    ["notifications", "on_connect"],
-                    True,
-                    "Show a desktop notification when a phone connects or disconnects",
-                )
+                self.setting(["notifications", "on_connect"])
             )
 
             # 1. Panel button: clicking it opens/closes the centered dialog
             self.button = self.gtk.Button.new()
             self.dialog = None
-            self.dialog_width: int = self._safe_int_setting(
-                ["dialog_width"], 940, "The width (in pixels) of the JFRemote dialog."
-            )
-            self.dialog_height: int = self._safe_int_setting(
-                ["dialog_height"], 640, "The height (in pixels) of the JFRemote dialog."
-            )
+            self.dialog_width: int = self._safe_int_setting(["dialog_width"])
+            self.dialog_height: int = self._safe_int_setting(["dialog_height"])
 
             # 2. Build the dialog content (the window itself is made on first open)
             self.dialog_root = self._build_dialog_ui()
@@ -220,11 +196,6 @@ def get_plugin_class():
             self.mode_badge_label.set_visible(False)
             btn_box.append(self.mode_badge_label)
 
-            self.get_plugin_setting_add_hint(
-                ["main_icon"],
-                self.default_icon,
-                "Panel button icon name for JFRemote",
-            )
 
             # 5. Register main_widget immediately in __init__ for loader.py
             self.main_widget = (self.button, "append")
@@ -232,12 +203,11 @@ def get_plugin_class():
             self._ipc_registered: bool = False
             self._register_ipc()
 
-        def _safe_int_setting(self, keys: list[str], default: int, hint: str) -> int:
-            raw = self.get_plugin_setting_add_hint(keys, default, hint)
+        def _safe_int_setting(self, keys: list[str]) -> int:
             try:
-                return int(raw)
+                return int(self.setting(keys))
             except (TypeError, ValueError):
-                return default
+                return self.schema.settings[tuple(keys)].default
 
         # ------------------------------------------------------------------
         # UI Construction
@@ -858,9 +828,7 @@ def get_plugin_class():
             old_by_id = {c.client_id: c for c in self.live_clients}
             new_by_id = {c.client_id: c for c in new_clients}
 
-            notify_enabled = self.get_plugin_setting(
-                ["notifications", "on_connect"], self.notify_on_connect
-            )
+            notify_enabled = self.setting(["notifications", "on_connect"], self.notify_on_connect)
             if notify_enabled is None:
                 notify_enabled = self.notify_on_connect
 

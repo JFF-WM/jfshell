@@ -1,0 +1,62 @@
+// Settings of weather: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.weather {
+    settings {
+        location {
+            name {
+                type "string"
+                hint "Name shown in the weather header. Filled in by the city search on the weather page."
+            }
+            latitude {
+                type "float"
+                hint "Latitude in decimal degrees, -90 to 90. Example: -23.5505"
+            }
+            longitude {
+                type "float"
+                hint "Longitude in decimal degrees, -180 to 180. Example: -46.6333"
+            }
+            altitude {
+                type "any"
+                default ""
+                hint "Optional altitude in metres. Improves the temperature in hilly terrain. Leave empty to let MET Norway use its own terrain model."
+            }
+        }
+        units {
+            temperature {
+                type "string"
+                default "celsius"
+                hint "celsius or fahrenheit"
+            }
+            wind {
+                type "string"
+                default "m/s"
+                hint "Wind speed unit: m/s, km/h, mph or kn"
+            }
+            precipitation {
+                type "string"
+                default "mm"
+                hint "Rain amount unit: mm or in"
+            }
+        }
+        refresh_minutes {
+            type "int"
+            default 30
+            hint "Minutes between forecast updates (10 to 360). MET Norway asks clients not to poll more often."
+        }
+        hours_shown {
+            type "int"
+            default 12
+            hint "Number of hourly slots in the forecast strip (4 to 24)."
+        }
+        clock_24h {
+            type "bool"
+            default true
+            hint "Show times in 24-hour format."
+        }
+        user_agent {
+            type "string"
+            default "JFShellWeatherPlugin/2.0 github.com/killown/jfshell"
+            hint "Sent to MET Norway, whose terms require a User-Agent that identifies the app and a contact (URL or email). Put your own here if you fork the plugin."
+        }
+    }
+}

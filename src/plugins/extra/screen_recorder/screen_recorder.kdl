@@ -1,0 +1,41 @@
+// Settings of screen_recorder: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.screen_recorder {
+    settings {
+        output_dir {
+            type "string"
+            default ""
+            hint "Folder for the recordings. Empty: the Videos folder."
+        }
+        fps {
+            type "int"
+            default 30
+            hint "Frame rate of the video file."
+        }
+        crf {
+            type "int"
+            default 23
+            hint "Quality (VAAPI quantizer), lower is better."
+        }
+        cursor {
+            type "bool"
+            default false
+            hint "Paint the pointer into the video."
+        }
+        linear {
+            type "bool"
+            default false
+            hint "Use linear buffers only, for a GPU that can't import tiled ones."
+        }
+        codec {
+            type "string"
+            default ""
+            hint "VAAPI encoder, for example hevc_vaapi or av1_vaapi. Empty: h264_vaapi, or hevc_vaapi above 4096 pixels."
+        }
+        audio {
+            type "string"
+            default ""
+            hint "Audio the popover starts with: empty for none, desktop (the sound of the default output), mic (the default input) or a source name from pactl list sources short."
+        }
+    }
+}

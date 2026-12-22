@@ -1,0 +1,30 @@
+// Settings of wayaudio: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.advanced_volume {
+    settings {
+        name_lenght {
+            type "int"
+            default 35
+            hint "Maximum character length for device names."
+        }
+        soundcard {
+            blacklist {
+                type "list"
+                (list)default "Navi"
+                hint "Keywords to hide output devices."
+            }
+        }
+        microphone {
+            blacklist {
+                type "list"
+                (list)default "Navi"
+                hint "Keywords to hide input devices."
+            }
+        }
+        ignored_streams {
+            type "list"
+            (list)default
+            hint "List of application names currently hidden."
+        }
+    }
+}

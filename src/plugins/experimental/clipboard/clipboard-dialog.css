@@ -6,6 +6,11 @@ window.clipboard-dialog {
   border: none;
 }
 
+/* Invisible, but drawn, so that it gets the clicks outside the dialog. */
+window.clipboard-backdrop {
+  background: rgba(0, 0, 0, 0.01);
+}
+
 .clipboard-dialog-box {
   background-color: var(--primary-bg, #282522);
   border: 1px solid rgba(255, 255, 255, 0.08);

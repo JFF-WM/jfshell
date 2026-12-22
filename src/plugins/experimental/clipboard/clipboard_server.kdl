@@ -1,0 +1,11 @@
+// Settings of clipboard_server: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.clipboard_server {
+    settings {
+        "server/max_items" {
+            type "int"
+            default 100
+            hint "The maximum number of non-pinned clipboard items to store in the database. When the limit is reached, the oldest non-pinned item is deleted."
+        }
+    }
+}

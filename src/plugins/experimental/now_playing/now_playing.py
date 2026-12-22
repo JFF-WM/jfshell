@@ -454,18 +454,10 @@ def get_plugin_class():
             )
             self.calendar = None
             self.max_height = int(
-                self.get_plugin_setting_add_hint(
-                    ["max_height"],
-                    480,
-                    "Height in pixels the media page grows to before it scrolls.",
-                )
+                self.setting(["max_height"])
             )
             self.art_size = int(
-                self.get_plugin_setting_add_hint(
-                    ["art_size"],
-                    200,
-                    "Size in pixels of the album art on the media page.",
-                )
+                self.setting(["art_size"])
             )
             self.popover_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             self.popover_box.add_css_class("player-popover-content")

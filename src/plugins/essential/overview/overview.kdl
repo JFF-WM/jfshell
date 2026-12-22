@@ -1,0 +1,12 @@
+// Settings of overview: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.overview {
+    description "Configuration for the Overview button."
+    settings {
+        icon {
+            type "string"
+            default "view-app-grid-symbolic"
+            hint "Icon name of the button that toggles the overview."
+        }
+    }
+}

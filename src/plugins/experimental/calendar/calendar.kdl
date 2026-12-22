@@ -1,0 +1,63 @@
+// Settings of calendar: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.calendar {
+    settings {
+        holidays {
+            country {
+                type "string"
+                default ""
+                hint "Two letter country code (BR, US, DE...) whose holidays the calendar header shows. Empty uses the country of the weather location."
+            }
+            subdivision {
+                type "string"
+                default ""
+                hint "Optional state or province code for regional holidays, for example SP for Brazil or CA for the United States."
+            }
+        }
+        world_clocks {
+            type "list"
+            (list)default "America/New_York" "Europe/London" "Asia/Tokyo"
+            hint "Time zones shown as world clocks under the calendar, at most four, as IANA names such as America/New_York or Asia/Tokyo. An empty list hides the clocks."
+        }
+        layout {
+            row_spacing {
+                type "int"
+                default 10
+                hint "Vertical spacing (in pixels) between rows in the calendar grid."
+            }
+            column_spacing {
+                type "int"
+                default 10
+                hint "Horizontal spacing (in pixels) between columns in the calendar grid."
+            }
+            margin_to_top {
+                type "int"
+                default 10
+                hint "Top margin (in pixels) for the calendar grid content."
+            }
+            margin_to_bottom {
+                type "int"
+                default 10
+                hint "Bottom margin (in pixels) for the calendar grid content."
+            }
+            margin_from_start {
+                type "int"
+                default 10
+                hint "Start (left) margin (in pixels) for the calendar grid content."
+            }
+            margin_from_end {
+                type "int"
+                default 10
+                hint "End (right) margin (in pixels) for the calendar grid content."
+            }
+            description "Settings controlling the layout, spacing, and margins of the Calendar popover's internal grid."
+        }
+        sidebar {
+            remember_page {
+                type "bool"
+                default false
+                hint "When true the popover reopens on the page that was open when it closed, otherwise it always opens on the calendar."
+            }
+        }
+    }
+}

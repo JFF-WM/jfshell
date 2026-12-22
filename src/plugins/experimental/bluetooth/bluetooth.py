@@ -47,32 +47,11 @@ def get_plugin_class():
             self.calendar = None
             self.page_root = None
             self.page_visible = False
-            self.main_icon = self.get_plugin_setting(
-                "main_icon", "bluetooth-active-symbolic"
-            )
-            self.fallback_main_icons = self.get_plugin_setting(
-                ["fallback_main_icons"],
-                ["org.gnome.Settings-bluetooth-symbolic", "bluetooth"],
-            )
-            self.connect_devices = self.get_plugin_setting_add_hint(
-                ["auto_connect"],
-                ["B4:B7:42:F7:9B:AD"],
-                (
-                    "A list of **Bluetooth MAC addresses** (e.g., "
-                    "['00:1A:7D:XX:XX:XX']) for devices JFShell should "
-                    "automatically attempt to connect to when it starts."
-                ),
-            )
-            self.scan_on_open = self.get_plugin_setting_add_hint(
-                ["scan_on_open"],
-                True,
-                "Look for new devices every time the Bluetooth page is opened.",
-            )
-            self.scan_duration = self.get_plugin_setting_add_hint(
-                ["scan_duration"],
-                20,
-                "Seconds a scan runs before it stops by itself.",
-            )
+            self.main_icon = self.setting("main_icon")
+            self.fallback_main_icons = self.setting(["fallback_main_icons"])
+            self.connect_devices = self.setting(["auto_connect"])
+            self.scan_on_open = self.setting(["scan_on_open"])
+            self.scan_duration = self.setting(["scan_duration"])
             # Model: everything the page shows is derived from this state.
             self.adapter: Optional[BtAdapter] = None
             self.devices: List[BtDevice] = []
