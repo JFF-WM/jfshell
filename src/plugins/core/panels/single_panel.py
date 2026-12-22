@@ -14,6 +14,8 @@ def get_plugin_metadata(panel_instance):
 
 
 def get_plugin_class():
+    from gi.repository import Graphene
+
     from src.core.panel_mode import popover_placement
     from src.plugins.core._base import BasePlugin
 
@@ -72,6 +74,10 @@ def get_plugin_class():
             x, y, width = bounds.get_x(), bounds.get_y(), bounds.get_width()
             pointing, spot = popover.get_pointing_to()
             if pointing:
+                # The spot counts from the content of the parent, not from its border.
+                inside, origin = parent.compute_point(window, Graphene.Point())
+                if inside:
+                    x, y = origin.x, origin.y
                 x, y, width = x + spot.x, y + spot.y, spot.width
             # A popover that is not open measures 0, its content does not.
             child = popover.get_child()

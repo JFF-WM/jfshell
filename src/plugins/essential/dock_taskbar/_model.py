@@ -392,6 +392,30 @@ def box_is_tiled(views):
     return len(places) > 1
 
 
+def container_choices(views, view):
+    """Where ``view`` can go: ``(containers, windows)``.
+
+    The containers it is not in, as ``(id, name, their windows)``, and the windows in
+    no container, to start one with.
+    """
+    here = container_id(view)
+    members: dict = {}
+    loose = []
+    for other in views:
+        cid = container_id(other)
+        if other.get("id") == view.get("id"):
+            continue
+        if cid is None:
+            loose.append(other)
+        elif cid != here:
+            members.setdefault(cid, []).append(other)
+    containers = [
+        (cid, str(group[0]["container"].get("name") or "").strip(), group)
+        for cid, group in members.items()
+    ]
+    return containers, loose
+
+
 def opened_box(views, current):
     """Id of the container that is in use, whose capsule is unfolded.
 

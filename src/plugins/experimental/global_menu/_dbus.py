@@ -76,13 +76,20 @@ class Registrar(ServiceInterface):
         self.windows.pop(windowId, None)
 
 
-async def connect_session_bus(logger: typing.Any) -> MessageBus:
+async def connect_session_bus(
+    logger: typing.Any, own_registrar: bool = True
+) -> MessageBus:
     """Connect to the session bus and own the registrar name on it.
+
+    Without ``own_registrar`` the menus can be read all the same, and the apps keep
+    their own menu bar, which they hide for a registrar.
 
     The bus is returned even when another host already owns the name: the menus
     are still read through it, only apps will keep registering with the other host.
     """
     bus = await MessageBus(bus_type=BusType.SESSION).connect()
+    if not own_registrar:
+        return bus
     bus.export(REGISTRAR_PATH, Registrar())
     reply = await bus.request_name(REGISTRAR_NAME, NameFlag.DO_NOT_QUEUE)
     if reply != RequestNameReply.PRIMARY_OWNER:

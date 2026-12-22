@@ -2,6 +2,7 @@ import logging
 import os
 import socket
 import json
+import time
 import typing
 from typing import (
     Any,
@@ -407,6 +408,56 @@ class IPC:
     @handle_ipc_error
     def close_window(self, window_id: int) -> bool:
         return bool(jff_msg(f"close {int(window_id)}").get("ok"))
+
+    @staticmethod
+    def _told(command: str, needs_new: str = "") -> str:
+        """Runs a command; why it did not work, "" when it did.
+
+        ``needs_new`` is what a jff that does not have the command cannot do.
+        """
+        try:
+            reply = jff_msg(command)
+        except Exception as e:
+            logger.error(f"jff IPC error in '{command}': {e}")
+            return "jff does not answer"
+        if reply.get("ok"):
+            return ""
+        error = str(reply.get("error") or "it did not work")
+        if needs_new and error.startswith("unknown command"):
+            return f"{needs_new} needs a newer jff"
+        return error[:1].upper() + error[1:]
+
+    def capture_window(self, window_id: int) -> str:
+        """Saves a picture of a window. "" or an error."""
+        error = self._told(f"screenshot-window {int(window_id)}")
+        if "no arguments" not in error and "unknown command" not in error.lower():
+            return error
+        # A jff that only takes the window in use
+        if not self.set_focus(int(window_id)):
+            return error
+        time.sleep(0.3)
+        return self._told("screenshot-window")
+
+    def toggle_freeze(self, window_id: int) -> str:
+        """Stops the app of a window, or lets it run on. "" or an error."""
+        return self._told(f"toggle-freeze {int(window_id)}")
+
+    def move_to_container(self, container: int, window_id: int) -> str:
+        return self._told(
+            f"move-to-container {int(container)} {int(window_id)}",
+            "Moving a window to a container",
+        )
+
+    def container_with(self, other: int, window_id: int) -> str:
+        """Puts a window into the container of another, or starts one with the two."""
+        return self._told(
+            f"container-with {int(other)} {int(window_id)}", "Starting a container"
+        )
+
+    def leave_container(self, window_id: int) -> str:
+        return self._told(
+            f"leave-container {int(window_id)}", "Taking a window out of a container"
+        )
 
     @handle_ipc_error
     def stop_phone_cast(self) -> bool:

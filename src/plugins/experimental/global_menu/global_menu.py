@@ -43,6 +43,7 @@ def get_plugin_class():
         select_menu_address,
         split_sections,
     )
+    from ._app_menu import AppMenu
     from ._dbus import DBusMenuClient, connect_session_bus
     from ._gmenu import GMenuClient
 
@@ -161,6 +162,7 @@ def get_plugin_class():
 
         def on_stop(self):
             if self._hidden:
+                self._leave_bus()
                 return
             self._generation += 1
             if self._refresh_source:
@@ -169,6 +171,9 @@ def get_plugin_class():
             self._drop_client()
             self._clear_bar()
             self._remove_css()
+            self._leave_bus()
+
+        def _leave_bus(self):
             bus, self._bus = self._bus, None
             if bus is not None:
                 # Letting go of the registrar name makes apps show their own menu bar again.
@@ -248,16 +253,53 @@ def get_plugin_class():
             self._removed_ids.add(annotation_id)
             self._refresh()
 
+        @staticmethod
+        def _address_of(annotations, window_id) -> Optional[tuple]:
+            """Where the menu of a window is, as ``_client_for`` takes it."""
+            dbusmenu = select_menu_address(annotations, window_id)
+            if dbusmenu is not None:
+                return ("dbusmenu", *dbusmenu)
+            gmenu = select_gmenu_address(annotations, window_id)
+            return None if gmenu is None else ("gmenu", *gmenu)
+
+        def read_menu(self, window_id: int, show) -> None:
+            """Calls ``show(AppMenu)`` in the GTK thread when the window has a menu.
+
+            Works without the menu bar too. The caller closes the ``AppMenu``.
+            """
+
+            def look():
+                from src.core.compositor.ipc import jff_snapshot
+
+                try:
+                    known = jff_snapshot().get("dbus_annotations", [])
+                except Exception as e:
+                    self.logger.debug(f"global_menu could not read the snapshot: {e}")
+                    return
+                address = self._address_of(known, window_id)
+                if address is not None:
+                    self.run_in_async_task(read(address))
+
+            async def read(address):
+                try:
+                    client = await self._client_for(*address)
+                    await client.connect(lambda _parent: None)
+                    rows = await client.fetch(0, 1)
+                except Exception as e:
+                    self.logger.debug(f"global_menu could not read {address}: {e}")
+                    return
+                top = [row for row in rows if row.label and not row.separator]
+                if top:
+                    menu = AppMenu(client, top, self.run_in_async_task)
+                    self.schedule_in_gtk_thread(show, menu)
+                else:
+                    client.close()
+
+            self.global_executor.submit(look)
+
         def _refresh(self):
             """Show the menu of the focused window, or nothing when it has none."""
-            address: Optional[tuple] = None
-            dbusmenu = select_menu_address(self._annotations.values(), self._focused)
-            if dbusmenu is not None:
-                address = ("dbusmenu", *dbusmenu)
-            else:
-                gmenu = select_gmenu_address(self._annotations.values(), self._focused)
-                if gmenu is not None:
-                    address = ("gmenu", *gmenu)
+            address = self._address_of(self._annotations.values(), self._focused)
             if address == self._address:
                 return
             self.logger.info(f"global_menu focused={self._focused} address={address}")
@@ -274,8 +316,24 @@ def get_plugin_class():
                 self._bus_lock = asyncio.Lock()
             async with self._bus_lock:
                 if self._bus is None:
-                    self._bus = await connect_session_bus(self.logger)
+                    self._bus = await connect_session_bus(
+                        self.logger, own_registrar=not self._hidden
+                    )
             return self._bus
+
+        async def _client_for(
+            self,
+            kind: str,
+            service_name: str,
+            object_path: str,
+            window_path: Optional[str] = None,
+        ) -> DBusMenuClient | GMenuClient:
+            bus = await self._get_bus()
+            if kind == "gmenu":
+                return GMenuClient(
+                    bus, service_name, object_path, window_path, self.logger
+                )
+            return DBusMenuClient(bus, service_name, object_path, self.logger)
 
         async def _attach(
             self,
@@ -286,14 +344,9 @@ def get_plugin_class():
             window_path: Optional[str] = None,
         ):
             try:
-                bus = await self._get_bus()
-                client: DBusMenuClient | GMenuClient
-                if kind == "gmenu":
-                    client = GMenuClient(
-                        bus, service_name, object_path, window_path, self.logger
-                    )
-                else:
-                    client = DBusMenuClient(bus, service_name, object_path, self.logger)
+                client = await self._client_for(
+                    kind, service_name, object_path, window_path
+                )
                 await client.connect(partial(self._layout_updated, generation))
                 entries = await client.fetch(0, 1)
             except Exception as e:

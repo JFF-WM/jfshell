@@ -127,3 +127,16 @@ def test_sound_of_a_group():
     assert model.any_audio([win(1), win(2)], flags) == (True, False)
     assert model.any_audio([win(1)], flags) == (False, True)
     assert model.any_audio([win(3)], flags) == (False, False)
+
+
+def test_where_a_window_can_go():
+    views = [win(1), win(2, "web"), win(3, box=0), win(4, box=0), win(5, box=1)]
+    containers, loose = model.container_choices(views, views[0])
+    assert [(cid, name, len(group)) for cid, name, group in containers] == [
+        (0, "Dev", 2),
+        (1, "Dev", 1),
+    ]
+    assert [v["id"] for v in loose] == [2]
+    # Not the one it is in.
+    containers, _ = model.container_choices(views, views[2])
+    assert [cid for cid, _, _ in containers] == [1]

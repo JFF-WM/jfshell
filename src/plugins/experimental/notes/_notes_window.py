@@ -759,7 +759,7 @@ class NotesWindow(Gtk.Box):
 
     # The note page
 
-    def new_note(self):
+    def new_note(self, app=""):
         """An empty page. It is stored once something is written."""
         self.save_now()
         if self.kind in (TODO, TRASH):
@@ -767,7 +767,8 @@ class NotesWindow(Gtk.Box):
             self._draw_filters()
             self._draw_list()
         tag = f" {self.kind}" if self.kind.startswith("#") else ""
-        self.draft, self.note_id, self.draft_fields = True, None, {}
+        self.draft, self.note_id = True, None
+        self.draft_fields = {"app": app} if app else {}
         self._filling = True
         self.listbox.select_row(None)
         self.title.set_text("")

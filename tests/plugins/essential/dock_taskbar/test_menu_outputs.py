@@ -62,7 +62,7 @@ def test_failed_output_creation_moves_nothing():
 def test_send_row_stays_open_and_is_a_single_row():
     m = _menu(FakeIpc())
     calls = []
-    m._row = lambda label, icon, cb, keep_open=False: calls.append((label, keep_open)) or label
+    m._row = lambda label, icon, cb, keep_open=False, end="": calls.append((label, keep_open)) or label
     rows = m._send_rows([(1, {"output": "DP-1"}), (2, {"output": "DP-2"})])
-    assert rows == ["Send to Output"]
-    assert calls == [("Send to Output", True)]
+    assert rows == ["Send to output"]
+    assert calls == [("Send to output", True)]

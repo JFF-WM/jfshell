@@ -1,25 +1,28 @@
 """Opens a popover beside another widget than its own, for that one time."""
 
-from gi.repository import GLib, Gtk  # pyright: ignore
+from gi.repository import Gdk, Gtk  # pyright: ignore
 
 
 def popup_beside(popover: Gtk.Popover, widget: Gtk.Widget) -> None:
-    """Opens ``popover`` at ``widget`` and gives it back to its parent once closed."""
+    """Opens ``popover`` at ``widget``, a widget of the same window.
+
+    It keeps its parent and only points elsewhere: below another widget it would take
+    the styles meant for what is in there.
+    """
     home = popover.get_parent()
-    if home is None or home is widget:
+    found, bounds = widget.compute_bounds(home) if home is not None else (False, None)
+    if not found:
         popover.popup()
         return
-    popover.unparent()
-    popover.set_parent(widget)
+    spot = Gdk.Rectangle()
+    spot.x, spot.y = round(bounds.get_x()), round(bounds.get_y())
+    spot.width, spot.height = round(bounds.get_width()), round(bounds.get_height())
+    popover.set_pointing_to(spot)
     handler = 0
 
-    def go_home() -> bool:
-        # It may have been opened again, or moved, in the meantime.
-        if popover.get_parent() is widget and not popover.get_visible():
-            popover.disconnect(handler)
-            popover.unparent()
-            popover.set_parent(home)
-        return False
+    def closed(*_args) -> None:
+        popover.disconnect(handler)
+        popover.set_pointing_to(None)
 
-    handler = popover.connect("closed", lambda *_: GLib.idle_add(go_home))
+    handler = popover.connect("closed", closed)
     popover.popup()

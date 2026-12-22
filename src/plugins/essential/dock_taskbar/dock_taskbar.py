@@ -39,6 +39,7 @@ def get_plugin_class():
     from ._model import (
         BOX,
         SEPARATOR,
+        Entry,
         any_audio,
         apply_drop,
         build_entries,
@@ -721,6 +722,29 @@ def get_plugin_class():
                 self.ipc.close_window(vid)
             except Exception as e:
                 self.logger.error(f"Close failed for ID {vid}: {e}")
+
+        def window_name(self, view):
+            """Name of the app of a window."""
+            app_id = view_app_id(view)
+            return self.app_info(app_id)["name"] or app_id
+
+        def window_icon(self, view):
+            """Icon of a window that is not looked at as part of an entry."""
+            return self.icon_for(Entry(key="", app_id=view_app_id(view), views=[view]))
+
+        def capture(self, view):
+            """A picture of one window; jff saves it and says so itself."""
+
+            def work():
+                error = self.ipc.capture_window(view["id"])
+                self.schedule_in_gtk_thread(self.told, error)
+
+            self.run_in_thread(work)
+
+        def told(self, error):
+            """Shows why jff did not do something. ``error`` is empty when it did."""
+            if error:
+                self.notify_send("Dock", error, "dialog-warning-symbolic")
 
         def close_all(self, entry):
             for view in list(entry.views):

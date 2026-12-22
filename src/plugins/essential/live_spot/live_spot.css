@@ -1,6 +1,8 @@
 /* The live spot, at the left of the single panel. Overridable from custom.css. */
 
-.live-spot button {
+/* Only its own buttons: the popovers that open at the spot are inside it too. */
+.live-spot .live-spot-main,
+.live-spot .live-spot-action {
   min-width: 0;
   min-height: 0;
   margin: 0;
@@ -15,11 +17,13 @@
   border-radius: 10px;
 }
 
-.live-spot button:hover {
+.live-spot .live-spot-main:hover,
+.live-spot .live-spot-action:hover {
   background-color: color-mix(in srgb, var(--main-text, #ffffff) 9%, transparent);
 }
 
-.live-spot button:focus-visible {
+.live-spot .live-spot-main:focus-visible,
+.live-spot .live-spot-action:focus-visible {
   outline: 2px solid var(--theme-status-accent, #3584e4);
   outline-offset: -2px;
 }

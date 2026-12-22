@@ -746,6 +746,16 @@ def get_plugin_class():
         note_title = staticmethod(title_of)
         when = staticmethod(dates.describe)
 
+        def notes_for(self, app):
+            """The notes that belong to an app."""
+            return [note for note in self.notes if note.app == app]
+
+        def new_note_for(self, app):
+            """The window on an empty note that shows when ``app`` opens."""
+            self.open_dialog()
+            if self.view is not None:
+                self.view.new_note(app)
+
         def finish_early(self, note_id, when):
             """Done before its time came."""
             note = next((n for n in self.notes if n.id == note_id), None)
