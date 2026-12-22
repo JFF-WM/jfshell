@@ -7,6 +7,12 @@ window.notes-dialog {
   background: transparent;
 }
 
+/* Not fully transparent: GTK never draws an empty window, and a surface with
+   nothing drawn gets no clicks. */
+window.notes-backdrop {
+  background: rgba(0, 0, 0, 0.01);
+}
+
 .notes-dialog-box {
   background: var(--color-bg-popover, rgba(30, 28, 27, 0.96));
   border: 1px solid rgba(255, 255, 255, 0.08);

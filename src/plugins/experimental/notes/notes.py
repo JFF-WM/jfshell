@@ -87,6 +87,7 @@ def get_plugin_class():
             self._picking = False
             self._viewer_path = None
             self.dialog = None
+            self.backdrop = None
             self.listbox = None
             self.reminder_timer_id = None
             self._notes = {}
@@ -234,6 +235,9 @@ def get_plugin_class():
             if self.dialog is not None:
                 self.dialog.destroy()
                 self.dialog = None
+            if self.backdrop is not None:
+                self.backdrop.destroy()
+                self.backdrop = None
 
         def _register_actions(self):
             """Keeps the ``show_searchbar`` action: open the dialog on the filter."""
@@ -308,7 +312,8 @@ def get_plugin_class():
             # No anchor: layer-shell centers the surface on the output.
             self.layer_shell.init_for_window(window)
             self.layer_shell.set_namespace(window, "JFShell-Notes")
-            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
+            # Above the backdrop, however late that one is mapped again.
+            self.layer_shell.set_layer(window, self.layer_shell.Layer.OVERLAY)
             self.layer_shell.set_keyboard_mode(
                 window, self.layer_shell.KeyboardMode.EXCLUSIVE
             )
@@ -326,6 +331,37 @@ def get_plugin_class():
             root.append(self._build_detail())
             window.set_child(root)
             self.dialog = window
+            self.backdrop = self._build_backdrop()
+            window.connect("notify::visible", self._sync_backdrop)
+            self.detail_stack.connect("notify::visible-child-name", self._sync_backdrop)
+
+        def _build_backdrop(self):
+            """An invisible full screen surface that closes the dialog on click."""
+            window = Gtk.Window()
+            window.add_css_class("notes-backdrop")
+            window.remove_css_class("background")
+            self.layer_shell.init_for_window(window)
+            self.layer_shell.set_namespace(window, "JFShell-Notes-Backdrop")
+            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
+            for edge in ("TOP", "BOTTOM", "LEFT", "RIGHT"):
+                self.layer_shell.set_anchor(
+                    window, getattr(self.layer_shell.Edge, edge), True
+                )
+            # Covers the panels too.
+            self.layer_shell.set_exclusive_zone(window, -1)
+            window.set_child(Gtk.Box(hexpand=True, vexpand=True))
+            click = Gtk.GestureClick(button=0)
+            click.connect("released", lambda *_: self.close_dialog())
+            window.add_controller(click)
+            return window
+
+        def _sync_backdrop(self, *_):
+            # Off while editing: a stray click must not drop the text, and images
+            # have to be dragged in from other windows.
+            if self.backdrop is not None:
+                self.backdrop.set_visible(
+                    self.dialog.get_visible() and not self._editing()
+                )
 
         def _icon_button(self, icon_key, tooltip, callback, danger=False):
             button = Gtk.Button.new_from_icon_name(self._icons[icon_key])
