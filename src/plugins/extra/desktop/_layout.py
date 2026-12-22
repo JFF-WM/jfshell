@@ -390,3 +390,20 @@ def desktop_exposed(
     if overview_open:
         return False
     return not any(window_covers_desktop(w, workspace, output) for w in windows)
+
+
+def exposed_in_snapshot(snapshot: dict, output: Optional[str]) -> bool:
+    """:func:`desktop_exposed` for the monitor ``output``, from a jff snapshot.
+
+    An overview on another monitor leaves this one alone, and so does the
+    workspace another monitor shows (``workspaces { per-output }``).
+    """
+    overview = bool(snapshot.get("overview"))
+    overview_on = snapshot.get("overview_output")
+    if output and overview_on and overview_on != output:
+        overview = False
+    workspace = snapshot.get("workspace")
+    for monitor in snapshot.get("outputs", []):
+        if output and monitor.get("name") == output:
+            workspace = monitor.get("workspace", workspace)
+    return desktop_exposed(overview, snapshot.get("windows", []), workspace, output)

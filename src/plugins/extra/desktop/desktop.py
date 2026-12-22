@@ -45,7 +45,7 @@ def get_plugin_class():
         cell_at,
         cell_origin,
         cell_size,
-        desktop_exposed,
+        exposed_in_snapshot,
         make_grid,
         navigate,
         nearest_free_cell,
@@ -556,14 +556,9 @@ def get_plugin_class():
         def _visibility_worker(self, generation, output):
             exposed = None
             try:
-                now = jff_snapshot(("modes", "workspaces", "windows"))
+                now = jff_snapshot(("modes", "workspaces", "outputs", "windows"))
                 if "windows" in now:
-                    exposed = desktop_exposed(
-                        bool(now.get("overview")),
-                        now["windows"],
-                        now.get("workspace"),
-                        output,
-                    )
+                    exposed = exposed_in_snapshot(now, output)
             except Exception as e:
                 self.logger.debug(f"Desktop visibility check failed: {e}")
             self.schedule_in_gtk_thread(self._apply_exposure, exposed, generation)

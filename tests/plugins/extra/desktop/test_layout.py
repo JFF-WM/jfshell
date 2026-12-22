@@ -6,6 +6,7 @@ from src.plugins.extra.desktop._layout import (
     cell_origin,
     cell_size,
     desktop_exposed,
+    exposed_in_snapshot,
     first_free_cell,
     make_grid,
     natural_key,
@@ -210,6 +211,25 @@ def test_desktop_is_exposed_with_no_windows():
 def test_overview_hides_the_desktop():
     assert not desktop_exposed(True, [], 1, "DP-1")
     assert not desktop_exposed(True, [_win(minimized=True)], 1, "DP-1")
+
+
+def _snapshot(**kw):
+    outputs = [{"name": "DP-1", "workspace": 1}, {"name": "HDMI-A-1", "workspace": 2}]
+    return {"overview": False, "outputs": outputs, "windows": [], **kw}
+
+
+def test_overview_hides_only_the_desktop_of_its_monitor():
+    snap = _snapshot(overview=True, overview_output="HDMI-A-1", workspace=2)
+    assert exposed_in_snapshot(snap, "DP-1")
+    assert not exposed_in_snapshot(snap, "HDMI-A-1")
+    assert not exposed_in_snapshot(snap, None)
+    assert not exposed_in_snapshot({**snap, "overview_output": None}, "DP-1")
+
+
+def test_the_workspace_is_the_one_of_the_desktops_monitor():
+    snap = _snapshot(workspace=2, windows=[_win()])
+    assert not exposed_in_snapshot(snap, "DP-1")
+    assert exposed_in_snapshot(snap, "HDMI-A-1")
 
 
 def test_window_on_the_current_workspace_covers_the_desktop():
