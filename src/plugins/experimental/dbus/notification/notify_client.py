@@ -7,7 +7,7 @@ def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.notify_client",
         "name": "Notify Client",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "enabled": True,
         "deps": ["notify_server", "css_generator", "calendar"],
         "description": about,
@@ -15,13 +15,15 @@ def get_plugin_metadata(_):
 
 
 def get_plugin_class():
-    import re
     from ._utils import NotifyUtils
-    from ._activate import activate_notification, close_for_apps, file_to_open
-    from ._files import target_of
+    from ._activate import activate_notification, close_for_apps
+    from ._history_view import HistoryPage
     from src.plugins.core._base import BasePlugin
 
     PAGE_ID = "notifications"
+    # Cleared notifications can come back during this time.
+    UNDO_SECONDS = 6
+    RELOAD_DELAY_MS = 200
 
     class NotificationPopoverPlugin(BasePlugin):
         def __init__(self, panel_instance):
@@ -35,60 +37,59 @@ def get_plugin_class():
 
         def on_start(self):
             """
-            Pre-connects to the database and pre-loads notification data.
+            Reads the settings, adds the page and follows the history.
             """
             self.notify_utils = NotifyUtils(self.obj)
             self.notification_server = self.plugins["notify_server"]
-            self.vbox = None
-            self.show_messages = None
-            self.cached_notifications = []
-
             self.max_notifications = self.setting(["max_notifications"])
-            self.list_width = self.setting(["list_width"])
-            self.list_height = self.setting(["list_height"])
-            self.body_max_width_chars = self.setting(["body_max_width_chars"])
-            self.notification_icon_size = self.setting(["notification_icon_size"])
             self.show_messages = self.setting(["show_messages"])
-            self.notification_on_popover = {}
             # Sidebar button of the page in the clock popover (set by init_page).
             # notify_watcher shows and hides it.
             self.notification_button = None
             self.calendar = None
             self.page_root = None
-            self.dnd_switch = self.gtk.Switch()
-            self.dnd_switch.set_active(False)
-            self.dnd_switch.connect("state-set", self.on_dnd_toggled)
+            self.page_visible = False
+            # What the page showed last, and what waits for its undo to pass
+            self.history = []
+            self.cleared = []
+            self._undo_source = 0
+            self._reload_source = 0
+            self._monitor = None
             self.db_path = self.path_handler.get_data_path("db/notify/notifications.db")
-            self.run_in_thread(self._preload_notifications)
             self.plugins["css_generator"].install_css("notify.css")
             self.init_page()
+            self._watch_history()
 
-        def _preload_notifications(self):
-            """Internal method to populate the cache in a background thread."""
-            self.cached_notifications = self.fetch_last_notifications()
-            self.logger.info(
-                f"Preloaded {len(self.cached_notifications)} notifications."
-            )
-
-        def update_dnd_switch_state(self):
-            """Update the Do Not Disturb switch state based on the server setting."""
+        # ------------------------------------------------------- the history
+        def _watch_history(self) -> None:
+            """Follows the database, so an open page shows what arrives."""
             try:
-                self.dnd_switch.set_active(not self.show_messages)
-            except Exception as e:
-                self.logger.error(f"Error updating DND switch state: {e}")
+                self._monitor = self.gio.File.new_for_path(self.db_path).monitor_file(
+                    self.gio.FileMonitorFlags.NONE, None
+                )
+                self._monitor.connect("changed", self._on_history_changed)
+            except self.glib.Error as e:
+                self.logger.error(f"Error following the notifications: {e}")
 
-        def on_dnd_toggled(self, switch, state):
-            """
-            Callback when the Do Not Disturb switch is toggled.
-            state: True means DND is ON (No messages)
-            state: False means DND is OFF (Show messages)
-            """
-            new_show_messages = not state
-            self.set_plugin_setting(["show_messages"], new_show_messages)
+        def _on_history_changed(self, *_) -> None:
+            if self.page_visible and not self._reload_source:
+                self._reload_source = self.glib.timeout_add(
+                    RELOAD_DELAY_MS, self._reload
+                )
 
-            self.show_messages = new_show_messages
-            self.logger.info(
-                f"Do Not Disturb mode {'enabled' if state else 'disabled'}"
+        def _reload(self) -> bool:
+            """Reads the history again and shows it."""
+            self._reload_source = 0
+            items = self.fetch_last_notifications()
+            if items is not None:
+                self.history = items
+            self._show_history()
+            return False
+
+        def _show_history(self) -> None:
+            gone = {item["id"] for item in self.cleared}
+            self.page_root.show_history(
+                [item for item in self.history if item["id"] not in gone]
             )
 
         def fetch_last_notifications(self, limit=None):
@@ -97,20 +98,22 @@ def get_plugin_class():
 
             Args:
                 limit: Maximum number of notifications to retrieve.
+            Returns:
+                The notifications, the newest first, or None when the database
+                could not be read.
             """
             limit_val = limit if limit is not None else self.max_notifications
             try:
                 if not self.os.path.exists(self.db_path):
-                    self.logger.warning(f"Database file not found at {self.db_path}")
                     return []
-                conn = self.sqlite3.connect(self.db_path)
+                conn = self.sqlite3.connect(self.db_path, timeout=0.5)
                 cursor = conn.cursor()
                 limit_int = int(limit_val)
                 cursor.execute(f"""
                     SELECT id, app_name, summary, body, app_icon, actions, hints, timestamp,
                            dbus_id
                     FROM notifications
-                    ORDER BY timestamp DESC
+                    ORDER BY timestamp DESC, id DESC
                     LIMIT {limit_int}
                 """)
                 rows = cursor.fetchall()
@@ -144,51 +147,14 @@ def get_plugin_class():
                 return notifications
             except Exception as e:
                 self.logger.error(f"Error fetching notifications from database: {e}")
-                return []
+                return None
 
-        def _extract_first_uri_from_text(self, text: str) -> str | None:
-            """
-            Uses a regular expression to find and return the first URL in a string.
-
-            Args:
-                text: The string to search for URLs.
-            """
-            url_regex = r"(?:https?|ftp)://\S+|www\.\S+"
-            matches = re.findall(url_regex, text)
-            if matches:
-                uri = matches[0].rstrip(".,;")
-                return uri
-            return None
-
-        def on_launch_uri(self, uri: str):
-            """
-            Launches the specified URI and closes the popover.
-
-            Args:
-                uri: The URI string to open.
-            """
-            self.cmd.open_url(uri)
-            self._close_popover()
-            self.logger.info(f"Launching URI: {uri}")
-            return True
-
-        def on_launch_uri_clicked(self, button, uri: str):
-            """
-            Handler for the dedicated 'Open Link' button.
-
-            Args:
-                button: The GtkButton clicked.
-                uri: The URI string to open.
-            """
-            self.on_launch_uri(uri)
-
-        def on_notification_click(self, notification, widget):
+        def on_notification_click(self, notification):
             """
             Handle click action on a notification.
 
             Args:
                 notification: The notification data dictionary.
-                widget: The Gtk widget that received the click.
             """
             self.logger.info(f"Notification clicked: {notification.get('id')}")
             try:
@@ -205,203 +171,66 @@ def get_plugin_class():
                 self.logger.error(f"Failed to open notification: {e}")
             self._close_popover()
 
-        def handle_default_action(self, notification):
-            """
-            Deprecated: Logic centralized in on_notification_click.
-
-            Args:
-                notification: The notification data dictionary.
-            """
-            self.on_notification_click(notification, None)
-
-        def execute_default_action(self, action, notification):
-            """
-            Execute the default action specified in hints.
-
-            Args:
-                action: The action string to execute.
-                notification: The notification data dictionary.
-            """
-            try:
-                self.logger.info(f"Executing default action: {action}")
-                if action.startswith("app://"):
-                    app_id = action.split("://")[1]
-                    self.cmd.run(app_id)
-                    self._close_popover()
-            except Exception as e:
-                self.logger.error(f"Error executing default action '{action}': {e}")
-
-        def create_notification_box(self, notification):
-            """
-            Create a notification box.
-
-            Args:
-                notification: The notification data dictionary.
-            """
-            hbox = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 14)
-            hbox.add_css_class("notify-client-box")
-            close_button = self.gtk.Button.new_from_icon_name("window-close-symbolic")
-            close_button.set_tooltip_text("Close Notification")
-            self.gtk_helper.add_cursor_effect(close_button)
-            close_button.set_margin_start(2)
-            close_button.set_valign(self.gtk.Align.START)
-            close_button.add_css_class("notify-close-button")
-            close_button.connect(
-                "clicked",
-                lambda _: self.delete_notification(notification.get("id"), hbox),
+        # ------------------------------------------------------------ clearing
+        def clear_notifications(self, items) -> None:
+            """Takes notifications off the page; they are deleted once the time to
+            undo it has passed. None stands for the whole history."""
+            self.commit_cleared()
+            if items is None:  # also the ones too old to be on the page
+                items = self.fetch_last_notifications(limit=-1)
+            if not items:
+                return
+            self.cleared = items
+            self._undo_source = self.glib.timeout_add_seconds(
+                UNDO_SECONDS, self._on_undo_over
             )
-            self.update_widget_safely(hbox.append, close_button)
-            left_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 5)
-            left_box.add_css_class("notify-client-left")
-            left_box.set_halign(self.gtk.Align.START)
-            left_box.set_valign(self.gtk.Align.START)
-            right_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 5)
-            right_box.add_css_class("notify-client-right")
-            right_box.set_hexpand(True)
-            right_box.set_halign(self.gtk.Align.START)
-            if "gestures_setup" in self.plugins:
-                gestures_setup = self.plugins["gestures_setup"]
-                gestures_setup.create_gesture(
-                    widget=hbox,
-                    mouse_button=1,
-                    callback=lambda widget: self.on_notification_click(
-                        notification, widget
-                    ),
-                )
-                hbox.set_cursor(self.gdk.Cursor.new_from_name("pointer", None))
-                path = file_to_open(notification)
-                if path:
-                    hbox.set_tooltip_text(f"Open {target_of(path)}")
-            preview = self.notify_utils.load_preview(notification, 88, 56)
-            icon = None if preview else self.notify_utils.load_icon(notification)
-            if preview:
-                self.update_widget_safely(left_box.append, preview)
-            if icon and icon.get_name():
-                icon.set_pixel_size(self.notification_icon_size)
-                icon.set_halign(self.gtk.Align.START)
-                icon.add_css_class("notification-icon")
-                self.update_widget_safely(left_box.append, icon)
-            app_label = self.gtk.Label(label=f"<b>{notification['app_name']}</b>")
-            app_label.set_use_markup(True)
-            app_label.add_css_class("notify-client-app-label")
-            app_label.set_halign(self.gtk.Align.START)
-            app_label.set_ellipsize(self.pango.EllipsizeMode.END)
-            app_label.set_max_width_chars(12)
-            self.update_widget_safely(left_box.append, app_label)
-            summary_label = self.gtk.Label(label=notification["summary"])
-            summary_label.set_wrap(True)
-            summary_label.set_wrap_mode(self.pango.WrapMode.WORD_CHAR)
-            summary_label.set_xalign(0)
-            summary_label.set_halign(self.gtk.Align.START)
-            summary_label.add_css_class("notify-client-heading")
-            self.update_widget_safely(right_box.append, summary_label)
-            body_label = self.gtk.Label(label=notification["body"])
-            body_label.set_wrap(True)
-            body_label.set_wrap_mode(self.pango.WrapMode.WORD_CHAR)
-            body_label.set_xalign(0)
-            body_label.set_max_width_chars(self.body_max_width_chars)
-            body_label.set_halign(self.gtk.Align.START)
-            self.update_widget_safely(right_box.append, body_label)
-            body_label.add_css_class("notify-client-body-label")
-            timestamp_label = self.gtk.Label(label=notification["timestamp"])
-            timestamp_label.set_halign(self.gtk.Align.START)
-            timestamp_label.add_css_class("notify-client-timestamp")
-            self.update_widget_safely(right_box.append, timestamp_label)
-            self.update_widget_safely(hbox.append, left_box)
-            self.update_widget_safely(hbox.append, right_box)
-            separator = self.gtk.Separator.new(self.gtk.Orientation.HORIZONTAL)
-            separator.add_css_class("notify-client-separator")
-            self.update_widget_safely(self.vbox.append, hbox)
-            self.update_widget_safely(self.vbox.append, separator)
-            self.notification_on_popover[notification["id"]] = hbox
-            return hbox
+            self.page_root.show_undo(len(items))
+            self._show_history()
 
-        def clear_all_notifications(self, *_) -> None:
-            """Clear all notifications from the database and remove them from the UI."""
+        def undo_clear(self) -> None:
+            """Brings back what was cleared last."""
+            self.cleared = []
+            self._stop_undo()
+            self._show_history()
+
+        def _on_undo_over(self) -> bool:
+            self._undo_source = 0
+            self.commit_cleared()
+            return False
+
+        def _stop_undo(self) -> None:
+            if self._undo_source:
+                self.glib.source_remove(self._undo_source)
+                self._undo_source = 0
+            self.page_root.show_undo(0)
+
+        def commit_cleared(self) -> None:
+            """Deletes what was cleared from the database, for good."""
+            items, self.cleared = self.cleared, []
+            self._stop_undo()
+            if not items:
+                return
+            gone = {item["id"] for item in items}
+            self.history = [item for item in self.history if item["id"] not in gone]
             try:
                 conn = self.sqlite3.connect(self.db_path)
-                cursor = conn.cursor()
-
-                cleared_ids = [
-                    row[0]
-                    for row in cursor.execute(
-                        "SELECT dbus_id FROM notifications WHERE dbus_id IS NOT NULL"
+                try:
+                    conn.executemany(
+                        "DELETE FROM notifications WHERE id = ?", [(i,) for i in gone]
                     )
-                ]
-                cursor.execute("DELETE FROM notifications")
-                conn.commit()  # Explicitly end the transaction
-
-                conn.isolation_level = None
-                cursor.execute("VACUUM")
-                conn.isolation_level = ""  # Restore default behavior
-
-                conn.close()
-
-                child = self.vbox.get_first_child()
-                while child:
-                    next_child = child.get_next_sibling()
-                    self.vbox.remove(child)
-                    child = next_child
-
-                self.notification_on_popover = {}
-                self.cached_notifications = []
-                # The history no longer holds them: the apps can let go.
-                close_for_apps(getattr(self, "notification_server", None), cleared_ids)
-                self.logger.info("All notifications cleared and database vacuumed.")
+                    conn.commit()
+                    conn.isolation_level = None
+                    conn.execute("VACUUM")
+                finally:
+                    conn.close()
             except Exception as e:
                 self.logger.error(f"Error clearing notifications: {e}")
-
-        def delete_notification(self, notification_id: int, notification_box) -> None:
-            """
-            Delete a notification from the database and remove it from the UI.
-
-            Args:
-                notification_id: ID of the notification to delete.
-                notification_box: The GtkBox containing the notification.
-            """
-            try:
-                conn = self.sqlite3.connect(self.db_path)
-                cursor = conn.cursor()
-
-                row = cursor.execute(
-                    "SELECT dbus_id FROM notifications WHERE id = ?", (notification_id,)
-                ).fetchone()
-                dbus_id = row[0] if row else None
-                cursor.execute(
-                    "DELETE FROM notifications WHERE id = ?", (notification_id,)
-                )
-                conn.commit()
-
-                conn.isolation_level = None
-                cursor.execute("VACUUM")
-                conn.isolation_level = ""
-
-                conn.close()
-
-                parent = notification_box.get_parent()
-                if parent:
-                    separator = notification_box.get_next_sibling()
-                    parent.remove(notification_box)
-                    if separator and isinstance(separator, self.gtk.Separator):
-                        parent.remove(separator)
-
-                if notification_id in self.notification_on_popover:
-                    del self.notification_on_popover[notification_id]
-
-                self.cached_notifications = [
-                    n for n in self.cached_notifications if n["id"] != notification_id
-                ]
-                # The history no longer holds it: the app can let go.
-                if dbus_id is not None:
-                    close_for_apps(
-                        getattr(self, "notification_server", None), [dbus_id]
-                    )
-
-                self.logger.info(
-                    f"Notification {notification_id} deleted and database vacuumed."
-                )
-            except Exception as e:
-                self.logger.error(f"Error deleting notification {notification_id}: {e}")
+                return
+            # The history no longer holds them: the apps can let go.
+            close_for_apps(
+                getattr(self, "notification_server", None),
+                [i["dbus_id"] for i in items if i.get("dbus_id") is not None],
+            )
 
         def init_page(self) -> None:
             """Build the page and add it to the clock popover's sidebar."""
@@ -425,102 +254,37 @@ def get_plugin_class():
                 "Notifications",
                 self.page_root,
                 on_show=self.on_page_show,
+                on_hide=self.on_page_hide,
             )
             if added:
                 self.notification_button = self.calendar.pages[PAGE_ID]["button"]
                 self.notification_button.add_css_class("notification-panel-button")
 
         def build_page(self) -> None:
-            """Creates the widgets of the notifications page (list and controls)."""
-            self.page_root = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 5)
-            self.page_root.add_css_class("notify-popover")
-            self.page_root.set_margin_top(6)
-            self.page_root.set_margin_bottom(6)
-            self.page_root.set_margin_start(10)
-            self.page_root.set_margin_end(10)
-
-            # Notifications Scrolled Area
-            self.vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 8)
-            self.vbox.add_css_class("notify-client-list")
-            self.vbox.set_vexpand(True)
-
-            scrolled_window = self.gtk.ScrolledWindow()
-            scrolled_window.set_child(self.vbox)
-            scrolled_window.set_overlay_scrolling(False)
-
-            # Enable natural height AND width propagation
-            scrolled_window.set_propagate_natural_height(True)
-            scrolled_window.set_propagate_natural_width(False)
-
-            scrolled_window.set_min_content_height(int(self.list_height))
-            scrolled_window.set_max_content_height(int(self.list_height))
-
-            # Fixed width: long text wraps instead of widening the popover
-            scrolled_window.set_min_content_width(int(self.list_width))
-            scrolled_window.set_max_content_width(int(self.list_width))
-
-            scrolled_window.set_policy(
-                self.gtk.PolicyType.NEVER,
-                self.gtk.PolicyType.AUTOMATIC,
+            """Creates the notifications page."""
+            self.page_root = HistoryPage(
+                on_open=self.on_notification_click,
+                on_clear=self.clear_notifications,
+                on_undo=self.undo_clear,
+                on_quiet=self.toggle_quiet,
+                icon_of=self.notify_utils.load_icon,
+                preview_of=self.notify_utils.load_picture,
+                add_cursor=self.gtk_helper.add_cursor_effect,
             )
-            self.update_widget_safely(self.page_root.append, scrolled_window)
-
-            # Bottom Controls Row
-            bottom_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 10)
-            bottom_box.set_margin_top(4)
-            bottom_box.add_css_class("notify-bottom-box")
-
-            # Unified DND Toggle Button (Left)
-            dnd_label = (
-                "Show Notifications"
-                if getattr(self, "dnd_enabled", False)
-                else "Do Not Disturb"
-            )
-            self.dnd_toggle_btn = self.gtk.Button(label=dnd_label)
-            self.dnd_toggle_btn.add_css_class("notify-dnd-button")
-            self.dnd_toggle_btn.connect("clicked", self.on_dnd_button_clicked)
-            self.gtk_helper.add_cursor_effect(self.dnd_toggle_btn)
-
-            # Clear All Button (Right)
-            clear_button = self.gtk.Button(label="Clear All")
-            clear_button.set_halign(self.gtk.Align.END)
-            clear_button.set_hexpand(True)
-            clear_button.connect("clicked", lambda _: self.clear_all_notifications())
-            clear_button.set_tooltip_text("Clear All Notifications")
-            clear_button.add_css_class("notify-clear-button")
-            self.gtk_helper.add_cursor_effect(clear_button)
-
-            self.update_widget_safely(bottom_box.append, self.dnd_toggle_btn)
-            self.update_widget_safely(bottom_box.append, clear_button)
-            self.update_widget_safely(self.page_root.append, bottom_box)
+            self.page_root.show_quiet(not self.show_messages)
+            # notify_icon follows this button
+            self.dnd_toggle_btn = self.page_root.quiet_button
 
         def on_page_show(self) -> None:
-            """The page became visible: refresh the list from the cache."""
-            # Clear existing widgets
-            child = self.vbox.get_first_child()
-            while child:
-                next_child = child.get_next_sibling()
-                self.vbox.remove(child)
-                child = next_child
+            """The page became visible: show the history as it is now."""
+            self.page_visible = True
+            self.page_root.show_quiet(not self.show_messages)
+            self._reload()
 
-            self.notification_on_popover = {}
-
-            # Load notifications
-            notifications = (
-                self.cached_notifications
-                if self.cached_notifications
-                else self.fetch_last_notifications()
-            )
-
-            if not notifications:
-                no_notify_label = self.gtk.Label(label="No recent notifications")
-                no_notify_label.add_css_class("no-notifications-label")
-                self.update_widget_safely(self.vbox.append, no_notify_label)
-            else:
-                for notification in notifications:
-                    self.create_notification_box(notification)
-
-            self.run_in_thread(self._preload_notifications)
+        def on_page_hide(self) -> None:
+            self.page_visible = False
+            self.page_root.fold()
+            self.commit_cleared()
 
         def _close_popover(self) -> None:
             """Close the clock popover that hosts the notifications page."""
@@ -530,19 +294,21 @@ def get_plugin_class():
 
         def on_disable(self) -> None:
             """Take the page out of the clock popover."""
+            if self._monitor:
+                self._monitor.cancel()
+            if self._reload_source:
+                self.glib.source_remove(self._reload_source)
+                self._reload_source = 0
+            if self.page_root is not None:
+                self.commit_cleared()
             if self.calendar:
                 self.calendar.remove_page(PAGE_ID)
                 self.notification_button = None
 
-        def on_dnd_button_clicked(self, button) -> None:
-            """Toggles DND state and updates the button label."""
-            self.dnd_enabled = not getattr(self, "dnd_enabled", False)
-
-            if self.dnd_enabled:
-                button.set_label("Show Notifications")
-            else:
-                button.set_label("Do Not Disturb")
-
-            self.on_dnd_toggled(None, self.dnd_enabled)
+        def toggle_quiet(self) -> None:
+            """Switches Do Not Disturb: notifications are kept without a pop-up."""
+            self.show_messages = not self.show_messages
+            self.set_plugin_setting(["show_messages"], self.show_messages)
+            self.page_root.show_quiet(not self.show_messages)
 
     return NotificationPopoverPlugin

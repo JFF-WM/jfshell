@@ -119,6 +119,10 @@ class NotifyUtils(BasePlugin):
         path = hinted_image(hints)
         if "/" not in path or "image-data" in hints:
             return None
+        return self.load_picture(path, width, height)
+
+    def load_picture(self, path: str, width: int, height: int) -> Optional[Gtk.Widget]:
+        """A preview of the picture in the file ``path``, see ``load_preview``."""
         info = GdkPixbuf.Pixbuf.get_file_info(path)
         if info[0] is None or max(info[1], info[2]) < PREVIEW_MIN_PIXELS:
             return None

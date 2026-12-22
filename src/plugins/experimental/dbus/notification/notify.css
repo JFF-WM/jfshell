@@ -9,50 +9,6 @@
   background-color: alpha(currentColor, 0.08);
 }
 
-.notification-icon {
-  -gtk-icon-size: 32px;
-}
-
-.notify-client-box {
-  padding: 10px 12px;
-  background-color: var(--theme-bg-view-secondary);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-l);
-  box-shadow: var(--shadow-small);
-}
-
-.notify-client-box:hover {
-  background-color: var(--color-bg-button-flat-hover);
-}
-
-.notify-client-heading {
-  font-weight: var(--font-weight-bold);
-  color: var(--theme-fg-label-primary);
-}
-
-.notify-client-body-label {
-  color: var(--theme-fg-label-primary);
-}
-
-.notify-client-timestamp,
-.no-notifications-label {
-  color: var(--theme-fg-label-secondary);
-  font-size: 11px;
-}
-
-.notify-clear-button,
-.notify-dnd-button {
-  background-color: transparent;
-  background-image: none;
-  border-radius: var(--radius-m);
-  box-shadow: none;
-}
-
-.notify-clear-button:hover,
-.notify-dnd-button:hover {
-  background-color: var(--color-bg-button-flat-hover);
-}
-
 /* Popup window shown by the notification server */
 window.notify-window,
 .notify-window {
@@ -93,44 +49,6 @@ window.notify-window,
   background-color: var(--color-bg-button-normal);
 }
 
-
-/* Popover shell + list of cards */
-.notify-popover.background > contents {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-window-float);
-}
-
-.notify-popover.background > arrow {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-}
-
-.notify-client-list {
-  background: transparent;
-}
-
-/* Cards replace the old separator lines */
-.notify-client-separator {
-  min-height: 0;
-  opacity: 0;
-  margin: 0;
-}
-
-.notify-client-left {
-  min-width: 56px;
-}
-
-.notify-client-app-label {
-  font-size: 11px;
-  color: var(--theme-fg-label-secondary);
-}
-
-.notify-client-heading {
-  font-size: 13px;
-}
-
 .notify-close-button {
   min-width: 24px;
   min-height: 24px;
@@ -146,25 +64,163 @@ window.notify-window,
   color: var(--theme-status-danger);
 }
 
-.notify-bottom-box {
-  padding-top: 8px;
-  border-top: 1px solid var(--color-separator-line);
+/* ---- Page of the clock popover ------------------------------------------
+
+   The cards (.calendar-card) come from calendar.css. The popover is a CSS child
+   of the panel: the .notify-page prefix is what makes the button rules win over
+   the panel's own ".single-panel button". */
+
+.notify-page {
+  min-width: 360px;
+  padding: 10px;
 }
 
-.notify-dnd-button,
-.notify-clear-button {
-  padding: 6px 14px;
-  border-radius: var(--radius-m);
-  background-color: var(--color-bg-button-normal);
-  background-image: none;
+.notify-title {
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.notify-app,
+.notify-heading {
+  font-weight: 700;
+}
+
+.notify-note {
+  font-size: 0.9em;
+  opacity: 0.7;
+  font-feature-settings: "tnum";
+}
+
+.notify-body {
+  opacity: 0.85;
+}
+
+.notify-quiet {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, #ee9a3a 22%, transparent);
+}
+
+.notify-group {
+  padding: 8px 8px 10px 14px;
+}
+
+.notify-page button.notify-row,
+.notify-page button.notify-tile,
+.notify-page button.notify-more,
+.notify-page button.notify-clear,
+.notify-page button.notify-icon-button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background: transparent;
   box-shadow: none;
 }
 
-.notify-dnd-button:hover,
-.notify-clear-button:hover {
-  background-color: var(--color-bg-button-normal-hover);
+.notify-page button.notify-row {
+  margin-left: -8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  font-weight: inherit;
 }
 
-.notify-clear-button:hover {
-  color: var(--theme-status-danger);
+.notify-page button.notify-tile,
+.notify-page button.notify-more {
+  padding: 0;
+  border-radius: 10px;
+}
+
+.notify-page button.notify-tile,
+.notify-page button.notify-more,
+.notify-page button.notify-row:hover,
+.notify-page button.notify-icon-button:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.notify-page button.notify-more:hover {
+  background-color: alpha(currentColor, 0.2);
+}
+
+.notify-page button.notify-tile:hover {
+  opacity: 0.8;
+}
+
+.notify-more label {
+  font-weight: 700;
+}
+
+.notify-page button.notify-icon-button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.notify-page button.notify-icon-button.on {
+  background-color: #ee9a3a;
+}
+
+.notify-icon-button.on image {
+  color: #2b1a05;
+}
+
+/* The ✕ only shows while the mouse is over its row, or when it has the focus. */
+.notify-page button.notify-clear {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.notify-clear image {
+  -gtk-icon-size: 14px;
+}
+
+.notify-page .notify-hover:hover button.notify-clear,
+.notify-page button.notify-clear:focus-visible {
+  opacity: 0.75;
+}
+
+.notify-page .notify-hover button.notify-clear:hover {
+  opacity: 1;
+  background-color: alpha(currentColor, 0.16);
+}
+
+.notify-page button.notify-clear.over {
+  margin: 4px;
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+.notify-page .notify-hover button.notify-clear.over:hover {
+  background-color: #000000;
+}
+
+.notify-clear.over image {
+  color: #ffffff;
+}
+
+.notify-undo {
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.12);
+}
+
+.notify-page button.notify-pill {
+  min-height: 28px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background-image: none;
+  background-color: alpha(currentColor, 0.14);
+  box-shadow: none;
+}
+
+.notify-page button.notify-pill:hover {
+  background-color: alpha(currentColor, 0.24);
+}
+
+.notify-empty {
+  opacity: 0.6;
 }

@@ -13,26 +13,6 @@ org.jfshell.plugin.notify_client {
             default 10
             hint "The timeout (in seconds) before a new notification disappears (server-side setting)."
         }
-        list_width {
-            type "int"
-            default 300
-            hint "Fixed width (in pixels) of the notification list in the clock popover; long text wraps."
-        }
-        list_height {
-            type "int"
-            default 270
-            hint "Fixed height (in pixels) of the notification list in the clock popover, about 3 notifications; the rest scroll."
-        }
-        body_max_width_chars {
-            type "int"
-            default 30
-            hint "The maximum character width for the notification body text before it wraps in the popover."
-        }
-        notification_icon_size {
-            type "int"
-            default 40
-            hint "The size (in pixels) for the application icon displayed in a notification box."
-        }
         show_messages {
             type "bool"
             default true
