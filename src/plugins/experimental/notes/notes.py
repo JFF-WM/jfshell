@@ -24,8 +24,9 @@ def get_plugin_class():
     """
     Returns the MenuNotes class with necessary imports scoped inside.
     """
+    import os
     import time
-    from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
     from src.plugins.core._base import BasePlugin
     from ._notes_format import (
         first_line,
@@ -37,11 +38,29 @@ def get_plugin_class():
         reminder_summary,
         split_content,
     )
+    from ._notes_images import EXTENSIONS, ImageStore
     from ._notes_manager import NotesManager
 
     PRESET_MINUTES = (5, 15, 30, 60, 180)
     UNDO_SECONDS = 6
     TOAST_SECONDS = 2
+    VIEWER_SIZE = 1600
+
+    def load_texture(path, width, height, upscale=True):
+        """A texture fitting ``width`` x ``height``, or None if unreadable."""
+        try:
+            info, real_width, real_height = GdkPixbuf.Pixbuf.get_file_info(path)
+            if info is None:
+                return None
+            if not upscale and real_width <= width and real_height <= height:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+            else:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                    path, width, height, True
+                )
+            return Gdk.Texture.new_for_pixbuf(pixbuf.apply_embedded_orientation())
+        except GLib.Error:
+            return None
 
     class MenuNotes(BasePlugin):
         """
@@ -59,6 +78,14 @@ def get_plugin_class():
         def on_start(self):
             self.db_path = self.path_handler.get_data_path("db/notes/notes.db")
             self.manager = NotesManager(self.db_path)
+            self.images = ImageStore(
+                os.path.join(os.path.dirname(str(self.db_path)), "images")
+            )
+            self._draft_images = []
+            self._draft_added = []  # copied for this draft, not saved yet
+            self._draft_token = 0
+            self._picking = False
+            self._viewer_path = None
             self.dialog = None
             self.listbox = None
             self.reminder_timer_id = None
@@ -173,9 +200,12 @@ def get_plugin_class():
                     ["emblem-ok-symbolic", "document-save-symbolic"],
                 ),
                 "undo": icon("edit-undo-symbolic", ["edit-undo"]),
+                "image": icon("insert-image-symbolic", ["image-x-generic-symbolic"]),
             }
 
-            self.run_in_async_task(self.manager.initialize_db())
+            self.run_in_async_task(
+                self._referenced_images(), on_finish=self._prune_images
+            )
             self.create_notes_ui()
             self._register_actions()
             self.plugins["css_generator"].install_css("notes.css")
@@ -189,6 +219,8 @@ def get_plugin_class():
             )
 
         def on_disable(self):
+            self._discard_draft()
+            self._forget_undo()
             if self._calendar_attach_id is not None:
                 GLib.source_remove(self._calendar_attach_id)
                 self._calendar_attach_id = None
@@ -231,6 +263,8 @@ def get_plugin_class():
             self.main_widget = (self.button_notes, "append")
 
         def toggle_dialog(self, *_):
+            if self._picking:
+                return
             if self.dialog is not None and self.dialog.get_visible():
                 self.close_dialog()
             else:
@@ -241,9 +275,12 @@ def get_plugin_class():
             self.toggle_dialog()
 
         def open_dialog(self):
+            if self._picking:
+                return
             if self.dialog is None:
                 self._build_dialog()
             self.searchbar.set_text("")
+            self._discard_draft()
             self._mode = "view"
             self.confirm_revealer.set_reveal_child(False)
             self.refresh_notes()
@@ -252,6 +289,7 @@ def get_plugin_class():
 
         def close_dialog(self):
             if self.dialog is not None:
+                self._discard_draft()
                 self._mode = "view"
                 self.dialog.set_visible(False)
 
@@ -444,6 +482,7 @@ def get_plugin_class():
             self.detail_stack.add_named(self._build_view_page(), "view")
             self.detail_stack.add_named(self._build_edit_page(), "edit")
             self.detail_stack.add_named(self._build_empty_page(), "empty")
+            self.detail_stack.add_named(self._build_image_page(), "image")
             self.detail_stack.set_visible_child_name("empty")
 
             overlay = Gtk.Overlay()
@@ -488,6 +527,8 @@ def get_plugin_class():
             self.desc_label.set_hexpand(True)
             self.desc_label.add_css_class("notes-dialog-desc")
             body.append(self.desc_label)
+            self.view_images = self._new_image_strip()
+            body.append(self.view_images)
             body.append(self._build_reminder_card())
             scroller.set_child(body)
             return scroller
@@ -612,6 +653,20 @@ def get_plugin_class():
             desc_overlay.set_child(desc_scroller)
             desc_overlay.add_overlay(self.desc_placeholder_label)
 
+            images_head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            images_hint = Gtk.Label(label="Paste or drop images here", xalign=0)
+            images_hint.set_hexpand(True)
+            images_hint.add_css_class("notes-dialog-subtitle")
+            attach = self._text_button("Attach image", self._on_attach_clicked)
+            images_head.append(images_hint)
+            images_head.append(attach)
+            self.edit_images = self._new_image_strip()
+
+            drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+            drop.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            drop.connect("drop", self._on_files_dropped)
+            page.add_controller(drop)
+
             footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             hint = Gtk.Label(label="Ctrl+Enter to save \u2022 Esc to cancel", xalign=0)
             hint.set_hexpand(True)
@@ -630,8 +685,259 @@ def get_plugin_class():
             page.append(self.entry_title)
             page.append(desc_label)
             page.append(desc_overlay)
+            page.append(images_head)
+            page.append(self.edit_images)
             page.append(footer)
             return page
+
+        # ------------------------------------------------------------------
+        # Images
+        # ------------------------------------------------------------------
+        def _new_image_strip(self):
+            """A single row of thumbnails that scrolls sideways."""
+            strip = Gtk.ScrolledWindow()
+            strip.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+            strip.set_propagate_natural_height(True)
+            strip.set_child(Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8))
+            strip.set_visible(False)
+            return strip
+
+        def _fill_image_strip(self, strip, names, removable=False):
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            box.set_halign(Gtk.Align.START)
+            box.set_margin_bottom(8)
+            strip.set_child(box)
+            for name in names:
+                path = self.images.path(name)
+                texture = load_texture(path, 120, 90)
+                if texture is not None:
+                    picture = Gtk.Picture.new_for_paintable(texture)
+                    picture.set_can_shrink(False)
+                else:
+                    picture = Gtk.Image.new_from_icon_name(self._icons["image"])
+                    picture.set_pixel_size(48)
+                picture.set_size_request(120, 90)
+
+                thumb = Gtk.Button(child=picture)
+                thumb.set_focus_on_click(False)
+                thumb.set_tooltip_text("View image")
+                thumb.add_css_class("notes-dialog-thumb")
+                thumb.set_sensitive(texture is not None)
+                if not removable:
+                    thumb.connect("clicked", lambda _b, p=path: self._show_image(p))
+                    self.gtk_helper.add_cursor_effect(thumb)
+                    box.append(thumb)
+                    continue
+
+                thumb.set_can_target(False)
+                thumb.set_focusable(False)
+                thumb.set_tooltip_text(None)
+                remove = self._icon_button(
+                    "close",
+                    "Remove image",
+                    lambda _b, n=name: self._remove_draft_image(n),
+                )
+                remove.add_css_class("notes-dialog-thumb-remove")
+                remove.set_halign(Gtk.Align.END)
+                remove.set_valign(Gtk.Align.START)
+                overlay = Gtk.Overlay(child=thumb)
+                overlay.add_overlay(remove)
+                box.append(overlay)
+            strip.set_visible(bool(names))
+
+        def _build_image_page(self):
+            page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            self.viewer_picture = Gtk.Picture(vexpand=True, hexpand=True)
+            self.viewer_picture.set_content_fit(Gtk.ContentFit.SCALE_DOWN)
+            buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            buttons.set_halign(Gtk.Align.END)
+            buttons.append(
+                self._text_button("Open externally", self._on_open_image_clicked)
+            )
+            buttons.append(
+                self._text_button("Close", lambda *_: self._close_image(), "primary")
+            )
+            page.append(self.viewer_picture)
+            page.append(buttons)
+            return page
+
+        def _show_image(self, path):
+            texture = load_texture(path, VIEWER_SIZE, VIEWER_SIZE, upscale=False)
+            if texture is None:
+                self._show_toast(
+                    "Could not open the image", undo=False, seconds=TOAST_SECONDS
+                )
+                return
+            self._viewer_path = path
+            self.viewer_picture.set_paintable(texture)
+            self.detail_stack.set_visible_child_name("image")
+
+        def _viewing_image(self):
+            return self.detail_stack.get_visible_child_name() == "image"
+
+        def _close_image(self):
+            self.detail_stack.set_visible_child_name("view")
+
+        def _on_open_image_clicked(self, *_):
+            # The dialog is a layer surface and would cover the image viewer.
+            path = self._viewer_path
+            self.close_dialog()
+            try:
+                uri = Gio.File.new_for_path(path).get_uri()
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+            except GLib.Error as e:
+                self.logger.error(f"Notes: could not open {path}: {e}")
+
+        def _begin_draft(self, names=()):
+            self._discard_draft()
+            self._draft_images = list(names)
+            self._fill_image_strip(self.edit_images, self._draft_images, True)
+
+        def _discard_draft(self):
+            """Drop an unsaved editor, deleting the files copied only for it."""
+            self._draft_token += 1
+            self.images.remove(self._draft_added)
+            self._draft_added = []
+            self._draft_images = []
+
+        def _add_draft_image(self, name):
+            self._draft_added.append(name)
+            self._draft_images.append(name)
+            self._fill_image_strip(self.edit_images, self._draft_images, True)
+
+        def _remove_draft_image(self, name):
+            self._draft_images.remove(name)
+            if name in self._draft_added:
+                self._draft_added.remove(name)
+                self.images.remove([name])
+            self._fill_image_strip(self.edit_images, self._draft_images, True)
+
+        def _attach_files(self, files):
+            """Copy the image files among ``files``; returns how many were added."""
+            added = 0
+            for file in files:
+                path = file.get_path()
+                if not path or not path.lower().endswith(EXTENSIONS):
+                    continue
+                if GdkPixbuf.Pixbuf.get_file_info(path)[0] is None:
+                    continue
+                try:
+                    self._add_draft_image(self.images.add(path))
+                    added += 1
+                except OSError as e:
+                    self.logger.error(f"Notes: could not attach {path}: {e}")
+            if added < len(files) and added:
+                self._show_toast(
+                    "Some files were not images", undo=False, seconds=TOAST_SECONDS
+                )
+            elif not added and files:
+                self._show_toast(
+                    "Not a supported image", undo=False, seconds=TOAST_SECONDS
+                )
+            return added
+
+        def _on_files_dropped(self, _target, file_list, _x, _y):
+            if not self._editing():
+                return False
+            return self._attach_files(file_list.get_files()) > 0
+
+        def _on_attach_clicked(self, *_):
+            file_filter = Gtk.FileFilter()
+            file_filter.set_name("Images")
+            for extension in EXTENSIONS:
+                file_filter.add_suffix(extension[1:])
+            filters = Gio.ListStore.new(Gtk.FileFilter)
+            filters.append(file_filter)
+            chooser = Gtk.FileDialog(title="Attach images", filters=filters)
+
+            # The notes dialog would cover the chooser and keep the keyboard.
+            self._picking = True
+            self.dialog.set_visible(False)
+            token = self._draft_token
+
+            def on_chosen(dialog, result):
+                self._picking = False
+                if self.dialog is None:
+                    return
+                self.dialog.present()
+                try:
+                    chosen = dialog.open_multiple_finish(result)
+                except GLib.Error as e:
+                    if not e.matches(
+                        Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED
+                    ):
+                        self.logger.error(f"Notes: file chooser failed: {e}")
+                    return
+                if token == self._draft_token:
+                    self._attach_files(list(chosen))
+
+            chooser.open_multiple(None, None, on_chosen)
+
+        def _paste_image(self):
+            """Handle Ctrl+V for copied images; False leaves it to the text fields."""
+            display = Gdk.Display.get_default()
+            if display is None:
+                return False
+            clipboard = display.get_clipboard()
+            formats = clipboard.get_formats()
+            mime_types = formats.get_mime_types() or []
+            token = self._draft_token
+            focus = self.dialog.get_focus()
+
+            if formats.contain_gtype(Gdk.FileList) or "text/uri-list" in mime_types:
+
+                def on_files(source, result):
+                    try:
+                        files = source.read_value_finish(result).get_files()
+                    except GLib.Error:
+                        files = []
+                    if token != self._draft_token:
+                        return
+                    if any(
+                        (f.get_path() or "").lower().endswith(EXTENSIONS) for f in files
+                    ):
+                        self._attach_files(files)
+                    elif focus is not None:
+                        focus.activate_action("clipboard.paste", None)
+
+                clipboard.read_value_async(
+                    Gdk.FileList, GLib.PRIORITY_DEFAULT, None, on_files
+                )
+                return True
+
+            has_text = any(m.startswith("text/plain") for m in mime_types)
+            has_image = formats.contain_gtype(Gdk.Texture) or any(
+                m.startswith("image/") for m in mime_types
+            )
+            if has_text or not has_image:
+                return False
+
+            def on_texture(source, result):
+                try:
+                    texture = source.read_texture_finish(result)
+                except GLib.Error as e:
+                    self.logger.error(f"Notes: could not paste image: {e}")
+                    return
+                if texture is None or token != self._draft_token:
+                    return
+                name = self.images.new_name(".png")
+                if texture.save_to_png(self.images.path(name)):
+                    self._add_draft_image(name)
+
+            clipboard.read_texture_async(None, on_texture)
+            return True
+
+        async def _referenced_images(self):
+            try:
+                notes = await self.manager.get_notes()
+            except Exception as e:
+                self.logger.error(f"Notes: load failed: {e}")
+                return None
+            return [name for note in notes for name in note.images]
+
+        def _prune_images(self, referenced):
+            if referenced is not None and not self._editing():
+                self.images.prune(referenced)
 
         def _build_empty_page(self):
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -818,6 +1124,14 @@ def get_plugin_class():
             icon.set_halign(Gtk.Align.CENTER)
             icon.set_valign(Gtk.Align.CENTER)
             icon.add_css_class("notes-dialog-icon-note")
+            texture = (
+                load_texture(self.images.path(note.images[0]), 80, 80)
+                if note.images
+                else None
+            )
+            if texture is not None:
+                icon.set_from_paintable(texture)
+                icon.set_pixel_size(36)
             lead.append(icon)
             row_box.append(lead)
 
@@ -936,7 +1250,9 @@ def get_plugin_class():
         def _on_key_pressed(self, _controller, keyval, _keycode, state):
             ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
             if keyval == Gdk.KEY_Escape:
-                if self._editing():
+                if self._viewing_image():
+                    self._close_image()
+                elif self._editing():
                     self._cancel_edit()
                 elif self.confirm_revealer.get_reveal_child():
                     self.confirm_revealer.set_reveal_child(False)
@@ -945,6 +1261,8 @@ def get_plugin_class():
                 else:
                     self.close_dialog()
                 return True
+            if ctrl and keyval in (Gdk.KEY_v, Gdk.KEY_V) and self._editing():
+                return self._paste_image()
             if ctrl and keyval in (Gdk.KEY_n, Gdk.KEY_N):
                 self._start_new()
                 return True
@@ -1010,6 +1328,8 @@ def get_plugin_class():
                 self._show_empty()
                 return
             self._selected_id = note_id
+            if self._editing():
+                self._discard_draft()
             self._mode = "view"
             stamp, title = split_content(note.content)
             self.detail_title.set_label(title or "Untitled")
@@ -1020,7 +1340,9 @@ def get_plugin_class():
             self.detail_subtitle.set_label(" \u2022 ".join(parts))
             self._set_actions_sensitive(True)
 
+            self._fill_image_strip(self.view_images, note.images)
             description = (note.description or "").strip()
+            self.desc_label.set_visible(bool(description) or not note.images)
             if description:
                 self.desc_label.set_label(description)
                 self.desc_label.remove_css_class("empty")
@@ -1046,6 +1368,7 @@ def get_plugin_class():
             self.listbox.unselect_all()
             self.entry_title.set_text("")
             self.text_desc.get_buffer().set_text("")
+            self._begin_draft()
             self.btn_save.set_label(self.add_button_label)
             self.detail_title.set_label("New note")
             self.detail_subtitle.set_label("")
@@ -1061,6 +1384,7 @@ def get_plugin_class():
             _stamp, title = split_content(note.content)
             self.entry_title.set_text(title)
             self.text_desc.get_buffer().set_text(note.description or "")
+            self._begin_draft(note.images)
             self.btn_save.set_label("Save")
             self.detail_title.set_label("Edit note")
             self.detail_subtitle.set_label(title)
@@ -1072,6 +1396,7 @@ def get_plugin_class():
         def _cancel_edit(self):
             if not self._editing():
                 return
+            self._discard_draft()
             if self._mode == "new":
                 self._selected_id = self._previous_id
                 self._mode = "view"
@@ -1098,6 +1423,7 @@ def get_plugin_class():
             if self._mode == "new":
                 content = join_content(new_stamp(), title)
                 note_id = None
+                previous = ()
             else:
                 note = self._selected_note()
                 if note is None:
@@ -1106,17 +1432,30 @@ def get_plugin_class():
                 stamp, _old = split_content(note.content)
                 content = join_content(stamp or new_stamp(), title)
                 note_id = note.id
+                previous = note.images
             self.btn_save.set_sensitive(False)
+            images = tuple(self._draft_images)
+            dropped = [name for name in previous if name not in images]
+            # The save owns the new files now, closing must not delete them.
+            added, self._draft_added = self._draft_added, []
+
+            def on_finish(saved_id):
+                if saved_id is None:
+                    self._draft_added.extend(added)
+                else:
+                    self.images.remove(dropped)
+                self._on_saved(saved_id)
+
             self.run_in_async_task(
-                self._save_note(note_id, content, description),
-                on_finish=self._on_saved,
+                self._save_note(note_id, content, description, images),
+                on_finish=on_finish,
             )
 
-        async def _save_note(self, note_id, content, description):
+        async def _save_note(self, note_id, content, description, images):
             try:
                 if note_id is None:
-                    return await self.manager.add_note(content, description)
-                await self.manager.edit_note(note_id, content, description)
+                    return await self.manager.add_note(content, description, images)
+                await self.manager.edit_note(note_id, content, description, images)
                 return note_id
             except Exception as e:
                 self.logger.error(f"Notes: save failed: {e}")
@@ -1166,6 +1505,7 @@ def get_plugin_class():
                 self._select_and_scroll(rows[min(index, len(rows) - 1)])
             else:
                 self._show_empty()
+            self._forget_undo()
             self._undo_note = note
             self._show_toast("Note deleted", undo=True, seconds=UNDO_SECONDS)
 
@@ -1197,13 +1537,18 @@ def get_plugin_class():
 
         def _on_clear_confirmed(self, *_):
             self.confirm_revealer.set_reveal_child(False)
-            self._undo_note = None
+            self._forget_undo()
+            self._discard_draft()
+            cleared = [name for n in self._notes.values() for name in n.images]
             self._hide_toast()
             self._selected_id = None
             self._mode = "view"
-            self.run_in_async_task(
-                self.manager.clear_notes(), on_finish=lambda _r: self.refresh_notes()
-            )
+
+            def on_cleared(_result):
+                self.images.remove(cleared)
+                self.refresh_notes()
+
+            self.run_in_async_task(self.manager.clear_notes(), on_finish=on_cleared)
 
         def _show_toast(self, message, undo, seconds):
             if self._toast_source is not None:
@@ -1213,9 +1558,15 @@ def get_plugin_class():
             self.toast_revealer.set_reveal_child(True)
             self._toast_source = GLib.timeout_add_seconds(seconds, self._expire_toast)
 
+        def _forget_undo(self):
+            """The deleted note can no longer come back: delete its images."""
+            if self._undo_note is not None:
+                self.images.remove(self._undo_note.images)
+                self._undo_note = None
+
         def _expire_toast(self):
             self._toast_source = None
-            self._undo_note = None
+            self._forget_undo()
             self.toast_revealer.set_reveal_child(False)
             return False
 

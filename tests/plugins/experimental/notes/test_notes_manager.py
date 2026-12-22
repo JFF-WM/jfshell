@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 
 from src.plugins.experimental.notes._notes_manager import NotesManager
 
@@ -35,6 +36,36 @@ def test_edit_and_delete(tmp_path):
         assert await manager.get_notes() == []
 
     run(go())
+
+
+def test_images_saved_kept_and_restored(tmp_path):
+    async def go():
+        manager = make(tmp_path)
+        note_id = await manager.add_note("a", images=("x.png",))
+        await manager.edit_note(note_id, "b")
+        (note,) = await manager.get_notes()
+        assert note.images == ("x.png",)
+        await manager.delete_note(note_id)
+        await manager.restore_note(note)
+        (restored,) = await manager.get_notes()
+        assert restored.images == ("x.png",)
+        await manager.edit_note(restored.id, "b", images=())
+        (edited,) = await manager.get_notes()
+        assert edited.images == ()
+
+    run(go())
+
+
+def test_old_database_gets_images_column(tmp_path):
+    with sqlite3.connect(tmp_path / "notes.db") as db:
+        db.execute(
+            "CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "content TEXT NOT NULL, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)"
+        )
+        db.execute("INSERT INTO notes (content) VALUES ('old')")
+
+    (note,) = run(make(tmp_path).get_notes())
+    assert (note.content, note.images) == ("old", ())
 
 
 def test_reminders_due_and_clear(tmp_path):
