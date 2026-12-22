@@ -6,24 +6,32 @@ import copy
 from pathlib import Path
 from typing import Any
 
+# next to src/panel.py
+PANEL_SCHEMA = Path(__file__).resolve().parents[3] / "panel.kdl"
+
 _EMPTY = {"list": [], "map": {}, "bool": False}
 
 
-def discover(directories, logger) -> dict:
-    """``{plugin_id: Schema}`` of every .kdl file that sits next to a plugin."""
+def discover(directories, logger, extra=()) -> dict:
+    """``{plugin_id: Schema}`` of every .kdl file that sits next to a plugin.
+
+    ``extra`` are files of the shell itself, outside the plugin directories.
+    """
     from src.shared.plugin_schema import load_schema
 
     schemas = {}
+    paths = [Path(path) for path in extra]
     for directory in directories:
-        for path in sorted(Path(directory).rglob("*.kdl")):
-            if not path.with_suffix(".py").is_file():
-                continue
-            try:
-                schema = load_schema(path)
-            except Exception as e:
-                logger.warning(f"Control Center: cannot read {path}: {e}")
-                continue
-            schemas[schema.plugin_id] = schema
+        paths += sorted(Path(directory).rglob("*.kdl"))
+    for path in paths:
+        if not path.with_suffix(".py").is_file():
+            continue
+        try:
+            schema = load_schema(path)
+        except Exception as e:
+            logger.warning(f"Control Center: cannot read {path}: {e}")
+            continue
+        schemas[schema.plugin_id] = schema
     return schemas
 
 

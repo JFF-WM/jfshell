@@ -23,7 +23,7 @@ org.jfshell.plugin.dock_taskbar {
             icon_size {
                 type "int"
                 default 40
-                hint "Size of the application icons."
+                hint "Size of the application icons. In single panel mode the height of the panel (Panel > Single > Height) sets it instead, unless Fit panel height is off."
             }
             spacing {
                 type "int"

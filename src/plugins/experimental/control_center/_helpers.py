@@ -436,4 +436,20 @@ class ControlCenterHelpers:
         self.parent.dirty.difference_update(categories)
         if not self.parent.dirty:
             self.parent.banner.set_revealed(False)
-        self.display_notify("Settings saved.", "configure-symbolic")
+        if values.PANEL_KEY in categories:
+            self._offer_restart()
+        else:
+            self.display_notify("Settings saved.", "configure-symbolic")
+
+    def _offer_restart(self):
+        """The panel is only built at startup, so its settings wait for a restart."""
+        toast = Adw.Toast.new("Settings saved. Restart jfshell to apply them.")
+        toast.set_button_label("Restart")
+        toast.set_timeout(0)
+        toast.connect("button-clicked", self._on_restart_clicked)
+        self.parent.toast_overlay.add_toast(toast)
+
+    def _on_restart_clicked(self, _toast):
+        self.save_dirty()
+        if not self.parent.dirty:
+            self.parent._panel_instance.restart_shell()

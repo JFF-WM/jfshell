@@ -7,6 +7,7 @@ needs the real thing.
 """
 
 import importlib
+import importlib.util
 import logging
 import re
 import sys
@@ -14,6 +15,7 @@ import types
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 _DIR = (
     Path(__file__).resolve().parents[4] / "src" / "plugins" / "experimental" / "control_center"
@@ -387,6 +389,7 @@ class WindowTest(unittest.TestCase):
             list(self.p.category_rows),
             ["theme", "org.jfshell.panel", "clock", "dock_taskbar"],
         )
+        self.assertEqual(self.p.ui_key_to_plugin_id_map["clock"], CLOCK)
         keys = [row.ui_key for row in self.p.sidebar_list.children]
         self.assertEqual(keys, list(self.p.category_rows))
 
@@ -599,13 +602,14 @@ class WindowTest(unittest.TestCase):
     # --- settings declared in .kdl files
 
     def _declare(self):
-        def setting(type_, default=None, hint="", min=None, max=None):
+        def setting(type_, default=None, hint="", min=None, max=None, options=None):
             return SimpleNamespace(
                 type=type_,
                 default=default,
                 hint=hint,
                 min=min,
                 max=max,
+                options=options,
                 accepts=lambda value: not (type_ == "int" and isinstance(value, str)),
             )
 
@@ -628,6 +632,51 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(w["panel"]["title"].text, "Notes")
         self.assertEqual(w["latitude"].text, "")
         self.assertEqual(self._visible("width of the dialog"), ["notes"])
+
+    def _panel(self):
+        path = _DIR.parents[2] / "panel.kdl"
+        spec = importlib.util.spec_from_file_location(
+            "panel_schema", _DIR.parents[2] / "shared" / "plugin_schema.py"
+        )
+        kdl = importlib.util.spec_from_file_location(
+            "src.shared.kdl_config", _DIR.parents[2] / "shared" / "kdl_config.py"
+        )
+        shared = types.ModuleType("src.shared")
+        shared.kdl_config = importlib.util.module_from_spec(kdl)
+        kdl.loader.exec_module(shared.kdl_config)
+        with mock.patch.dict(sys.modules, {"src.shared": shared}):
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        self.schemas["org.jfshell.panel"] = module.load_schema(path)
+        self.p.logic.setup_categories()
+        return self.p.widget_map["org.jfshell.panel"]
+
+    def test_the_panel_has_a_page_of_its_own(self):
+        w = self._panel()
+        self.p.logic.show_category("org.jfshell.panel")
+        self.assertEqual(self.p.content_title.title, "Panel")
+        self.assertEqual(list(self.p.category_rows)[:2], ["theme", "org.jfshell.panel"])
+        self.assertEqual(w["single"]["height"].value, 40)
+        self.assertEqual(w["mode"].model.items, ["classic", "single"])
+        self.assertNotIn("theme", w)
+        titles = [r.title for g in self._page("org.jfshell.panel").children for r in g.children]
+        self.assertNotIn("Enabled", titles[:1])
+        self.assertNotIn("Reset Settings", titles)
+
+    def test_saving_the_panel_offers_a_restart(self):
+        w = self._panel()
+        restarts = []
+        self.p._panel_instance.restart_shell = lambda: restarts.append(1)
+        w["single"]["height"].set_value(52)
+        self.p.save_dirty()
+        self.assertEqual(
+            self.handler.config_data["org.jfshell.panel"],
+            {"theme": {"default": "dark"}, "single": {"height": 52}},
+        )
+        toast = [c for c in self.p.toast_overlay.calls if c[0] == "add_toast"][-1][1][0]
+        self.assertEqual(restarts, [])
+        toast.emit("button-clicked")
+        self.assertEqual(restarts, [1])
 
     def test_saving_adds_only_the_changed_settings(self):
         w = self._declare()

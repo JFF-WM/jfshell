@@ -50,14 +50,20 @@ def get_logic_class():
             )
 
             # Plugins with a .kdl file are listed even with nothing in config.kdl
-            for full_config_key in sorted(set(p.config) | set(p.schemas)):
-                if full_config_key.startswith("org.jfshell.plugin."):
+            for full_config_key in sorted(
+                set(p.config) | set(p.schemas),
+                key=lambda name: (name != values.PANEL_KEY, name),
+            ):
+                if full_config_key.startswith(values.PLUGIN_PREFIX):
                     ui_key = full_config_key.split(".")[-1]
                 else:
                     ui_key = full_config_key
                 if ui_key == values.THEME_KEY:
                     continue
                 data = p.config.get(full_config_key, {})
+                if full_config_key == values.PANEL_KEY:
+                    # the theme is chosen under Appearance
+                    data = {k: v for k, v in data.items() if k != values.THEME_KEY}
                 schema = p.schemas.get(full_config_key)
                 if schema:
                     data = _schemas.page_data(data, schema)
@@ -116,7 +122,10 @@ def get_logic_class():
                 page.set_description(description)
 
             plugin_id = p.ui_key_to_plugin_id_map.get(category_name)
-            manageable = bool(plugin_id) and category_name != "control_center"
+            manageable = (
+                full_config_key.startswith(values.PLUGIN_PREFIX)
+                and category_name != "control_center"
+            )
             if manageable:
                 page.add(self._create_status_group(category_name, plugin_id))
 

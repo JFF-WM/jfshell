@@ -22,6 +22,7 @@ class Setting(NamedTuple):
     hint: str = ""
     min: Optional[float] = None
     max: Optional[float] = None
+    options: Optional[list] = None
 
     def accepts(self, value: Any) -> bool:
         if self.type == "any":
@@ -30,6 +31,8 @@ class Setting(NamedTuple):
         if isinstance(value, bool) and self.type != "bool":
             return False
         if not isinstance(value, _TYPES[self.type]):
+            return False
+        if self.options and value not in self.options:
             return False
         if self.type == "int" and value != int(value):
             return False

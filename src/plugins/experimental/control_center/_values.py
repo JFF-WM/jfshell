@@ -34,6 +34,11 @@ CONTAINER_OPTIONS = [
 HINT_SUFFIXES = ("_hint", "_section_hint", "_items_hint")
 
 THEME_KEY = "theme"
+PANEL_KEY = "org.jfshell.panel"
+PLUGIN_PREFIX = "org.jfshell.plugin."
+# Categories above the "Plugins" heading of the sidebar
+PINNED = (THEME_KEY, PANEL_KEY)
+_TITLES = {THEME_KEY: "Appearance", PANEL_KEY: "Panel"}
 
 
 def is_hint_key(key: str) -> bool:
@@ -49,7 +54,7 @@ def pretty(key: str) -> str:
 
 def category_title(ui_key: str) -> str:
     """The name of a category in the sidebar and in the title bar."""
-    return "Appearance" if ui_key == THEME_KEY else pretty(ui_key)
+    return _TITLES.get(ui_key) or pretty(ui_key)
 
 
 def setting_kind(key: str, value: Any) -> str:

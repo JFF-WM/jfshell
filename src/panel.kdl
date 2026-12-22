@@ -1,0 +1,89 @@
+// Settings of the panel itself: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.panel {
+    description "Layout, height and margins of the panel. Changes here need a restart of jfshell."
+    settings {
+        mode {
+            type "string"
+            default "classic"
+            (list)options "classic" "single"
+            hint "'classic' has a top and a bottom panel, 'single' has one bottom panel with everything in it."
+        }
+        single {
+            description "The one bottom panel of the single mode."
+            height {
+                type "int"
+                default 40
+                min 24
+                max 200
+                hint "Height in pixels. The dock icons grow with it."
+            }
+            margin_bottom {
+                type "int"
+                default 0
+                min 0
+                hint "Space in pixels below the panel."
+            }
+        }
+        top {
+            description "The top panel of the classic mode."
+            enabled {
+                type "bool"
+                default true
+                hint "Show this panel."
+            }
+            Exclusive {
+                type "bool"
+                default true
+                hint "Keep windows from covering this panel."
+            }
+            height {
+                type "int"
+                default 32
+                min 16
+                max 200
+                hint "Height in pixels."
+            }
+            margin_top {
+                type "int"
+                default 0
+                min 0
+                hint "Space in pixels above the panel."
+            }
+            margin_bottom {
+                type "int"
+                default 0
+                min 0
+                hint "Space in pixels below the panel."
+            }
+        }
+        bottom {
+            description "The bottom panel of the classic mode."
+            enabled {
+                type "bool"
+                default true
+                hint "Show this panel."
+            }
+            Exclusive {
+                type "bool"
+                default true
+                hint "Keep windows from covering this panel."
+            }
+            height {
+                type "int"
+                default 32
+                min 16
+                max 200
+                hint "Height in pixels."
+            }
+        }
+        primary_output {
+            description "The monitor the panel is on."
+            name {
+                type "string"
+                default ""
+                hint "Name of the monitor, like DP-1 or HDMI-A-1. Empty uses the first one."
+            }
+        }
+    }
+}

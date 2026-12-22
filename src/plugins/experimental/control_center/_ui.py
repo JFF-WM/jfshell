@@ -206,9 +206,9 @@ def get_ui_class():
             return values.matches(query, self.p.search_index.get(row.ui_key, ""))
 
         def _row_header(self, row, before) -> None:
-            """Appearance stands alone, the plugins get a heading of their own."""
-            first_plugin = row.ui_key != values.THEME_KEY and (
-                before is None or before.ui_key == values.THEME_KEY
+            """The plugins get a heading, below the categories of the shell itself."""
+            first_plugin = row.ui_key not in values.PINNED and (
+                before is None or before.ui_key in values.PINNED
             )
             if not first_plugin:
                 row.set_header(None)
@@ -344,7 +344,8 @@ def get_ui_class():
             title = values.pretty(key)
             value = values.bool_like(value, self._default_at(path))
             declared = self.parent.declared.get(tuple(path))
-            kind = values.setting_kind(key, value)
+            options = declared.options if declared else None
+            kind = "combo" if options else values.setting_kind(key, value)
 
             if kind == "switch":
                 row = self.adw.SwitchRow(title=title, subtitle=hint)
@@ -369,7 +370,7 @@ def get_ui_class():
                 return row, row
 
             if kind == "combo":
-                options = values.combo_options(value)
+                options = options or values.combo_options(value)
                 row = self.adw.ComboRow(title=title, subtitle=hint)
                 row.set_model(self.gtk.StringList.new(options))
                 if value in options:

@@ -103,7 +103,9 @@ def get_plugin_class():
         def load_schemas(self):
             loader = self.plugin_loader
             return _schemas.discover(
-                [loader.plugins_dir, loader.user_plugins_dir], self.logger
+                [loader.plugins_dir, loader.user_plugins_dir],
+                self.logger,
+                extra=[_schemas.PANEL_SCHEMA],
             )
 
         def do_activate(self):

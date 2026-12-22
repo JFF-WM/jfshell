@@ -60,3 +60,14 @@ def test_invalid_default_is_rejected(tmp_path):
     path.write_text('x {\n settings {\n  a {\n type "int"\n default "n"\n hint ""\n }\n }\n}\n')
     with pytest.raises(ValueError):
         load_schema(path)
+
+
+def test_the_panel_declares_its_settings_like_the_plugins():
+    from src.core.panel_mode import PANEL_MODES, SINGLE_DEFAULT_HEIGHT
+
+    settings = load_schema(PLUGINS.parent / "panel.kdl").settings
+    assert settings[("mode",)].options == list(PANEL_MODES)
+    assert settings[("mode",)].resolve("sideways") == "classic"
+    assert settings[("single", "height")].default == SINGLE_DEFAULT_HEIGHT
+    assert settings[("single", "height")].accepts(40.0)
+    assert {("top", "height"), ("bottom", "height")} <= set(settings)
