@@ -46,6 +46,7 @@ def get_plugin_class():
             self.widget.add_css_class("linked")
             self.widget.append(self.toggle_button)
             self.widget.append(self.revealer)
+            self.widget.set_visible(False)  # until there is something behind it
             self.main_widget = (self.widget, "append")
             self.plugin_loader.register_overflow_container(self)
             self.logger.info(f"{self.PLUGIN_ID} initialized")
@@ -75,6 +76,7 @@ def get_plugin_class():
 
             widget.set_visible(True)
             self.hidden_widgets_box.append(widget)
+            self.widget.set_visible(True)
             self.logger.info(f"Widget {widget.get_name()} added to overflow container.")
 
     return OverflowIndicator

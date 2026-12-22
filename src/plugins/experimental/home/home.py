@@ -66,6 +66,7 @@ def get_plugin_class():
         uptime_line,
         wifi_status,
     )
+    from ._panel_icons import count_text, describe, tooltip
     from ._radios import airplane_active, enabled_kinds, read_radios
 
     PAGE_ID = "home"
@@ -88,6 +89,8 @@ def get_plugin_class():
     # rfkill often lives in sbin, which a user's PATH may not include.
     RFKILL = shutil.which("rfkill") or shutil.which("rfkill", path="/usr/sbin:/sbin")
     PR_SET_PDEATHSIG = 1
+    ICONS_PER_ROW = 7
+    OVERFLOW_ID = "org.jfshell.plugin.overflow_indicator"
     # A slider drag sends ``brightness set`` this long after the last move.
     BRIGHTNESS_DEBOUNCE_MS = 150
 
@@ -198,6 +201,70 @@ def get_plugin_class():
             self.page_root.append(tiles)
             if self.show_brightness:
                 self.page_root.append(self._build_brightness_card())
+            self.page_root.append(self._build_panel_icons())
+
+        # ------------------------------------------------------ panel icons
+        def _build_panel_icons(self):
+            """Card with a button for each icon of the panel's tray, filled when
+            the page is shown: other plugins start after this one."""
+            Gtk = self.gtk
+            self.icons_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            self.icons_card.add_css_class("home-card")
+            self.icons_card.add_css_class("home-panel-icons")
+            self.icons_card.set_visible(False)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            text.set_valign(Gtk.Align.CENTER)
+            text.set_hexpand(True)
+            title = Gtk.Label(label="Panel icons", xalign=0)
+            title.add_css_class("home-tile-label")
+            self.icons_count = Gtk.Label(xalign=0)
+            self.icons_count.add_css_class("home-tile-status")
+            text.append(title)
+            text.append(self.icons_count)
+            self.icons_card.append(text)
+            self.icons_grid = Gtk.Grid(column_spacing=8, row_spacing=8)
+            self.icons_grid.set_valign(Gtk.Align.CENTER)
+            self.icons_card.append(self.icons_grid)
+            self._icons_listed = None
+            return self.icons_card
+
+        def _refresh_panel_icons(self) -> None:
+            """Lists the icons the tray has now."""
+            tray = self.plugin_loader.tray
+            ids = [i for i in tray.slots if i in self.plugins and i != OVERFLOW_ID]
+            self.icons_card.set_visible(bool(ids))
+            if ids != self._icons_listed:
+                self._icons_listed = ids
+                while child := self.icons_grid.get_first_child():
+                    self.icons_grid.remove(child)
+                self.icon_buttons = {}
+                for i, plugin_id in enumerate(ids):
+                    button = self.gtk.Button()
+                    button.add_css_class("home-panel-icon")
+                    button.connect("clicked", self._on_panel_icon, plugin_id)
+                    self.add_cursor_effect(button)
+                    self.icons_grid.attach(
+                        button, i % ICONS_PER_ROW, i // ICONS_PER_ROW, 1, 1
+                    )
+                    self.icon_buttons[plugin_id] = button
+            for plugin_id, button in self.icon_buttons.items():
+                meta = self.plugin_loader._meta_cache.get(plugin_id, {})
+                label, icon = describe(plugin_id, meta.get("name", ""))
+                shown = tray.is_shown(plugin_id)
+                button.set_icon_name(icon)
+                button.set_tooltip_text(tooltip(label, shown, tray.is_waiting(plugin_id)))
+                if shown:
+                    button.add_css_class("home-panel-icon-shown")
+                else:
+                    button.remove_css_class("home-panel-icon-shown")
+            self.icons_count.set_label(
+                count_text([tray.is_shown(plugin_id) for plugin_id in ids])
+            )
+
+        def _on_panel_icon(self, _button, plugin_id: str) -> None:
+            tray = self.plugin_loader.tray
+            tray.set_shown(plugin_id, not tray.is_shown(plugin_id))
+            self._refresh_panel_icons()
 
         # ------------------------------------------------------- brightness
         # One row per monitor (names from jff's ``outputs``, passed as
@@ -756,6 +823,7 @@ def get_plugin_class():
         # ------------------------------------------------------ page hooks
         def _on_page_show(self) -> None:
             """Page visible: refresh everything and keep the page live."""
+            self._refresh_panel_icons()
             self._refresh_uptime()
             self._request_state()
             self._request_brightness()

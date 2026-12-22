@@ -7,6 +7,7 @@
 
 .home-page .home-user-card,
 .home-page .home-brightness,
+.home-page .home-panel-icons,
 .home-page button.home-card,
 .home-page button.home-tile {
   border: 1px solid alpha(currentColor, 0.1);
@@ -123,4 +124,43 @@
 
 .home-page button.home-brightness-toggle:hover {
   background-color: alpha(currentColor, 0.12);
+}
+
+/* Which icons the panel shows: filled when shown, a dashed ring when hidden. */
+.home-page .home-panel-icons {
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px;
+}
+
+.home-page button.home-panel-icon {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px dashed alpha(currentColor, 0.35);
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.home-page button.home-panel-icon image {
+  opacity: 0.6;
+}
+
+.home-page button.home-panel-icon:hover {
+  background-color: alpha(currentColor, 0.12);
+}
+
+.home-page button.home-panel-icon.home-panel-icon-shown {
+  border: 1px solid transparent;
+  background-color: var(--theme-status-accent, #3584e4);
+  color: #ffffff;
+}
+
+.home-page button.home-panel-icon.home-panel-icon-shown image {
+  color: #ffffff;
+  opacity: 1;
+}
+
+.home-page button.home-panel-icon.home-panel-icon-shown:hover {
+  background-color: color-mix(in srgb, var(--theme-status-accent, #3584e4) 80%, #ffffff);
 }

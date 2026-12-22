@@ -7,6 +7,7 @@ import gc
 import time
 from src.core.panel_mode import is_single_mode
 from src.core.plugin_loader.helper import PluginLoaderHelpers, PluginResolver
+from src.core.plugin_loader.tray import TrayIcons
 from typing import Any, Dict, Tuple, Set
 
 PluginMetadataTuple = Tuple[Any, str, int, int, str]
@@ -52,6 +53,7 @@ class PluginLoader:
         )
         self._resolve_dynamic_deps = self.plugin_loader_helper._resolve_dynamic_deps
         self.overflow_container = self.plugin_loader_helper.overflow_container
+        self.tray = TrayIcons(panel_instance)
 
         self.valid_plugins = []
         self.plugin_metadata = []
@@ -350,7 +352,7 @@ class PluginLoader:
         if icon and widgets[0]:
             self.gtk_helpers.set_plugin_main_icon(widgets[0], plugin_id, icon)
 
-        if hide or self.config_handler.get_root_setting([plugin_id, "hide_in_systray"]):
+        if hide:
             if self.overflow_container:
                 if len(widgets) > 1:
                     box = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 0)
@@ -378,7 +380,12 @@ class PluginLoader:
                 )
                 flow.add_css_class("box-widgets")
                 self.plugin_containers[box_name] = flow
-                self.update_widget_safely(target.append, flow)
+                if self.tray.holds(target):
+                    self.update_widget_safely(
+                        target.append, self.tray.add(plugin_id, flow)
+                    )
+                else:
+                    self.update_widget_safely(target.append, flow)
 
             self.update_widget_safely(flow.remove_all)
             for w in widgets:

@@ -6,7 +6,7 @@ def get_plugin_metadata(panel):
         "build step for its jff-desktop-encode helper runs automatically."
     )
     container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
-    # Starts in the overflow revealer. The setting stays in the config, so it can be turned off.
+    # Starts hidden. The panel icons of the Home page show it.
     if panel.config_handler.get_root_setting([id, "hide_in_systray"]) is None:
         panel.config_handler.set_root_setting([id, "hide_in_systray"], True)
     return {
