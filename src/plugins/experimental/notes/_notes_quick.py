@@ -59,13 +59,15 @@ class QuickNote(Gtk.Box):
         facts.append(self.hint)
         self.append(facts)
 
-    def start(self, app):
-        """An empty line; ``app`` is the one the user is in."""
+    def start(self, app, date_words=""):
+        """An empty line, or one that only misses what to do at ``date_words``;
+        ``app`` is the one the user is in."""
         self._app, self._tied, self._refused = app, False, None
-        self.entry.set_text("")
+        self.entry.set_text(f" {date_words}" if date_words else "")
         self.app_button.set_visible(bool(app))
         self._read()
-        self.entry.grab_focus()
+        self.entry.grab_focus_without_selecting()
+        self.entry.set_position(0)
 
     def _read(self):
         text = self.entry.get_text()

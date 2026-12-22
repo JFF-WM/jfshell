@@ -113,6 +113,12 @@ def day_first() -> bool:
     return not order.startswith(("%m", "%D"))
 
 
+def date_words(day: date, day_is_first: Optional[bool] = None) -> str:
+    """``25/12/2026 09:00``, as :func:`find_date` reads it."""
+    first = day_first() if day_is_first is None else day_is_first
+    return f"{day:%d/%m/%Y} 09:00" if first else f"{day:%m/%d/%Y} 09:00"
+
+
 def _with_part(hour: int, part: Optional[str]) -> int:
     """``3 da tarde`` is 15."""
     if part and part[0].lower() in "tn" and hour < 12:

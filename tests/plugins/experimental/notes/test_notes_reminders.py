@@ -3,21 +3,41 @@
 from datetime import date, datetime
 
 from src.plugins.experimental.dbus.notification._activate import waits_for_answer
-from src.plugins.experimental.notes._notes_calendar import reminder_days
-from src.plugins.experimental.notes._notes_dates import find_date
+from src.plugins.experimental.notes._notes_calendar import coming_reminders
+from src.plugins.experimental.notes._notes_dates import date_words, find_date
 from src.plugins.experimental.notes._notes_manager import Note, done_early, later_than
 from src.plugins.experimental.notes._notes_quick import without_date
 
 NOW = datetime(2026, 12, 22, 10, 30).timestamp()
 
 
-def test_days_of_reminders():
+def test_every_time_of_a_reminder_is_handed_to_the_calendar():
     at = int(datetime(2026, 12, 25, 15).timestamp())
     once = Note(1, "a", "", at, 0, 1, 0)
-    days = reminder_days([once, once._replace(repeat="weekly"), Note(2, "b", "", 0, 0, 0, 0)], NOW)
-    assert days[date(2026, 12, 25)] == 2
-    assert days[date(2027, 1, 1)] == days[date(2027, 1, 8)] == 1
-    assert date(2026, 12, 26) not in days
+    weekly = once._replace(id=2, repeat="weekly")
+    never = Note(3, "b", "", 0, 0, 0, 0)
+    found = coming_reminders([weekly, once, never], NOW)
+    assert [r.note_id for r in found[:3]] == [1, 2, 2]
+    assert [date.fromtimestamp(r.at) for r in found[1:4]] == [
+        date(2026, 12, 25),
+        date(2027, 1, 1),
+        date(2027, 1, 8),
+    ]
+    assert found[1].repeats and not found[0].repeats
+
+
+def test_a_reminder_far_away_is_there_once():
+    at = int(datetime(2027, 12, 25, 15).timestamp())
+    (found,) = coming_reminders([Note(1, "a", "", at, 0, 1, 0, repeat="weekly")], NOW)
+    assert found.at == at
+
+
+def test_the_date_of_a_day_is_read_back():
+    for first in (True, False):
+        text = "gift " + date_words(date(2028, 1, 5), first)
+        found = find_date(text, NOW, first)
+        assert datetime.fromtimestamp(found.at) == datetime(2028, 1, 5, 9)
+        assert without_date(text, found) == "gift"
 
 
 def quick(text):

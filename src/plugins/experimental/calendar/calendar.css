@@ -38,13 +38,21 @@
 }
 
 .calendar-today-left,
-.calendar-holiday-when {
+.calendar-sun {
   font-size: 0.85em;
   opacity: 0.8;
 }
 
+.calendar-sun {
+  margin-top: 12px;
+}
+
+.calendar-today-left {
+  margin-top: 16px;
+}
+
 .calendar-year {
-  margin: 6px 0 12px 0;
+  margin: 6px 0 2px 0;
 }
 
 .calendar-year > trough,
@@ -67,13 +75,9 @@
   );
 }
 
-.calendar-holiday-name,
+.calendar-agenda .holiday .calendar-agenda-name,
 .calendar-day.holiday label {
   color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
-}
-
-.calendar-holiday-name {
-  font-weight: 600;
 }
 
 /* Month */
@@ -161,13 +165,71 @@
   opacity: 0.65;
 }
 
+/* What comes next */
+.calendar-agenda {
+  padding: 8px 8px 8px 14px;
+}
+
+.calendar-agenda-title {
+  font-weight: 700;
+}
+
+.calendar-page button.calendar-agenda-add,
+.calendar-page button.calendar-agenda-row {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+.calendar-page button.calendar-agenda-add {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.calendar-page button.calendar-agenda-row,
+.calendar-agenda-empty,
+.calendar-agenda .holiday {
+  margin-left: -6px;
+  padding: 0 6px;
+}
+
+.calendar-page button.calendar-agenda-add:hover,
+.calendar-page button.calendar-agenda-row:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.calendar-agenda-mark {
+  min-width: 3px;
+  margin: 7px 0;
+  border-radius: 2px;
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.calendar-agenda .holiday .calendar-agenda-mark {
+  background-color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.calendar-agenda-when,
+.calendar-agenda-empty,
+.calendar-agenda-row image {
+  font-size: 0.9em;
+  opacity: 0.65;
+  font-feature-settings: "tnum";
+}
+
 /* World clocks */
 .calendar-clock-city {
   font-size: 0.9em;
-  opacity: 0.65;
+  opacity: 0.8;
 }
 
 .calendar-clock-time {
+  font-size: 0.95em;
   font-weight: 600;
   font-feature-settings: "tnum";
 }

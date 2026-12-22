@@ -31,6 +31,8 @@ _PHASE_EMOJI = ("🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘")
 
 DEFAULT_WORLD_CLOCKS = ("America/New_York", "Europe/London", "Asia/Tokyo")
 MAX_WORLD_CLOCKS = 4
+# Hours that count as day on a world clock.
+DAY_START, DAY_END = 6, 18
 
 
 # --------------------------------------------------------------------------- #
@@ -154,11 +156,12 @@ def moon_phase(moment: datetime) -> MoonPhase:
 
 @dataclass(frozen=True)
 class WorldClock:
-    """One zone ready to show: a label, the time and a day note."""
+    """One zone ready to show: a label, the time, a day note and if it is day there."""
 
     label: str
     time: str
     note: str
+    daytime: bool = True
 
 
 def clean_zone_list(value: Any) -> List[str]:
@@ -190,5 +193,12 @@ def world_clocks(zones: Sequence[str], now: datetime) -> List[WorldClock]:
             continue
         offset = (there.date() - now.date()).days
         note = {-1: "yesterday", 1: "tomorrow"}.get(offset, "")
-        clocks.append(WorldClock(zone_label(zone), there.strftime("%H:%M"), note))
+        clocks.append(
+            WorldClock(
+                zone_label(zone),
+                there.strftime("%H:%M"),
+                note,
+                DAY_START <= there.hour < DAY_END,
+            )
+        )
     return clocks

@@ -11,8 +11,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from datetime import date
-from typing import Any, List, Mapping, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 _ISO6709 = re.compile(
     r"^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$"
@@ -27,6 +26,7 @@ class ZoneSpot:
     country: str
     latitude: float
     longitude: float
+    zone: str = ""
 
 
 def parse_iso6709(text: str) -> Optional[Tuple[float, float]]:
@@ -57,7 +57,7 @@ def parse_zone_tab(text: str) -> List[ZoneSpot]:
         point = parse_iso6709(columns[1])
         if len(country) != 2 or not country.isalpha() or point is None:
             continue
-        spots.append(ZoneSpot(country, point[0], point[1]))
+        spots.append(ZoneSpot(country, point[0], point[1], columns[2].strip()))
     return spots
 
 
@@ -88,22 +88,6 @@ def clean_country(value: Any) -> str:
         return ""
     code = value.strip().upper()
     return code if len(code) == 2 and code.isalpha() else ""
-
-
-def holiday_on(holidays: Mapping[date, str], day: date) -> str:
-    """Name of the holiday on ``day``, empty when there is none."""
-    return holidays.get(day, "")
-
-
-def next_holiday(
-    holidays: Mapping[date, str], today: date
-) -> Optional[Tuple[date, str, int]]:
-    """The first holiday on or after ``today`` as (date, name, days away)."""
-    upcoming = [day for day in holidays if day >= today]
-    if not upcoming:
-        return None
-    day = min(upcoming)
-    return day, holidays[day], (day - today).days
 
 
 def format_days_until(days: int) -> str:

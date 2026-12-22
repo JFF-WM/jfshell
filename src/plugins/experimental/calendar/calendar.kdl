@@ -17,7 +17,7 @@ org.jfshell.plugin.calendar {
         world_clocks {
             type "list"
             (list)default "America/New_York" "Europe/London" "Asia/Tokyo"
-            hint "Time zones shown as world clocks under the calendar, at most four, as IANA names such as America/New_York or Asia/Tokyo. An empty list hides the clocks."
+            hint "Time zones shown as world clocks on the date card of the calendar, at most four, as IANA names such as America/New_York or Asia/Tokyo. An empty list hides the clocks."
         }
         layout {
             row_spacing {

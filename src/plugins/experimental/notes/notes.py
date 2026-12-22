@@ -90,10 +90,10 @@ def get_plugin_class():
             self._create_button()
             self._add_actions()
             self.plugins["css_generator"].install_css("notes-dialog.css")
-            self.plugins["css_generator"].install_css("notes-calendar.css")
             self.calendar = CalendarNotes(
                 lambda: self.plugins.get("calendar"),
                 self.open_note,
+                self.add_reminder,
                 self.refresh_notes,
                 self.logger,
             )
@@ -230,7 +230,14 @@ def get_plugin_class():
         def toggle_quick(self, *_):
             if self.quick_window is not None and self.quick_window.get_visible():
                 self.close_quick()
-                return
+            else:
+                self.open_quick()
+
+        def add_reminder(self, day=None):
+            """The quick line with the date of ``day`` in it."""
+            self.open_quick(dates.date_words(day) if day else "")
+
+        def open_quick(self, date_words=""):
             if self._busy_elsewhere:
                 return
             app = self._app_in_use()
@@ -242,7 +249,7 @@ def get_plugin_class():
                 )
             self.quick_backdrop.set_visible(True)
             self.quick_window.present()
-            self.quick.start(app)
+            self.quick.start(app, date_words)
 
         def close_quick(self, *_):
             if self.quick_window is not None:

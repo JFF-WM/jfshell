@@ -29,17 +29,18 @@ def get_plugin_class():
 
     from src.plugins.core._base import BasePlugin
     from src.shared.popover_beside import popup_beside
+    from ._agenda import on_day, reminder_counts, upcoming
+    from ._agenda_view import ROWS_SHOWN, AgendaView
     from ._calendar_holidays import (
         clean_country,
         format_days_until,
-        holiday_on,
         nearest_country,
-        next_holiday,
         parse_zone_tab,
     )
     from ._calendar_info import (
         clean_zone_list,
         day_facts,
+        sun_times,
         world_clocks,
     )
     from ._month import year_progress
@@ -64,13 +65,14 @@ def get_plugin_class():
         Plugin to integrate a calendar popover with the clock plugin.
 
         The popover holds a vertical sidebar and a stack of pages. The calendar is
-        the first page: a card with today's date beside the month, then the notes
-        (the notes plugin attaches them to ``self.grid``) beside the world clocks.
-        Other plugins add pages with ``add_page``.
+        the first page: a card with today's date, the sun and the world clocks, and
+        beside it the month over the list of what comes next. The notes plugin hands
+        its reminders over with ``set_reminders``. Other plugins add pages with
+        ``add_page``.
 
-        The date card also names the holiday of the day, or the next one, for the
-        country of the weather location (``holidays`` setting to override it).
-        It needs the optional ``holidays`` package and shows nothing without it.
+        The list also has the holidays of the country of the weather location
+        (``holidays`` setting to override it). They need the optional ``holidays``
+        package.
         """
 
         CALENDAR_PAGE = "calendar"
@@ -96,28 +98,22 @@ def get_plugin_class():
                 clock_button, "calender-popover", has_arrow=False, offset=(0, 5)
             )
             Gtk = self.gtk
-            top = Gtk.Box(spacing=self.layout_column_spacing)
-            top.append(self.build_today_card())
-            top.append(self.build_month_card())
-
-            # The notes plugin attaches its list here.
-            self.grid = Gtk.Grid(visible=False)
-            bottom = Gtk.Box(spacing=self.layout_column_spacing)
-            bottom.set_vexpand(True)
-            bottom.append(self.grid)
-            bottom.append(self.build_clocks_card())
-
-            self.page_box = Gtk.Box(
+            self.agenda = AgendaView(self.open_note, self.add_reminder)
+            side = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL, spacing=self.layout_row_spacing
             )
+            side.append(self.build_month_card())
+            side.append(self.agenda)
+
+            self.page_box = Gtk.Box(spacing=self.layout_column_spacing)
+            self.page_box.append(self.build_today_card())
+            self.page_box.append(side)
             self.page_box.add_css_class("calendar-page")
             self.page_box.set_size_request(self.PAGE_WIDTH, -1)
             self.page_box.set_margin_top(self.layout_margin_top)
             self.page_box.set_margin_bottom(self.layout_margin_bottom)
             self.page_box.set_margin_start(self.layout_margin_start)
             self.page_box.set_margin_end(self.layout_margin_end)
-            self.page_box.append(top)
-            self.page_box.append(bottom)
             self.refresh_info()
 
             self.setup_sidebar()
@@ -133,19 +129,13 @@ def get_plugin_class():
             self.popover_calendar.connect("notify::visible", self.on_visibility_changed)
             clock_button.connect("clicked", self.toggle_calendar)
 
-        def label(self, css_class, wrap=False):
+        def label(self, css_class):
             label = self.gtk.Label(xalign=0)
             label.add_css_class(css_class)
-            if wrap:
-                label.set_wrap(True)
-                label.set_lines(3)
-                label.set_ellipsize(self.pango.EllipsizeMode.END)
-                label.set_max_width_chars(1)
-                label.set_hexpand(True)
             return label
 
         def build_today_card(self):
-            """Today in large, how far the year is and the next holiday."""
+            """Today in large, the sun, the world clocks and how far the year is."""
             Gtk = self.gtk
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             card.add_css_class("calendar-card")
@@ -155,21 +145,30 @@ def get_plugin_class():
             self.today_weekday = self.label("calendar-today-weekday")
             self.today_day = self.label("calendar-today-day")
             self.today_month = self.label("calendar-today-month")
+            self.sun_box = Gtk.Box(spacing=5)
+            self.sun_box.add_css_class("calendar-sun")
+            self.sunrise = self.label("calendar-sun-time")
+            self.sunset = self.label("calendar-sun-time")
+            for name, time_label in (("sunrise", self.sunrise), ("sunset", self.sunset)):
+                self.sun_box.append(
+                    Gtk.Image(icon_name=f"tabler-{name}-symbolic", pixel_size=15)
+                )
+                self.sun_box.append(time_label)
+            self.sunrise.set_hexpand(True)
+            self.clocks_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+            self.clocks_box.set_vexpand(True)
+            self.clocks_box.set_valign(Gtk.Align.END)
             self.year_left = self.label("calendar-today-left")
-            self.year_left.set_vexpand(True)
-            self.year_left.set_valign(Gtk.Align.END)
             self.year_bar = Gtk.ProgressBar()
             self.year_bar.add_css_class("calendar-year")
-            self.holiday_name = self.label("calendar-holiday-name", wrap=True)
-            self.holiday_when = self.label("calendar-holiday-when", wrap=True)
             for widget in (
                 self.today_weekday,
                 self.today_day,
                 self.today_month,
+                self.sun_box,
+                self.clocks_box,
                 self.year_left,
                 self.year_bar,
-                self.holiday_name,
-                self.holiday_when,
             ):
                 card.append(widget)
             return card
@@ -186,22 +185,44 @@ def get_plugin_class():
             card.append(self.day_line)
             return card
 
-        def build_clocks_card(self):
-            """The world clocks, one per line."""
-            self.clocks_box = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
-            self.clocks_box.set_homogeneous(True)
-            self.clocks_box.add_css_class("calendar-card")
-            self.clocks_box.add_css_class("calendar-clocks")
-            self.clocks_box.set_size_request(self.SIDE_WIDTH, -1)
-            self.clocks_box.set_hexpand(True)
-            return self.clocks_box
+        def set_reminders(self, reminders, on_open, on_add) -> None:
+            """The notes plugin tells what its notes remind of.
 
-        def set_note_days(self, days, has_list) -> None:
-            """The notes plugin tells when its reminders are due: ``{date: how many}``."""
-            self.month_view.set_note_days(days)
-            # Without a list of notes the clocks take the whole row.
-            self.grid.set_visible(has_list)
-            self.clocks_box.set_hexpand(not has_list)
+            Args:
+                reminders: A list of ``Reminder``.
+                on_open: Called with the id of the note to open.
+                on_add: Called with the day of the reminder to write, None for any.
+            """
+            self.reminders = list(reminders)
+            self.on_open_note, self.on_add_reminder = on_open, on_add
+            self.month_view.set_note_days(reminder_counts(self.reminders))
+            self.refresh_agenda()
+
+        def open_note(self, note_id) -> None:
+            self.popover_calendar.popdown()
+            self.on_open_note(note_id)
+
+        def add_reminder(self) -> None:
+            """Write one down, for the chosen day when it is not today."""
+            view = self.month_view
+            self.popover_calendar.popdown()
+            self.on_add_reminder(view.selected if view.selected > view.today else None)
+
+        def refresh_agenda(self) -> None:
+            """What comes next, or what is on the day chosen in the month."""
+            now = datetime.now()
+            day, today = self.month_view.selected, self.month_view.today
+            can_add = self.on_add_reminder is not None
+            if day == today:
+                holidays = {**self.holidays_of(day.year), **self.holidays_of(day.year + 1)}
+                entries = upcoming(
+                    self.reminders, holidays, now, ROWS_SHOWN, local_format
+                )
+                title, empty = "Coming up", "Nothing coming up"
+            else:
+                entries = on_day(day, self.reminders, self.holidays_of(day.year))
+                title, empty = local_format(day, "%a, %-d %b"), "Nothing on this day"
+            self.agenda.show(title, entries, empty, can_add and day >= today)
 
         def read_location(self):
             """Latitude and longitude of the weather plugin, else its defaults."""
@@ -215,8 +236,33 @@ def get_plugin_class():
                 return DEFAULT_LATITUDE, DEFAULT_LONGITUDE
             return latitude, longitude
 
+        def sun_place(self):
+            """Where the sun is looked up: the weather's place, else the time zone's."""
+            latitude = parse_latitude(
+                self.get_root_setting([WEATHER_ID, "location", "latitude"], None)
+            )
+            longitude = parse_longitude(
+                self.get_root_setting([WEATHER_ID, "location", "longitude"], None)
+            )
+            if latitude is not None and longitude is not None:
+                return latitude, longitude
+            zone = self.glib.TimeZone.new_local().get_identifier()
+            for spot in self.zone_spots_list():
+                if spot.zone == zone:
+                    return spot.latitude, spot.longitude
+            return None
+
+        def refresh_sun(self, today) -> None:
+            place = self.sun_place()
+            sun = sun_times(today, *place) if place else None
+            shown = sun is not None and sun.state == "normal"
+            self.sun_box.set_visible(shown)
+            if shown:
+                self.sunrise.set_label(f"{sun.sunrise.astimezone():%H:%M}")
+                self.sunset.set_label(f"{sun.sunset.astimezone():%H:%M}")
+
         def refresh_info(self) -> None:
-            """Update the date card, the world clocks and the holidays."""
+            """Update the date card, the world clocks and the list."""
             now = datetime.now().astimezone()
             today = now.date()
             left = day_facts(today).days_left
@@ -226,6 +272,7 @@ def get_plugin_class():
             self.today_month.set_label(local_format(today, "%B"))
             self.year_left.set_label(f"{left} {unit} left in {today.year}")
             self.year_bar.set_fraction(year_progress(today))
+            self.refresh_sun(today)
             if today != self.month_view.today:
                 self.month_view.go_to_today()
 
@@ -235,12 +282,18 @@ def get_plugin_class():
                 self.clocks_box.remove(child)
                 child = following
             for clock in world_clocks(self.world_clock_zones, now):
-                row = self.gtk.Box(spacing=8)
+                row = self.gtk.Box(spacing=6)
+                sky = "sun" if clock.daytime else "moon"
+                icon = self.gtk.Image(icon_name=f"tabler-{sky}-symbolic", pixel_size=14)
+                icon.add_css_class("calendar-clock-city")
+                row.append(icon)
                 city = self.label("calendar-clock-city")
                 city.set_label(clock.label)
                 city.set_hexpand(True)
                 city.set_ellipsize(self.pango.EllipsizeMode.END)
-                city.set_tooltip_text(clock.note.capitalize() or None)
+                row.set_tooltip_text(
+                    f"{clock.label}, {clock.note}" if clock.note else clock.label
+                )
                 time_label = self.label("calendar-clock-time")
                 shift = {"yesterday": " −1", "tomorrow": " +1"}.get(clock.note, "")
                 time_label.set_label(clock.time + shift)
@@ -248,7 +301,7 @@ def get_plugin_class():
                 row.append(time_label)
                 self.clocks_box.append(row)
             self.clocks_box.set_visible(self.clocks_box.get_first_child() is not None)
-            self.refresh_holidays(today)
+            self.refresh_holidays()
 
         def zone_spots_list(self):
             """Zones of the tz database with their country, read once."""
@@ -312,30 +365,12 @@ def get_plugin_class():
                 self.holiday_cache[key] = found
             return self.holiday_cache[key]
 
-        def format_short_date(self, day) -> str:
-            moment = self.glib.DateTime.new_local(day.year, day.month, day.day, 0, 0, 0)
-            return (moment.format("%-d %b") if moment else "") or str(day)
-
         def holidays_of(self, year):
             """Holidays of a year for the place shown, ``{}`` when unknown."""
             place = self.holiday_place()
             return self.holiday_map(*place, year) if place else {}
 
-        def refresh_holidays(self, today) -> None:
-            """The holiday of today, else the next one, on the date card."""
-            upcoming = {**self.holidays_of(today.year), **self.holidays_of(today.year + 1)}
-            found = next_holiday(upcoming, today)
-            if found:
-                day, name, days = found
-                self.holiday_name.set_label(name)
-                self.holiday_when.set_label(
-                    "Today"
-                    if days == 0
-                    else f"{self.format_short_date(day)} · {format_days_until(days)}"
-                )
-            self.holiday_name.set_visible(bool(found))
-            self.holiday_when.set_visible(bool(found))
-
+        def refresh_holidays(self) -> None:
             # The country may have changed with the weather location.
             place = self.holiday_place()
             if place != self.shown_place:
@@ -344,27 +379,18 @@ def get_plugin_class():
             self.show_day(self.month_view.selected)
 
         def show_day(self, day) -> None:
-            """The line below the month: what the selected day is."""
-            today = self.month_view.today
-            if day == today:
-                facts = day_facts(day)
-                self.day_line.set_label(
-                    f"Week {facts.week} · Day {facts.day_of_year} of the year"
-                )
-                return
-            parts = [local_format(day, "%a, %-d %b")]
-            name = holiday_on(self.holidays_of(day.year), day)
-            if name:
-                parts.append(name)
-            notes = self.month_view.note_days.get(day, 0)
-            if notes:
-                parts.append("1 reminder" if notes == 1 else f"{notes} reminders")
+            """A day was chosen: the line below the month, and the list."""
+            today, facts = self.month_view.today, day_facts(day)
+            line = f"Week {facts.week} · Day {facts.day_of_year} of the year"
             days = (day - today).days
-            if days < 0:
-                parts.append("yesterday" if days == -1 else f"{-days} days ago")
-            else:
-                parts.append(format_days_until(days))
-            self.day_line.set_label(" · ".join(parts))
+            if days == -1:
+                line += " · yesterday"
+            elif days < 0:
+                line += f" · {-days} days ago"
+            elif days:
+                line += f" · {format_days_until(days)}"
+            self.day_line.set_label(line)
+            self.refresh_agenda()
 
         def start_info_refresh(self) -> None:
             """Page shown: back to today, and keep the clocks ticking while visible."""
@@ -560,6 +586,8 @@ def get_plugin_class():
             self.country_cache = {}
             self.holiday_cache = {}
             self.holidays_module = None
+            self.reminders = []
+            self.on_open_note = self.on_add_reminder = None
             if importlib.util.find_spec("holidays") is not None:
                 self.holidays_module = self.lazy_load_module("holidays")
             else:

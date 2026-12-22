@@ -4,9 +4,7 @@ from src.plugins.experimental.calendar._calendar_holidays import (
     ZoneSpot,
     clean_country,
     format_days_until,
-    holiday_on,
     nearest_country,
-    next_holiday,
     parse_iso6709,
     parse_zone_tab,
 )
@@ -84,25 +82,6 @@ HOLIDAYS = {
     date(2026, 11, 20): "Consciência Negra",
     date(2026, 12, 25): "Natal",
 }
-
-
-def test_holiday_on():
-    assert holiday_on(HOLIDAYS, date(2026, 12, 25)) == "Natal"
-    assert holiday_on(HOLIDAYS, date(2026, 12, 24)) == ""
-
-
-def test_next_holiday_looks_forward():
-    assert next_holiday(HOLIDAYS, date(2026, 11, 24)) == (
-        date(2026, 12, 25),
-        "Natal",
-        31,
-    )
-
-
-def test_next_holiday_counts_today_and_can_run_out():
-    assert next_holiday(HOLIDAYS, date(2026, 12, 25)) == (date(2026, 12, 25), "Natal", 0)
-    assert next_holiday(HOLIDAYS, date(2026, 12, 26)) is None
-    assert next_holiday({}, date(2026, 1, 1)) is None
 
 
 def test_format_days_until():
