@@ -58,6 +58,7 @@ def get_plugin_class():
         location_text,
         media_texts,
         next_profile,
+        on_off,
         parse_active_ssid,
         parse_bluetooth_powered,
         parse_profile_list,
@@ -66,6 +67,7 @@ def get_plugin_class():
         pick_player,
         profile_label,
         uptime_line,
+        wifi_status,
     )
     from ._radios import airplane_active, enabled_kinds, read_radios
 
@@ -196,14 +198,12 @@ def get_plugin_class():
             self.page_root.append(self._build_header())
             self.page_root.append(self._build_user_card())
 
-            body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-            left.set_hexpand(True)
-            left.append(self._build_media_card())
-            left.append(self._build_clock_card())
-            body.append(left)
-            body.append(self._build_tiles())
-            self.page_root.append(body)
+            cards = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            cards.set_homogeneous(True)
+            cards.append(self._build_media_card())
+            cards.append(self._build_clock_card())
+            self.page_root.append(cards)
+            self.page_root.append(self._build_tiles())
             if self.show_brightness:
                 self.page_root.append(self._build_brightness_card())
 
@@ -263,10 +263,10 @@ def get_plugin_class():
             scale.connect("value-changed", self._on_brightness_moved, row)
             value = Gtk.Label(label=percent_label(None, None))
             value.set_width_chars(5)
-            value.set_xalign(1)
+            value.set_xalign(0)
             value.add_css_class("home-brightness-value")
-            line.append(scale)
             line.append(value)
+            line.append(scale)
             error = Gtk.Label(xalign=0)
             error.set_wrap(True)
             error.add_css_class("home-brightness-error")
@@ -505,7 +505,7 @@ def get_plugin_class():
             Gtk = self.gtk
             card = Gtk.Overlay()
             card.add_css_class("home-user-card")
-            card.set_size_request(-1, 150)
+            card.set_size_request(-1, 104)
             card.set_overflow(Gtk.Overflow.HIDDEN)
             picture = Gtk.Picture()
             picture.set_content_fit(Gtk.ContentFit.COVER)
@@ -518,11 +518,10 @@ def get_plugin_class():
 
             content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
             content.set_valign(Gtk.Align.CENTER)
-            content.set_margin_start(20)
-            content.set_margin_end(20)
+            content.set_margin_start(16)
+            content.set_margin_end(16)
             user = self.glib.get_user_name()
-            avatar = self.adw.Avatar.new(72, user, True)
-            avatar.add_css_class("home-avatar")
+            avatar = self.adw.Avatar.new(64, user, True)
             face = self.pathlib.Path.home() / ".face"
             if face.is_file():
                 try:
@@ -539,10 +538,11 @@ def get_plugin_class():
             name.add_css_class("home-user-name")
             address = Gtk.Label(label=f"{user}@{self.glib.get_host_name()}", xalign=0)
             self.uptime_label = Gtk.Label(xalign=0)
-            shell = Gtk.Label(label=self._shell_version(), xalign=0)
-            compositor = Gtk.Label(label=self._compositor_name(), xalign=0)
+            versions = Gtk.Label(
+                label=f"{self._shell_version()} · {self._compositor_name()}", xalign=0
+            )
             lines.append(name)
-            for label in (address, self.uptime_label, shell, compositor):
+            for label in (address, self.uptime_label, versions):
                 label.add_css_class("home-user-line")
                 lines.append(label)
             content.append(lines)
@@ -567,27 +567,27 @@ def get_plugin_class():
         def _build_media_card(self):
             """Card with the player in use, it opens the media page."""
             Gtk = self.gtk
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             row.set_valign(Gtk.Align.CENTER)
-            row.set_margin_start(16)
-            row.set_margin_end(16)
+            row.set_margin_start(12)
+            row.set_margin_end(12)
             icon = Gtk.Image.new_from_icon_name(
                 self.calendar.resolve_icon(
                     ["media-optical-symbolic", "multimedia-player-symbolic"]
                 )
             )
-            icon.set_pixel_size(56)
+            icon.set_pixel_size(32)
             icon.add_css_class("home-media-icon")
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             texts.set_valign(Gtk.Align.CENTER)
             texts.set_hexpand(True)
             self.media_title = Gtk.Label(xalign=0)
             self.media_title.set_ellipsize(self.pango.EllipsizeMode.END)
-            self.media_title.set_max_width_chars(22)
+            self.media_title.set_max_width_chars(14)
             self.media_title.add_css_class("home-media-title")
             self.media_subtitle = Gtk.Label(xalign=0)
             self.media_subtitle.set_ellipsize(self.pango.EllipsizeMode.END)
-            self.media_subtitle.set_max_width_chars(22)
+            self.media_subtitle.set_max_width_chars(14)
             self.media_subtitle.add_css_class("home-media-subtitle")
             texts.append(self.media_title)
             texts.append(self.media_subtitle)
@@ -595,7 +595,7 @@ def get_plugin_class():
             row.append(texts)
             button = Gtk.Button()
             button.set_child(row)
-            button.set_size_request(-1, 130)
+            button.set_size_request(-1, 72)
             button.add_css_class("flat")
             button.add_css_class("home-card")
             button.connect("clicked", self._on_media_clicked)
@@ -606,10 +606,10 @@ def get_plugin_class():
         def _build_clock_card(self):
             """Card with the time, the date and the weather location."""
             Gtk = self.gtk
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             row.set_valign(Gtk.Align.CENTER)
-            row.set_margin_start(16)
-            row.set_margin_end(16)
+            row.set_margin_start(12)
+            row.set_margin_end(12)
             self.time_label = Gtk.Label(xalign=0)
             self.time_label.add_css_class("home-clock-time")
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -626,7 +626,7 @@ def get_plugin_class():
             )
             self.location_label = Gtk.Label(xalign=0)
             self.location_label.set_ellipsize(self.pango.EllipsizeMode.END)
-            self.location_label.set_max_width_chars(22)
+            self.location_label.set_max_width_chars(14)
             self.location_label.add_css_class("home-clock-location")
             location.append(self.location_label)
             texts.append(self.date_label)
@@ -635,7 +635,7 @@ def get_plugin_class():
             row.append(texts)
             button = Gtk.Button()
             button.set_child(row)
-            button.set_size_request(-1, 90)
+            button.set_size_request(-1, 72)
             button.add_css_class("flat")
             button.add_css_class("home-card")
             button.connect("clicked", self._on_clock_clicked)
@@ -650,7 +650,6 @@ def get_plugin_class():
             self.tile_grid.set_row_spacing(8)
             self.tile_grid.set_column_spacing(8)
             self.tile_grid.set_column_homogeneous(True)
-            self.tile_grid.set_valign(Gtk.Align.START)
             actions = {
                 "wifi": self._toggle_wifi,
                 "bluetooth": self._toggle_bluetooth,
@@ -660,24 +659,34 @@ def get_plugin_class():
                 "profile": self._toggle_profile,
             }
             for key in TILE_ORDER:
-                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-                box.set_halign(Gtk.Align.CENTER)
-                box.set_valign(Gtk.Align.CENTER)
+                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
                 image = Gtk.Image()
-                image.set_pixel_size(20)
-                label = Gtk.Label()
-                label.set_ellipsize(self.pango.EllipsizeMode.END)
-                label.set_max_width_chars(10)
+                image.set_pixel_size(18)
+                image.set_valign(Gtk.Align.CENTER)
+                image.add_css_class("home-tile-icon")
+                texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                texts.set_valign(Gtk.Align.CENTER)
+                label = Gtk.Label(xalign=0)
                 label.add_css_class("home-tile-label")
+                status = Gtk.Label(xalign=0)
+                status.add_css_class("home-tile-status")
+                for text in (label, status):
+                    text.set_ellipsize(self.pango.EllipsizeMode.END)
+                    text.set_max_width_chars(18)
+                    texts.append(text)
                 box.append(image)
-                box.append(label)
+                box.append(texts)
                 button = Gtk.Button()
                 button.set_child(box)
-                button.set_size_request(92, 76)
                 button.add_css_class("home-tile")
                 button.connect("clicked", actions[key])
                 self.add_cursor_effect(button)
-                self.tiles[key] = {"button": button, "image": image, "label": label}
+                self.tiles[key] = {
+                    "button": button,
+                    "image": image,
+                    "label": label,
+                    "status": status,
+                }
                 self._tile_visible[key] = False
             self._render_tiles()
             return self.tile_grid
@@ -696,14 +705,15 @@ def get_plugin_class():
             return proc is not None and proc.poll() is None
 
         def _tile_info(self, key: str):
-            """Visibility, active flag, label and icon candidates of a tile."""
+            """Visibility, active flag, label, status and icon candidates of a tile."""
             state = self.state
             if key == "wifi":
                 enabled = state.get("wifi")
                 return (
                     enabled is not None,
                     bool(enabled),
-                    state.get("ssid") or "Wi-Fi",
+                    "Wi-Fi",
+                    wifi_status(bool(enabled), state.get("ssid", "")),
                     ["network-wireless-symbolic", "network-wired-symbolic"],
                 )
             if key == "bluetooth":
@@ -712,6 +722,7 @@ def get_plugin_class():
                     powered is not None,
                     bool(powered),
                     "Bluetooth",
+                    on_off(powered),
                     ["bluetooth-active-symbolic", "bluetooth-symbolic"],
                 )
             if key == "airplane":
@@ -719,6 +730,7 @@ def get_plugin_class():
                     bool(RFKILL and state.get("radios")),
                     bool(state.get("airplane")),
                     "Airplane Mode",
+                    on_off(state.get("airplane")),
                     ["airplane-mode-symbolic", "network-wireless-offline-symbolic"],
                 )
             if key == "caffeine":
@@ -726,6 +738,7 @@ def get_plugin_class():
                     self._command_available("caffeine"),
                     self._process_running("caffeine"),
                     "Caffeine",
+                    on_off(self._process_running("caffeine")),
                     [
                         "caffeine-cup-full-symbolic",
                         "my-caffeine-on-symbolic",
@@ -737,13 +750,15 @@ def get_plugin_class():
                     self._command_available("night_light"),
                     self._process_running("night_light"),
                     "Night Light",
+                    on_off(self._process_running("night_light")),
                     ["night-light-symbolic", "weather-clear-night-symbolic"],
                 )
             profile = state.get("profile") or ""
             return (
                 bool(state.get("profiles")),
-                False,
-                profile_label(profile),
+                profile not in ("", "balanced"),
+                "Power Profile",
+                profile_label(profile) if profile else "Unknown",
                 [
                     PROFILE_ICONS.get(profile, "power-profile-balanced-symbolic"),
                     "power-profile-balanced-symbolic",
@@ -755,9 +770,10 @@ def get_plugin_class():
             """Updates every tile and lays out the visible ones in two columns."""
             changed = False
             for key in TILE_ORDER:
-                visible, active, label, icons = self._tile_info(key)
+                visible, active, label, status, icons = self._tile_info(key)
                 tile = self.tiles[key]
                 tile["label"].set_label(label)
+                tile["status"].set_label(status)
                 tile["image"].set_from_icon_name(self.calendar.resolve_icon(icons))
                 if active:
                     tile["button"].add_css_class("home-tile-active")
@@ -772,13 +788,17 @@ def get_plugin_class():
                 button = self.tiles[key]["button"]
                 if button.get_parent() is self.tile_grid:
                     self.tile_grid.remove(button)
-            position = 0
-            for key in TILE_ORDER:
-                if self._tile_visible[key]:
-                    self.tile_grid.attach(
-                        self.tiles[key]["button"], position % 2, position // 2, 1, 1
-                    )
-                    position += 1
+            shown = [key for key in TILE_ORDER if self._tile_visible[key]]
+            for position, key in enumerate(shown):
+                # The last one of an odd number fills its row.
+                alone = position % 2 == 0 and position == len(shown) - 1
+                self.tile_grid.attach(
+                    self.tiles[key]["button"],
+                    position % 2,
+                    position // 2,
+                    2 if alone else 1,
+                    1,
+                )
 
         # ------------------------------------------------------ page hooks
         def _on_page_show(self) -> None:
@@ -851,10 +871,14 @@ def get_plugin_class():
             self._render_tiles()
 
         def _capture(self, args: list[str], timeout: float = 3.0) -> str:
-            """Standard output of a command, empty when it fails or times out."""
+            """Standard output of a command, empty when it fails or times out.
+
+            In English whatever the session language: nmcli translates its output.
+            """
+            env = {**self.os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": "C"}
             try:
                 result = self.subprocess.run(
-                    args, capture_output=True, text=True, timeout=timeout
+                    args, capture_output=True, text=True, timeout=timeout, env=env
                 )
             except (OSError, self.subprocess.TimeoutExpired):
                 return ""

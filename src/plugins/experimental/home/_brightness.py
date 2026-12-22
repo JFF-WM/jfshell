@@ -50,9 +50,10 @@ def clamp_percent(value: Any) -> int:
 
 
 def percent_label(percent: Optional[int], kind: Optional[str]) -> str:
-    """Text next to the slider: the real level, a guess (DDC) or a dash."""
+    """Text next to the slider: the real level, a guess (DDC) or
+    nothing while the level is unknown."""
     if percent is None:
-        return "\u2014"
+        return ""
     if kind == DDC:
         return f"\u2248{percent}%"
     return f"{percent}%"

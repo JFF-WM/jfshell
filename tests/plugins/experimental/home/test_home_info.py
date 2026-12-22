@@ -63,6 +63,14 @@ def test_parse_active_ssid_without_connection():
     assert info.parse_active_ssid("") == ""
 
 
+def test_tile_status():
+    assert info.on_off(True) == "On"
+    assert info.on_off(None) == "Off"
+    assert info.wifi_status(False, "Matrix") == "Off"
+    assert info.wifi_status(True, "Matrix") == "Matrix"
+    assert info.wifi_status(True, "") == "Not connected"
+
+
 def test_parse_bluetooth_powered():
     on = "Controller AA:BB:CC:DD:EE:FF (public)\n\tName: matrix\n\tPowered: yes\n"
     off = "Controller AA:BB:CC:DD:EE:FF (public)\n\tPowered: no\n"

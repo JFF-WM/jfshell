@@ -71,6 +71,18 @@ def parse_active_ssid(text: str) -> str:
     return ""
 
 
+def on_off(active) -> str:
+    """Status line of a tile that is only on or off."""
+    return "On" if active else "Off"
+
+
+def wifi_status(enabled: bool, ssid: str) -> str:
+    """Status line of the Wi-Fi tile: the network when connected."""
+    if not enabled:
+        return "Off"
+    return ssid or "Not connected"
+
+
 def parse_bluetooth_powered(text: str) -> bool:
     """True when the `Powered` line of `bluetoothctl show` says yes."""
     for line in text.splitlines():

@@ -1,115 +1,135 @@
 /* Home page of the clock popover.
-   Colors come from the libadwaita palette, so the page follows light and dark
-   themes. Override the classes below in custom.css or in a theme. */
+   Colors come from the text color and the theme's accent, so the page follows
+   every theme. Override the classes below in custom.css or in a theme.
+
+   The popover is a CSS child of the panel: the .home-page prefix is what makes
+   these rules win over the panel's own ".single-panel button". */
 
 .home-title {
   font-size: 1.25em;
   font-weight: bold;
 }
 
-.home-header-button,
-menubutton.home-header-button > button {
+.home-page .home-user-card,
+.home-page .home-brightness,
+.home-page button.home-card,
+.home-page button.home-tile,
+.home-page button.home-header-button,
+.home-page menubutton.home-header-button > button {
+  border: 1px solid alpha(currentColor, 0.1);
+  background-color: alpha(currentColor, 0.07);
+  background-image: none;
+  box-shadow: none;
+}
+
+.home-page button.home-card:hover,
+.home-page button.home-tile:hover,
+.home-page button.home-header-button:hover,
+.home-page menubutton.home-header-button > button:hover {
+  border-color: alpha(currentColor, 0.18);
+  background-color: alpha(currentColor, 0.14);
+}
+
+.home-page button.home-header-button,
+.home-page menubutton.home-header-button > button {
   min-width: 32px;
   min-height: 32px;
   padding: 0;
   border-radius: 10px;
-  border: 1px solid alpha(@window_fg_color, 0.25);
-  background: alpha(@window_fg_color, 0.06);
-  box-shadow: none;
 }
 
-.home-header-button:hover,
-menubutton.home-header-button > button:hover {
-  background: alpha(@window_fg_color, 0.14);
-}
-
-.home-user-card {
-  border-radius: 18px;
-  border: 1px solid alpha(@window_fg_color, 0.25);
+.home-page .home-user-card {
+  border-radius: 16px;
   background-image: linear-gradient(
     135deg,
-    alpha(@accent_bg_color, 0.55),
-    alpha(@window_fg_color, 0.08)
+    color-mix(in srgb, var(--theme-status-accent, #3584e4) 45%, transparent),
+    color-mix(in srgb, var(--theme-status-accent, #3584e4) 8%, transparent)
   );
-}
-
-.home-avatar {
-  border: 2px solid alpha(@window_fg_color, 0.3);
 }
 
 .home-user-name {
   font-size: 1.15em;
   font-weight: bold;
-  text-shadow: 0 1px 2px alpha(@window_bg_color, 0.8);
 }
 
 .home-user-line {
-  opacity: 0.85;
-  text-shadow: 0 1px 2px alpha(@window_bg_color, 0.8);
+  font-size: 0.9em;
+  opacity: 0.8;
 }
 
-button.home-card {
+.home-page button.home-card {
   padding: 0;
-  border-radius: 16px;
-  border: 1px solid alpha(@window_fg_color, 0.25);
-  background: alpha(@window_fg_color, 0.06);
-  box-shadow: none;
-}
-
-button.home-card:hover {
-  background: alpha(@window_fg_color, 0.12);
+  border-radius: 14px;
 }
 
 .home-media-icon {
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
-.home-media-title {
+.home-media-title,
+.home-clock-date {
+  font-size: 0.95em;
   font-weight: 600;
 }
 
 .home-media-subtitle,
 .home-clock-location {
-  opacity: 0.6;
+  font-size: 0.85em;
+  opacity: 0.7;
 }
 
 .home-clock-time {
-  font-size: 2em;
+  font-size: 1.7em;
   font-weight: bold;
-  opacity: 0.8;
 }
 
-.home-clock-date {
-  font-size: 0.95em;
+/* Quick toggles: a grey icon when off, an accent icon and tint when on. */
+.home-page button.home-tile {
+  padding: 8px 10px;
+  border-radius: 14px;
 }
 
-button.home-tile {
-  padding: 0;
-  border-radius: 16px;
-  border: 1px solid alpha(@window_fg_color, 0.25);
-  background: alpha(@window_fg_color, 0.06);
-  box-shadow: none;
-}
-
-button.home-tile:hover {
-  background: alpha(@window_fg_color, 0.12);
-}
-
-button.home-tile-active {
-  border-color: transparent;
-  background: alpha(@window_fg_color, 0.82);
-  color: @window_bg_color;
-}
-
-button.home-tile-active:hover {
-  background: alpha(@window_fg_color, 0.9);
+.home-tile-icon {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 17px;
+  background-color: alpha(currentColor, 0.12);
 }
 
 .home-tile-label {
-  font-size: 0.85em;
+  font-size: 0.95em;
+  font-weight: 600;
 }
 
-.home-power-entry {
+.home-tile-status {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.home-page button.home-tile.home-tile-active {
+  border-color: color-mix(in srgb, var(--theme-status-accent, #3584e4) 75%, transparent);
+  background-color: color-mix(in srgb, var(--theme-status-accent, #3584e4) 32%, transparent);
+}
+
+.home-page button.home-tile.home-tile-active:hover {
+  background-color: color-mix(in srgb, var(--theme-status-accent, #3584e4) 45%, transparent);
+}
+
+.home-tile-active .home-tile-icon {
+  background-color: var(--theme-status-accent, #3584e4);
+  color: #ffffff;
+}
+
+.home-tile-active .home-tile-status {
+  opacity: 0.95;
+}
+
+.home-page .home-brightness {
+  padding: 8px 14px;
+  border-radius: 14px;
+}
+
+.home-page button.home-power-entry {
   padding: 6px 12px;
   border-radius: 8px;
 }

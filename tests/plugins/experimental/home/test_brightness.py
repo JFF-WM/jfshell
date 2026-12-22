@@ -62,7 +62,7 @@ def test_clamp_percent():
 
 
 def test_percent_label():
-    assert br.percent_label(None, None) == "-"
+    assert br.percent_label(None, None) == ""
     assert br.percent_label(40, br.BACKLIGHT) == "40%"
     assert br.percent_label(40, br.DDC) == "≈40%"
 
