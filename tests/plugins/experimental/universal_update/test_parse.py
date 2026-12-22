@@ -146,7 +146,5 @@ def test_provider_lists_parsed_updates_and_survives_failures():
     provider = PacmanProvider()
     ok = asyncio.run(provider.get_updates(FakeAsyncio(), subprocess, 5))
     assert ok == [Update("linux", "6.12.1-1", "6.12.2-1")]
-    assert asyncio.run(provider.get_update_count(FakeAsyncio(), subprocess, 5)) == 1
-    assert (
-        asyncio.run(provider.get_updates(FakeAsyncio(fail=True), subprocess, 5)) == []
-    )
+    failed = asyncio.run(provider.get_updates(FakeAsyncio(fail=True), subprocess, 5))
+    assert failed is None

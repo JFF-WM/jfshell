@@ -29,6 +29,7 @@ async def _run(asyncio_lib, subprocess_lib, timeout, *args) -> tuple[int | None,
     except Exception:
         try:
             proc.kill()
+            await proc.wait()
         except Exception:
             pass
         return None, ""
@@ -60,17 +61,25 @@ class UpdateProvider(abc.ABC):
     @abc.abstractmethod
     async def get_updates(
         self, asyncio_lib, subprocess_lib, timeout: int
-    ) -> list[Update]:
-        """The pending updates; an empty list when there are none or on failure."""
+    ) -> list[Update] | None:
+        """The pending updates, or None when they could not be checked."""
 
-    async def get_update_count(self, asyncio_lib, subprocess_lib, timeout: int) -> int:
-        return len(await self.get_updates(asyncio_lib, subprocess_lib, timeout))
+    async def get_download_size(
+        self, asyncio_lib, subprocess_lib, timeout: int
+    ) -> int | None:
+        """Bytes the pending updates have to download, None when unknown."""
+        return None
+
+    # Log with the past updates, for the package managers whose log can be read.
+    history_log: str = ""
 
 
 class PacmanProvider(UpdateProvider):
     @property
     def name(self):
         return "Pacman"
+
+    history_log = "/var/log/pacman.log"
 
     def is_available(self):
         if not shutil.which("pacman"):
@@ -91,12 +100,26 @@ class PacmanProvider(UpdateProvider):
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
         # checkupdates (pacman-contrib) syncs a temporary database; without it
         # pacman -Qu still lists what the last -Sy saw.
+        # Nothing to update is exit code 2 for the first and 1 for the second.
         if shutil.which("checkupdates"):
-            args = ("checkupdates",)
+            args, good = ("checkupdates",), (0, 2)
         else:
-            args = ("pacman", "-Qu")
-        _, out = await _run(asyncio_lib, subprocess_lib, timeout, *args)
-        return parse_pacman(out)
+            args, good = ("pacman", "-Qu"), (0, 1)
+        code, out = await _run(asyncio_lib, subprocess_lib, timeout, *args)
+        return parse_pacman(out) if code in good else None
+
+    async def get_download_size(self, asyncio_lib, subprocess_lib, timeout):
+        args = ["pacman", "-Sup", "--noconfirm", "--print-format", "%s"]
+        # The database that checkupdates has just synced.
+        database = os.path.join(
+            os.environ.get("TMPDIR") or "/tmp", f"checkup-db-{os.getuid()}"
+        )
+        if shutil.which("checkupdates") and os.path.isdir(database):
+            args += ["--dbpath", database]
+        code, out = await _run(asyncio_lib, subprocess_lib, timeout, *args)
+        if code != 0:
+            return None
+        return sum(int(line) for line in out.split() if line.isdigit())
 
 
 class DnfProvider(UpdateProvider):
@@ -115,7 +138,7 @@ class DnfProvider(UpdateProvider):
             asyncio_lib, subprocess_lib, timeout, "dnf", "check-update", "-q"
         )
         # 100 means updates are available, 0 none, anything else an error.
-        return parse_dnf(out) if code == 100 else []
+        return parse_dnf(out) if code in (0, 100) else None
 
 
 class AptProvider(UpdateProvider):
@@ -130,10 +153,10 @@ class AptProvider(UpdateProvider):
         return "sudo apt update && sudo apt upgrade -y"
 
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
-        _, out = await _run(
+        code, out = await _run(
             asyncio_lib, subprocess_lib, timeout, "apt-get", "-s", "upgrade"
         )
-        return parse_apt(out)
+        return parse_apt(out) if code == 0 else None
 
 
 class ZypperProvider(UpdateProvider):
@@ -148,8 +171,8 @@ class ZypperProvider(UpdateProvider):
         return "sudo zypper update"
 
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
-        _, out = await _run(asyncio_lib, subprocess_lib, timeout, "zypper", "-q", "lu")
-        return parse_zypper(out)
+        code, out = await _run(asyncio_lib, subprocess_lib, timeout, "zypper", "-q", "lu")
+        return parse_zypper(out) if code == 0 else None
 
 
 class XbpsProvider(UpdateProvider):
@@ -164,8 +187,8 @@ class XbpsProvider(UpdateProvider):
         return "sudo xbps-install -Su"
 
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
-        _, out = await _run(asyncio_lib, subprocess_lib, timeout, "xbps-install", "-un")
-        return parse_xbps(out)
+        code, out = await _run(asyncio_lib, subprocess_lib, timeout, "xbps-install", "-un")
+        return parse_xbps(out) if code == 0 else None
 
 
 class ApkProvider(UpdateProvider):
@@ -180,10 +203,10 @@ class ApkProvider(UpdateProvider):
         return "sudo apk update && sudo apk upgrade"
 
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
-        _, out = await _run(
+        code, out = await _run(
             asyncio_lib, subprocess_lib, timeout, "apk", "version", "-l", "<"
         )
-        return parse_apk(out)
+        return parse_apk(out) if code == 0 else None
 
 
 class FlatpakProvider(UpdateProvider):
@@ -198,7 +221,7 @@ class FlatpakProvider(UpdateProvider):
         return "flatpak update -y"
 
     async def get_updates(self, asyncio_lib, subprocess_lib, timeout):
-        _, out = await _run(
+        code, out = await _run(
             asyncio_lib,
             subprocess_lib,
             timeout,
@@ -207,4 +230,4 @@ class FlatpakProvider(UpdateProvider):
             "--updates",
             "--columns=name,application,version,origin",
         )
-        return parse_flatpak(out)
+        return parse_flatpak(out) if code == 0 else None

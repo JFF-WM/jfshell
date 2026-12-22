@@ -16,7 +16,7 @@ def get_plugin_metadata(panel):
     return {
         "id": id,
         "name": "Universal Update",
-        "version": "2.5.1",
+        "version": "3.0.0",
         "enabled": ENABLE,
         "container": container,
         "index": 12,
@@ -32,9 +32,11 @@ def get_plugin_class():
         type: The UniversalUpdate class inheriting from BasePlugin.
     """
     import shutil
-    import time
+    from datetime import datetime
     from src.plugins.core._base import BasePlugin
+    from ._history import read_history
     from ._manager import get_manager
+    from ._page import UpdatesPage
 
     PAGE_ID = "universal_update"
 
@@ -79,14 +81,11 @@ def get_plugin_class():
                 )
                 return False
             self.calendar = self.plugins["calendar"]
-            self.update_count = 0
             self.is_checking = False
             self.terminal_pid = None
-            self.count_label = None
-            self.checked_label = None
-            self.scroller = None
-            self.list_box = None
-            self.update_btn = None
+            # Result of the last good check of each package manager
+            self.known_updates = {}
+            self.last_good_check = None
             self._setup_popover()
             self.run_in_async_task(self._manual_refresh())
             self.glib.timeout_add_seconds(
@@ -125,128 +124,24 @@ def get_plugin_class():
                 self.calendar.open_page(PAGE_ID)
 
         def _setup_popover(self):
-            """Constructs the page (status, package list, actions) and adds it to the clock popover."""
-            Gtk = self.gtk
-            self.popover_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            self.popover_box.add_css_class("universal-update-popover")
-            for side in ["top", "bottom", "start", "end"]:
-                getattr(self.popover_box, f"set_margin_{side}")(10)
-
-            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            self.count_label = Gtk.Label(label="Initializing...")
-            self.count_label.set_xalign(0)
-            self.count_label.set_hexpand(True)
-            self.count_label.add_css_class("heading")
-            self.checked_label = Gtk.Label()
-            self.checked_label.add_css_class("dim-label")
-            self.checked_label.add_css_class("caption")
-            header.append(self.count_label)
-            header.append(self.checked_label)
-            self.popover_box.append(header)
-
-            # The list grows with its content up to list_max_height, then
-            # scrolls, so a big update never stretches the popover.
-            self.list_box = Gtk.ListBox()
-            self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
-            self.list_box.add_css_class("universal-update-list")
-            self.scroller = Gtk.ScrolledWindow()
-            self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-            self.scroller.set_propagate_natural_height(True)
-            self.scroller.set_max_content_height(max(80, int(self.list_max_height)))
-            self.scroller.set_vexpand(False)
-            self.scroller.add_css_class("universal-update-scroller")
-            self.scroller.set_child(self.list_box)
-            self.scroller.set_visible(False)
-            self.popover_box.append(self.scroller)
-
-            buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            buttons.set_homogeneous(True)
-            refresh_btn = Gtk.Button(label="Refresh")
-            refresh_btn.connect(
-                "clicked", lambda _: self.run_in_async_task(self._manual_refresh())
+            """Adds the page to the clock popover."""
+            self.page = UpdatesPage(
+                on_refresh=lambda: self.run_in_async_task(self._manual_refresh()),
+                on_update=self._launch_terminal,
+                add_cursor=self.gtk_helper.add_cursor_effect,
+                list_height=int(self.list_max_height),
             )
-            self.update_btn = Gtk.Button(label="Update Now")
-            self.update_btn.add_css_class("universal-update-now")
-            self.update_btn.add_css_class("suggested-action")
-            self.update_btn.connect("clicked", self._launch_terminal)
-            buttons.append(refresh_btn)
-            buttons.append(self.update_btn)
-            self.popover_box.append(buttons)
-
             added = self.calendar.add_page(
                 PAGE_ID,
                 [self.main_icon, "software-update-available-symbolic"],
                 "Updates",
-                self.popover_box,
+                self.page,
                 on_show=self._on_page_show,
+                on_hide=self.page.close_history,
             )
             if added:
                 self.trigger_button = self.calendar.pages[PAGE_ID]["button"]
                 self.trigger_button.add_css_class("universal-update-button")
-
-        def _clear_list(self):
-            if hasattr(self.list_box, "remove_all"):
-                self.list_box.remove_all()
-                return
-            child = self.list_box.get_first_child()
-            while child is not None:
-                nxt = child.get_next_sibling()
-                self.list_box.remove(child)
-                child = nxt
-
-        def _header_row(self, backend, count):
-            Gtk = self.gtk
-            label = Gtk.Label(label=f"{backend} · {count}")
-            label.set_xalign(0)
-            label.add_css_class("dim-label")
-            label.add_css_class("caption-heading")
-            label.set_margin_top(6)
-            label.set_margin_bottom(2)
-            row = Gtk.ListBoxRow()
-            row.set_activatable(False)
-            row.set_selectable(False)
-            row.add_css_class("universal-update-backend")
-            row.set_child(label)
-            return row
-
-        def _package_row(self, update):
-            Gtk = self.gtk
-            Ellipsize = self.pango.EllipsizeMode
-            name = Gtk.Label(label=update.name)
-            name.set_xalign(0)
-            name.set_ellipsize(Ellipsize.END)
-            versions = (
-                f"{update.old} → {update.new}" if update.old else update.new
-            ) or "new version"
-            detail_text = f"{versions} · {update.source}" if update.source else versions
-            detail = Gtk.Label(label=detail_text)
-            detail.set_xalign(0)
-            detail.set_ellipsize(Ellipsize.MIDDLE)
-            detail.add_css_class("dim-label")
-            detail.add_css_class("caption")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            box.set_margin_top(3)
-            box.set_margin_bottom(3)
-            box.append(name)
-            box.append(detail)
-            row = Gtk.ListBoxRow()
-            row.set_activatable(False)
-            row.set_selectable(False)
-            row.add_css_class("universal-update-package")
-            row.set_tooltip_text(f"{update.name}\n{detail_text}")
-            row.set_child(box)
-            return row
-
-        def _fill_list(self, details):
-            """Shows the pending packages, grouped per backend when there are several."""
-            self._clear_list()
-            groups = [(name, ups) for name, ups in details if ups]
-            for backend, updates in groups:
-                if len(groups) > 1:
-                    self.list_box.append(self._header_row(backend, len(updates)))
-                for update in sorted(updates, key=lambda u: u.name.lower()):
-                    self.list_box.append(self._package_row(update))
-            self.scroller.set_visible(bool(groups))
 
         def _on_page_show(self):
             """Triggers a refresh of the update count when the page becomes visible."""
@@ -264,12 +159,14 @@ def get_plugin_class():
             if self.is_checking:
                 return
             self.is_checking = True
-            self.schedule_in_gtk_thread(
-                self.count_label.set_label,
-                "Polling backends...",
-            )
-            await self._check_updates()
-            self.is_checking = False
+            self.schedule_in_gtk_thread(self.page.set_checking, True)
+            try:
+                await self._check_updates()
+            except Exception as e:
+                self.logger.exception(f"Update check failed: {e}")
+            finally:
+                self.is_checking = False
+                self.schedule_in_gtk_thread(self.page.set_checking, False)
 
         def _check_updates_periodically(self):
             """Periodic callback for GLib timeout to trigger background update checks.
@@ -282,52 +179,40 @@ def get_plugin_class():
             return True
 
         async def _check_updates(self):
-            """Queries all available update backends and schedules a UI update with the results."""
-            try:
-                details = await self.manager.check_all_details(
-                    self.asyncio, self.subprocess, self.check_timeout_seconds
-                )
-                count = sum(len(updates) for _, updates in details)
-                self.update_count = count
-                self.schedule_in_gtk_thread(self._update_ui, count, details)
-            except Exception as e:
-                self.logger.exception(f"Manager check failed: {e}")
-                self.schedule_in_gtk_thread(self._update_ui, -1)
+            """Queries the update backends and the update log, then shows both."""
+            log = self.manager.history_log()
+            if log:
+                history = await self.asyncio.to_thread(read_history, log)
+                self.schedule_in_gtk_thread(self.page.set_history, history)
+            tools = (self.asyncio, self.subprocess, self.check_timeout_seconds)
+            details = await self.manager.check_all_details(*tools)
+            failed = [name for name, updates in details if updates is None]
+            for name, updates in details:
+                if updates is not None:
+                    self.known_updates[name] = updates
+            if len(failed) < len(details) or not details:
+                self.last_good_check = datetime.now()
+            shown = [(name, self.known_updates.get(name, [])) for name, _ in details]
+            size = None
+            if not failed and any(updates for _, updates in shown):
+                size = await self.manager.download_size(*tools)
+            self.schedule_in_gtk_thread(self._update_ui, shown, failed, size)
 
-        def _update_ui(self, count, details=None):
-            """Updates the button visibility, the labels and the package list.
-
-            Args:
-                count (int): Number of updates found, or -1 for error.
-                details (list): ``[(backend name, [Update, ...]), ...]``.
-            """
+        def _update_ui(self, details, failed, size):
+            """Shows the result of a check on the page and in the systray."""
             if self.trigger_button is None:
                 return
-            self.checked_label.set_label(time.strftime("%H:%M"))
-            self.checked_label.set_tooltip_text("Last check")
-            self._fill_list(details or [])
-            self.update_btn.set_sensitive(count != 0)
-            if count == -1:
-                self.count_label.set_label("Backend Error")
-                self.trigger_button.show()
-            elif count == 0:
-                self.count_label.set_label("System up to date")
-                self.trigger_button.hide()
-                if self.calendar.current_page == PAGE_ID:
-                    self.calendar.show_page(self.calendar.CALENDAR_PAGE)
-            else:
-                noun = "update" if count == 1 else "updates"
-                self.count_label.set_label(f"{count} {noun} available")
-                self.trigger_button.show()
-            self._set_systray_visible(count > 0)
-            self.systray_button.set_tooltip_text(self.count_label.get_label())
+            title = self.page.show_updates(details, self.last_good_check, failed, size)
+            self._set_systray_visible(any(updates for _, updates in details))
+            self.systray_button.set_tooltip_text(title)
 
-        def _launch_terminal(self, _):
+        def _launch_terminal(self):
             """Spawns the preferred terminal to execute the combined update command string."""
             terminal = next(
                 (t for t in self.terminal_preference if shutil.which(t)), None
             )
             if not terminal:
+                self.page.set_note("No terminal found. Choose one in the settings.")
                 return
             wrapped_command = f"sh -c \"{self.update_command}; echo; echo 'Task finished. Press Enter to exit...'; read\""
             cmd = [terminal, "-e", "sh", "-c", wrapped_command]

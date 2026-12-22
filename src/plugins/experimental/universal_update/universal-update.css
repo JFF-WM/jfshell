@@ -1,28 +1,132 @@
-/* Universal update */
+/* Updates page of the clock popover. The cards (.calendar-card) come from calendar.css.
 
-.universal-update-popover.background > contents {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-window-float);
-}
-
-.universal-update-popover.background > arrow {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-}
+   The popover is a CSS child of the panel: the .uu-page prefix is what makes the
+   button rules win over the panel's own ".single-panel button". */
 
 .universal-update-button {
   -gtk-icon-size: 20px;
 }
 
-.universal-update-now {
-  background-color: var(--color-bg-button-suggested);
-  color: var(--color-fg-inverse);
-  border-radius: var(--radius-m);
-  font-weight: var(--font-weight-bold);
+.uu-page {
+  min-width: 360px;
+  padding: 10px;
 }
 
-.universal-update-now:hover {
-  background-color: var(--color-bg-button-suggested-hover);
+.uu-title {
+  font-size: 1.35em;
+  font-weight: 700;
+}
+
+.uu-note {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+.uu-row .uu-note,
+.uu-changed {
+  font-feature-settings: "tnum";
+}
+
+.uu-group {
+  font-weight: 700;
+}
+
+.uu-changed {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 55%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.uu-warn {
+  color: #ee9a3a;
+}
+
+.uu-ok {
+  color: color-mix(in srgb, #4fb95f 75%, var(--main-text, #ffffff));
+}
+
+.uu-page button.uu-icon-button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.uu-page button.uu-line,
+.uu-page button.uu-batch,
+.uu-page button.uu-more {
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+.uu-page button.uu-line {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-image: none;
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 93%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.uu-page button.uu-batch {
+  padding: 0;
+  background: transparent;
+}
+
+.uu-page button.uu-more {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: transparent;
+  opacity: 0.75;
+}
+
+.uu-page button.uu-icon-button:hover,
+.uu-page button.uu-more:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.uu-page button.uu-line:hover {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 85%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.uu-page button.uu-update {
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background-image: none;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+  box-shadow: none;
+}
+
+.uu-page button.uu-update label {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.uu-page button.uu-update:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 88%,
+    #0c2a55
+  );
 }
