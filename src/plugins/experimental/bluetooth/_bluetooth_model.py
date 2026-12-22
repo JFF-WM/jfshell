@@ -171,7 +171,7 @@ def group_devices(
 
 
 _ERROR_MESSAGES = {
-    "org.bluez.Error.AuthenticationFailed": "Pairing failed. The device may need a PIN",
+    "org.bluez.Error.AuthenticationFailed": "Pairing failed. Check the code and try again",
     "org.bluez.Error.AuthenticationRejected": "Pairing was rejected",
     "org.bluez.Error.AuthenticationCanceled": "Pairing was cancelled",
     "org.bluez.Error.AuthenticationTimeout": "Pairing timed out",

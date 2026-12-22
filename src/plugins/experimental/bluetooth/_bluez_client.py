@@ -17,12 +17,13 @@ from ._bluetooth_model import (
     friendly_error,
     parse_objects,
 )
-from ._bluez_agent import AGENT_CAPABILITY, AGENT_PATH, PairingAgent
+from ._bluez_agent import AGENT_CAPABILITY, AGENT_PATH, Ask, PairingAgent
 
 BUS_NAME = "org.bluez"
 PROPS_IFACE = "org.freedesktop.DBus.Properties"
 CONNECT_TIMEOUT = 30
-PAIR_TIMEOUT = 45
+# Leaves time to type a code
+PAIR_TIMEOUT = 90
 CHANGE_DEBOUNCE = 0.3
 _WATCHED_MEMBERS = ("PropertiesChanged", "InterfacesAdded", "InterfacesRemoved")
 
@@ -157,16 +158,16 @@ class BluezClient:
 
         return await self._guard("disconnect", call)
 
-    async def pair(self, device_path: str) -> Result:
+    async def pair(self, device_path: str, ask: Ask) -> Result:
         """
         Pair with a device and mark it trusted so it reconnects by itself.
-        A short-lived "Just Works" agent is registered for the duration.
+        An agent is registered for the duration; ``ask`` gets its questions.
         """
 
         async def call() -> None:
             bus = await self._ensure_bus()
             async with self._pair_lock:
-                agent = PairingAgent()
+                agent = PairingAgent(device_path, ask)
                 bus.export(AGENT_PATH, agent)
                 manager = await self._interface(bus, "/org/bluez", "org.bluez.AgentManager1")
                 try:
@@ -181,6 +182,9 @@ class BluezClient:
                     except DBusError as e:
                         if e.type != "org.bluez.Error.AlreadyExists":
                             raise
+                    except asyncio.TimeoutError:
+                        await device.call_cancel_pairing()
+                        raise
                     props = await self._interface(bus, device_path, PROPS_IFACE)
                     await props.call_set(DEVICE_IFACE, "Trusted", Variant("b", True))
                 finally:

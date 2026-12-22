@@ -14,18 +14,18 @@ org.jfshell.plugin.bluetooth {
         }
         auto_connect {
             type "list"
-            (list)default "B4:B7:42:F7:9B:AD"
-            hint "A list of **Bluetooth MAC addresses** (e.g., ['00:1A:7D:XX:XX:XX']) for devices JFShell should automatically attempt to connect to when it starts."
+            (list)default
+            hint "Names or addresses of the devices to connect when the panel starts."
         }
         scan_on_open {
             type "bool"
-            default true
-            hint "Look for new devices every time the Bluetooth page is opened."
+            default false
+            hint "Look for new devices every time the Bluetooth page is opened. It can make Bluetooth sound stutter."
         }
         scan_duration {
             type "int"
             default 20
-            hint "Seconds a scan runs before it stops by itself."
+            hint "Seconds a search for new devices runs before it stops by itself."
         }
     }
 }

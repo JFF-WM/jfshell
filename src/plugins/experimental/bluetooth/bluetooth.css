@@ -1,135 +1,228 @@
-/* Bluetooth page of the clock popover.
-   Colors come from the active theme. Each rule with color-mix() has a plain
-   rgba() line before it, which is what older GTK versions fall back to. */
+/* Bluetooth page of the clock popover. The cards (.calendar-card and the accent
+   one, .calendar-today) come from calendar.css.
+
+   The popover is a CSS child of the panel: the .bt-page prefix is what makes the
+   button rules win over the panel's own ".single-panel button". */
 
 .bt-page {
   min-width: 360px;
   padding: 10px;
 }
 
-.bt-card {
-  padding: 14px 14px 12px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border: 1px solid color-mix(in srgb, var(--main-text) 10%, transparent);
-  background-color: rgba(255, 255, 255, 0.04);
-  background-color: color-mix(in srgb, var(--main-text) 4%, transparent);
-}
-
-.bt-card-title {
-  font-size: 15px;
+.bt-title {
+  font-size: 1.25em;
   font-weight: 700;
 }
 
-.bt-dim {
-  opacity: 0.6;
-}
-
-/* ---- Header buttons ---------------------------------------------------- */
-
-.bt-icon-button {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  border-radius: 8px;
-  border: none;
-  box-shadow: none;
-  background-image: none;
-  background-color: transparent;
+.bt-note,
+.bt-hint {
+  font-size: 0.9em;
   opacity: 0.75;
-  transition: background-color 150ms ease, opacity 150ms ease;
 }
 
-.bt-icon-button:hover {
-  opacity: 1;
-  background-color: rgba(255, 255, 255, 0.08);
-  background-color: color-mix(in srgb, var(--main-text) 10%, transparent);
+.bt-hint {
+  margin: 0 4px 6px 4px;
 }
 
-.bt-icon-button:disabled {
-  opacity: 0.4;
-}
-
-.bt-card switch:checked {
+.bt-page switch:checked {
   background-color: var(--theme-status-accent, #3584e4);
 }
 
-/* ---- List -------------------------------------------------------------- */
-
-.bt-scroll {
-  margin: 0 -4px;
+.bt-page button.bt-icon-button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
 }
 
-.bt-scroll > viewport > box {
-  padding: 0 4px;
+.bt-page button.bt-icon-button:hover {
+  background-color: alpha(currentColor, 0.1);
 }
+
+.bt-page button.bt-pill {
+  min-height: 28px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.12);
+  background-image: none;
+  box-shadow: none;
+}
+
+.bt-page button.bt-pill:hover {
+  background-color: alpha(currentColor, 0.22);
+}
+
+.bt-page button.bt-pill.danger {
+  background-color: #d3393f;
+}
+
+.bt-page button.bt-pill.danger:hover {
+  background-color: #e5484d;
+}
+
+.bt-pill.danger label {
+  color: #ffffff;
+}
+
+.bt-page button:disabled {
+  opacity: 0.5;
+}
+
+/* ---- Path of the sound --------------------------------------------------- */
+
+.bt-path {
+  transition: background-color 250ms ease;
+}
+
+.bt-path.fault {
+  background-color: color-mix(
+    in srgb,
+    #e5484d 30%,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a))
+  );
+}
+
+.bt-path-title {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.bt-stop {
+  min-width: 78px;
+}
+
+.bt-stop-name {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.bt-stop-value {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.bt-stop.wait {
+  opacity: 0.5;
+}
+
+.bt-stop-value.bad,
+.bt-stop-value.warn {
+  font-weight: 700;
+  opacity: 1;
+}
+
+.bt-stop.bad {
+  color: color-mix(in srgb, #ed4a4a 60%, var(--main-text, #ffffff));
+}
+
+.bt-stop.warn {
+  color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.bt-link {
+  min-width: 28px;
+  min-height: 3px;
+  margin: 0 -14px;
+  border-radius: 2px;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 45%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.bt-link.wait {
+  background-color: alpha(currentColor, 0.2);
+}
+
+.bt-link.warn {
+  background-color: #ee9a3a;
+}
+
+.bt-link.bad {
+  background-color: #ed4a4a;
+}
+
+.bt-modes {
+  padding: 3px;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.12);
+}
+
+.bt-page button.bt-mode {
+  min-height: 24px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bt-page button.bt-mode:hover {
+  background-color: alpha(currentColor, 0.12);
+}
+
+.bt-page button.bt-mode.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+}
+
+.bt-mode.on label {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.bt-page button.bt-fix {
+  min-height: 34px;
+  border: none;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.18);
+  background-image: none;
+  box-shadow: none;
+}
+
+.bt-page button.bt-fix:hover {
+  background-color: alpha(currentColor, 0.28);
+}
+
+.bt-fix label {
+  font-weight: 700;
+}
+
+/* ---- Devices ------------------------------------------------------------- */
 
 .bt-section-title {
-  margin: 10px 4px 2px 4px;
-  font-size: 11px;
+  margin: 6px 4px 2px 4px;
+  font-size: 0.85em;
   font-weight: 700;
-  letter-spacing: 0.04em;
   opacity: 0.6;
 }
 
 .bt-row {
-  min-height: 46px;
-  border-radius: 11px;
-  background-color: rgba(0, 0, 0, 0.22);
-  background-color: color-mix(in srgb, var(--primary-bg) 55%, transparent);
-  transition: background-color 150ms ease;
+  padding: 8px 10px 8px 14px;
 }
 
-.bt-row-active {
-  background-color: rgba(255, 255, 255, 0.06);
-  background-color: color-mix(in srgb, var(--main-text) 7%, transparent);
+.bt-name {
+  font-weight: 600;
 }
 
-.bt-row-content {
-  padding: 0 4px 0 12px;
-  min-height: 46px;
-}
-
-.bt-row-button {
-  padding: 0;
-  min-height: 46px;
-  border: none;
-  border-radius: 11px;
-  box-shadow: none;
-  background-image: none;
-  background-color: transparent;
-  transition: background-color 150ms ease;
-}
-
-.bt-row-button:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  background-color: color-mix(in srgb, var(--main-text) 8%, transparent);
-}
-
-.bt-row-button:disabled {
-  opacity: 0.55;
-}
-
-.bt-name-active {
-  font-weight: 700;
-}
-
-.bt-battery {
-  opacity: 0.75;
-  font-feature-settings: "tnum";
-}
-
-.bt-row-trailing {
-  margin-right: 6px;
+.bt-code {
+  font-size: 1.8em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
 }
 
 .bt-row-error {
-  margin: 0 4px 4px 12px;
-  font-size: 12px;
-  color: #f66151;
+  font-size: 0.9em;
+  color: color-mix(in srgb, #ed4a4a 60%, var(--main-text, #ffffff));
 }
-
-/* ---- Empty / off state -------------------------------------------------- */
 
 .bt-message {
   min-height: 180px;
