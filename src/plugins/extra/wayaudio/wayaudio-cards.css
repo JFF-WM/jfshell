@@ -1,66 +1,202 @@
-/* Cards layout for the wayaudio page: Output / Input cards and compact app rows. */
+/* Volume page of the clock popover. The cards themselves (.calendar-card and the
+   accent one, .calendar-today) come from calendar.css.
 
-.volume-device-card,
-.volume-apps-card {
-  background: alpha(currentColor, 0.05);
-  border: 1px solid alpha(currentColor, 0.12);
-  border-radius: 12px;
-  padding: 12px;
+   The popover is a CSS child of the panel: the .volume-page prefix is what makes
+   these rules win over the panel's own ".single-panel button". */
+
+.volume-output-title {
+  font-size: 1.05em;
+  font-weight: 600;
+  opacity: 0.8;
 }
 
-.volume-device-title {
-  font-weight: bold;
-  font-size: 1.1em;
+.volume-output-value {
+  margin: -4px 0 -4px -2px;
+  font-size: 50px;
+  font-weight: 800;
 }
 
-.volume-device-subtitle {
-  opacity: 0.75;
+.volume-percent {
+  font-feature-settings: "tnum";
 }
 
-.volume-card-menu-btn,
-.volume-app-route-btn {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 2px;
-  background: transparent;
-  border: none;
-  box-shadow: none;
+.volume-percent.muted {
+  opacity: 0.45;
 }
 
-.volume-card-menu-btn:hover,
-.volume-app-route-btn:hover {
-  background: alpha(currentColor, 0.1);
+.volume-name {
+  font-weight: 600;
 }
 
-.volume-app-route-btn:checked {
-  background: @theme_selected_bg_color;
-  color: @theme_selected_fg_color;
+.volume-app-title,
+.volume-hidden label {
+  font-size: 0.85em;
 }
 
-.volume-app-row {
-  background: alpha(black, 0.25);
-  border-radius: 8px;
-  padding: 8px 10px;
+.volume-app-title,
+.volume-empty {
+  opacity: 0.6;
 }
 
-.volume-app-row.ignored {
+.volume-app.ignored {
   opacity: 0.5;
 }
 
+/* Sliders */
+.volume-page scale.volume-scale {
+  min-height: 0;
+  padding: 8px 0 2px 0;
+}
+
+.volume-page scale.volume-scale > trough {
+  min-height: 6px;
+  border: none;
+  border-radius: 3px;
+  background-color: alpha(currentColor, 0.18);
+}
+
+.volume-page scale.volume-scale > trough > highlight {
+  min-height: 6px;
+  border: none;
+  border-radius: 3px;
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.volume-page scale.volume-scale > trough > slider {
+  min-width: 14px;
+  min-height: 14px;
+  margin: -4px;
+  border: none;
+  background-color: var(--main-text, #ffffff);
+  background-image: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.volume-page scale.volume-scale > marks > mark > indicator {
+  min-width: 2px;
+  min-height: 5px;
+  border-radius: 1px;
+  background-color: alpha(currentColor, 0.7);
+}
+
+.volume-page .volume-output scale.volume-scale > trough,
+.volume-page .volume-output scale.volume-scale > trough > highlight {
+  min-height: 8px;
+  border-radius: 4px;
+}
+
+/* On the accent card the accent itself would not show. */
+.volume-page .volume-output scale.volume-scale > trough > highlight {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 45%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.volume-page .volume-input scale.volume-scale > trough > highlight {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 60%,
+    #808080
+  );
+}
+
+.volume-page scale.volume-scale.muted > trough > highlight {
+  background-color: alpha(currentColor, 0.3);
+  background-image: none;
+}
+
+.volume-page scale.volume-scale.muted > trough > slider {
+  background-color: #8c8c8c;
+}
+
+/* Buttons */
+.volume-page button.volume-mute,
+.volume-page menubutton.volume-app-route > button,
+.volume-page menubutton.volume-device-picker > button,
+.volume-page button.volume-hidden {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  -gtk-icon-size: 20px;
+}
+
+.volume-page menubutton.volume-device-picker > button {
+  min-height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+}
+
+.volume-page button.volume-hidden {
+  min-height: 28px;
+  margin: -4px 0 -2px -4px;
+  padding: 0 8px;
+}
+
+.volume-page button.volume-mute:hover,
+.volume-page menubutton.volume-app-route > button:hover,
+.volume-page menubutton.volume-device-picker > button:hover,
+.volume-page button.volume-hidden:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+/* One button per output device */
+.volume-chips {
+  margin-top: 6px;
+}
+
+.volume-page button.volume-chip {
+  min-height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.12);
+  background-image: none;
+  box-shadow: none;
+}
+
+.volume-page button.volume-chip:hover {
+  background-color: alpha(currentColor, 0.22);
+}
+
+.volume-page button.volume-chip.active,
+.volume-page button.volume-chip.active:hover {
+  background-color: var(--main-text, #ffffff);
+}
+
+.volume-chip label {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.volume-chip.active label {
+  font-weight: 700;
+  color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 42%,
+    var(--panel-shade, #07090a)
+  );
+}
+
+/* Lists of devices */
 .volume-device-popover contents {
   padding: 6px;
   border-radius: 10px;
 }
 
-.volume-device-item {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  border-radius: 6px;
+.volume-page button.volume-device-item {
   padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
 }
 
-.volume-device-item:hover {
-  background: @theme_selected_bg_color;
-  color: @theme_selected_fg_color;
+.volume-page button.volume-device-item:hover {
+  background-color: alpha(currentColor, 0.12);
 }
