@@ -75,6 +75,9 @@ class DockTaskbarConfig:
         self.show_state_badges = bool(
             self.plugin.setting(["layout", "show_state_badges"])
         )
+        self.group_containers = bool(
+            self.plugin.setting(["layout", "group_containers"])
+        )
         self.blur_to_dock = bool(
             self.plugin.setting(["layout", "blur_to_dock"])
         )

@@ -60,6 +60,11 @@ org.jfshell.plugin.dock_taskbar {
                 default true
                 hint "Show small badges on the icon of an application that has a window that is always on top, sticky (visible on all workspaces) and/or on a transient output."
             }
+            group_containers {
+                type "bool"
+                default true
+                hint "Show the windows of a jff container together, in a capsule with one icon per window that folds while the container is not in use. Off, they show on the icons of their applications."
+            }
             blur_to_dock {
                 type "bool"
                 default true

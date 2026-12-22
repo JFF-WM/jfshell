@@ -59,7 +59,7 @@ class EventServer:
         }
 
     # Window flags whose change is reported as ``view-state-changed``.
-    STATE_KEYS = ("always_on_top", "sticky", "frozen")
+    STATE_KEYS = ("always_on_top", "sticky", "frozen", "urgent", "container")
 
     @classmethod
     def _translate(cls, ev: dict, state: dict) -> Iterator[dict]:
@@ -88,7 +88,8 @@ class EventServer:
                 if v.get("focused") and not old.get(vid, {}).get("focused"):
                     yield {"event": "view-focused", "view": cls._view_msg(v)}
                 if vid in old and any(
-                    bool(v.get(k)) != bool(old[vid].get(k)) for k in cls.STATE_KEYS
+                    (v.get(k) or None) != (old[vid].get(k) or None)
+                    for k in cls.STATE_KEYS
                 ):
                     yield {"event": "view-state-changed", "view": cls._view_msg(v)}
             for vid, v in old.items():
@@ -158,7 +159,14 @@ class EventServer:
         elif kind in ("maximized", "fullscreen") and ev["id"] in views:
             views[ev["id"]][kind] = bool(ev.get("on"))
 
-        elif kind in ("always-on-top", "sticky", "frozen", "freeze") and ev[
+        elif kind == "window-container" and ev["id"] in views:
+            views[ev["id"]]["container"] = ev.get("container")
+            yield {
+                "event": "view-state-changed",
+                "view": cls._view_msg(views[ev["id"]]),
+            }
+
+        elif kind in ("always-on-top", "sticky", "frozen", "freeze", "urgent") and ev[
             "id"
         ] in views:
             key = {"always-on-top": "always_on_top", "freeze": "frozen"}.get(kind, kind)

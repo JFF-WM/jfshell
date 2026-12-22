@@ -237,6 +237,14 @@ popover.dock-preview > contents {
     color-mix(in srgb, var(--theme-status-accent, #3584e4) 55%, transparent);
 }
 
+.dock-preview-box-header {
+  padding: 2px 8px 0;
+}
+
+.dock-preview-box-name {
+  font-weight: 600;
+}
+
 /* Quiet look of the single panel: a dot under a running app that stretches when it
    has the focus, a dot more per window, and an icon that lifts under the pointer. */
 .quiet .dock-taskbar-button,

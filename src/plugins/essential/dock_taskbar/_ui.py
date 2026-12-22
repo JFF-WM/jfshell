@@ -4,7 +4,8 @@ import functools
 import os
 from typing import Any
 
-from ._model import count_text, frozen_flags, state_flags, transient_flag
+from ._capsule import DockCapsules
+from ._model import BOX, SEPARATOR, count_text, frozen_flags, state_flags, transient_flag
 
 # How much smaller than the app icons the launcher icon is drawn (px). The launcher
 # glyph is cropped to fill its square, so it needs less room than an app icon.
@@ -188,6 +189,15 @@ class DockTaskbarUI:
   background-color: var(--theme-status-accent, #3584e4);
 }
 
+.dock-taskbar-button.hollow .dock-taskbar-running,
+.dock-taskbar-button.hollow .dock-taskbar-dot {
+  min-width: 3px;
+  min-height: 3px;
+  border-radius: 50%;
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--main-text, #ffffff) 70%, transparent);
+}
+
 .dock-taskbar-state {
   padding: 0;
   border-radius: 50%;
@@ -260,6 +270,14 @@ class DockTaskbarUI:
   background-color: var(--theme-status-accent, #3584e4);
 }
 
+.quiet .dock-taskbar-button.hollow .dock-taskbar-running {
+  min-width: 2px;
+  min-height: 2px;
+  border-radius: 50%;
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--main-text, #ffffff) 70%, transparent);
+}
+
 .quiet .dock-taskbar-audio {
   padding: 2px;
   box-shadow: none;
@@ -276,6 +294,7 @@ class DockTaskbarUI:
         self.config = plugin_instance.config
         self._badge_provider = None
         self._layout_provider = None
+        self.capsules = DockCapsules(self)
         # The icon drag in progress (see _on_drag_begin), or None.
         self._drag = None
 
@@ -485,6 +504,7 @@ class DockTaskbarUI:
             )
         if self._layout_provider is None:
             css = self.LAYOUT_CSS.replace("{pad}", str(self.config.button_padding))
+            css += DockCapsules.CSS
             if self.config.quiet:
                 css += self.QUIET_CSS
             self._layout_provider = self._add_provider(
@@ -630,7 +650,7 @@ class DockTaskbarUI:
 
         button.connect("clicked", self._on_clicked)
         self._add_gestures(button)
-        self._add_drag(button)
+        self.add_drag(button)
         p.gtk_helper.add_cursor_effect(button)
         return button
 
@@ -646,13 +666,18 @@ class DockTaskbarUI:
         """Right click (menu), middle click (new window), scroll (cycle) and hover."""
         from gi.repository import Gtk
 
-        right = Gtk.GestureClick(button=3)
-        right.connect("pressed", self._on_right_click)
-        button.add_controller(right)
-
         middle = Gtk.GestureClick(button=2)
         middle.connect("pressed", self._on_middle_click)
         button.add_controller(middle)
+        self.add_hover_gestures(button)
+
+    def add_hover_gestures(self, button):
+        """What an icon and a capsule share: right click, scroll and hover."""
+        from gi.repository import Gtk
+
+        right = Gtk.GestureClick(button=3)
+        right.connect("pressed", self._on_right_click)
+        button.add_controller(right)
 
         motion = Gtk.EventControllerMotion()
         motion.connect("enter", self._on_hover_enter)
@@ -708,11 +733,16 @@ class DockTaskbarUI:
         """Whether an icon is being dragged right now."""
         return self._drag is not None and self._drag["active"]
 
-    def _add_drag(self, button):
-        """Lets an icon be dragged to another place on its bar."""
+    def add_drag(self, button, capture=False):
+        """Lets an icon be dragged to another place on its bar.
+
+        ``capture`` is for a widget with buttons inside, which see the press first.
+        """
         from gi.repository import Gtk
 
         gesture = Gtk.GestureDrag()  # primary button
+        if capture:
+            gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         gesture.connect("drag-begin", self._on_drag_begin)
         gesture.connect("drag-update", self._on_drag_update)
         gesture.connect("drag-end", self._on_drag_end)
@@ -864,15 +894,18 @@ class DockTaskbarUI:
         for entry in entries:
             widget = bar.widgets.get(entry.key)
             if widget is None:
-                widget = (
-                    self.create_separator()
-                    if entry.kind == "separator"
-                    else self.create_button(entry)
-                )
+                if entry.kind == SEPARATOR:
+                    widget = self.create_separator()
+                elif entry.kind == BOX:
+                    widget = self.capsules.create(entry)
+                else:
+                    widget = self.create_button(entry)
                 bar.widgets[entry.key] = widget
             # A hidden launcher without windows lives in the revealer.
             self._place(widget, bar.stash_box if entry.stashed else bar.dock)
-            if entry.kind != "separator":
+            if entry.kind == BOX:
+                self.capsules.update(widget, entry)
+            elif entry.kind != SEPARATOR:
                 self.update_button(widget, entry)
             (stashed if entry.stashed else desired).append(widget)
 
@@ -969,6 +1002,9 @@ class DockTaskbarUI:
         icon = p.icon_for(entry)
         name = p.name_for(entry)
         count = len(entry.views)
+        # Open, but only inside a container: one hollow mark.
+        hollow = not count and bool(entry.contained)
+        count = count or int(hollow)
         dots = (
             min(count, self.config.max_indicators) if self.config.show_indicators else 0
         )
@@ -993,6 +1029,7 @@ class DockTaskbarUI:
             all_frozen,
             any_frozen,
             transient,
+            hollow,
         )
         if getattr(button, "_dock_state", None) == state:
             return
@@ -1001,9 +1038,10 @@ class DockTaskbarUI:
         button.entry_key = entry.key  # pyright: ignore
         self._set_icon(button.icon, icon, self.config.icon_size)  # pyright: ignore
         # The thumbnails replace the tooltip while they are open (see preview).
-        button.set_tooltip_text(name)
+        button.set_tooltip_text(f"{name} (in a container)" if hollow else name)
         for css, on in (
             ("running", count > 0),
+            ("hollow", hollow),
             ("focused", entry.focused),
             ("grouped", count > 1),
             ("pinned", entry.pinned),

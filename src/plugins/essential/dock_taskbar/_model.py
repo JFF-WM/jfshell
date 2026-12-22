@@ -7,7 +7,9 @@ entries the bar has to show.
 
 Every running window belongs to exactly one entry. A window goes to the first
 pinned launcher it matches, otherwise to a group of its own application, so
-the bar never shows a lone window and never shows a window title.
+the bar never shows a lone window and never shows a window title. The windows of
+a jff container are the exception: they are shown together, as one entry of kind
+``BOX`` with a tab per window.
 """
 
 import os
@@ -26,6 +28,13 @@ _INTERPRETER = re.compile(
 
 SEPARATOR = "separator"
 APP = "app"
+BOX = "container"
+
+# A container with fewer windows than this shows as plain icons.
+BOX_MIN_WINDOWS = 2
+# Most tabs an open capsule draws at full size, and most cells of its small grid.
+BOX_FULL_TABS = 4
+BOX_GRID_CELLS = 10
 
 # The two parts of the bar a drop can land in (see drop_slot).
 PINNED = "pinned"
@@ -45,6 +54,14 @@ class Entry:
     # App id of the running windows, or what the launcher stands for.
     app_id: str = ""
     views: list = field(default_factory=list)
+    # Windows of the app that sit in a container (shown there, not here).
+    contained: list = field(default_factory=list)
+    # Of a container (kind BOX): its name, one Entry per window in tab order, the
+    # id of the window in front, and whether its capsule is unfolded.
+    name: str = ""
+    tabs: list = field(default_factory=list)
+    front: object = None
+    opened: bool = False
 
     @property
     def pinned(self) -> bool:
@@ -57,6 +74,11 @@ class Entry:
     @property
     def focused(self) -> bool:
         return any(v.get("is_focused") for v in self.views)
+
+    @property
+    def front_view(self) -> dict:
+        """The window of a container that is in front (its shown tab)."""
+        return next((v for v in self.views if v.get("id") == self.front), self.views[0])
 
     @property
     def hidden(self) -> bool:
@@ -157,6 +179,7 @@ def build_entries(
     order: list,
     show_unpinned: bool = True,
     extra_keys: dict | None = None,
+    boxes: list | None = None,
 ) -> tuple[list[Entry], list[str]]:
     """Builds the ordered entries of the bar.
 
@@ -168,6 +191,7 @@ def build_entries(
             their place while apps come and go.
         show_unpinned: Whether running apps without a launcher get a button.
         extra_keys: ``app_id`` -> additional match keys (from desktop entries).
+        boxes: The containers to show as one entry each (from group_boxes).
 
     Returns:
         ``(entries, order)``: the entries pinned first and unpinned groups after
@@ -192,11 +216,28 @@ def build_entries(
         launchers.append((entry, pinned_keys(item)))
 
     groups: dict[str, Entry] = {}
+    box_of = {}
+    for box in boxes or ():
+        for view in box.views:
+            box_of[view.get("id")] = box
+    tab_of = {}
     for view in views:
         app_id = view_app_id(view)
         keys = key_variants(app_id) | set(extra.get(app_id, ()))
         owner = next((e for e, k in launchers if keys & k), None)
-        if owner is not None:
+        box = box_of.get(view.get("id"))
+        if box is not None:
+            groups.setdefault(box.key, box)
+            tab_of[view.get("id")] = Entry(
+                key=f"tab:{view.get('id')}",
+                item=owner.item if owner is not None else None,
+                index=owner.index if owner is not None else -1,
+                app_id=app_id,
+                views=[view],
+            )
+            if owner is not None:
+                owner.contained.append(view)
+        elif owner is not None:
             owner.views.append(view)
             owner.app_id = app_id
         elif show_unpinned:
@@ -205,6 +246,9 @@ def build_entries(
             if group is None:
                 group = groups[key] = Entry(key=key, app_id=app_id)
             group.views.append(view)
+
+    for box in boxes or ():
+        box.tabs = [tab_of[v["id"]] for v in box.views if v.get("id") in tab_of]
 
     new_order = [k for k in order if k in groups] + [k for k in groups if k not in order]
     tail = [groups[k] for k in new_order]
@@ -278,6 +322,101 @@ def container_id(view):
     if isinstance(container, dict):
         return container.get("id")
     return None
+
+
+def ordered_ids(ids, known=(), reported=None):
+    """The window ids of a container in tab order.
+
+    ``reported`` is the order jff gives, which it only does for the containers
+    on the shown workspace. Without it the order seen last (``known``) stands.
+    Ids that neither has go last.
+    """
+    base = reported or known or ()
+    placed = [i for i in base if i in ids]
+    return placed + sorted(i for i in ids if i not in placed)
+
+
+def group_boxes(views, reported=(), memory=None, opened=None):
+    """The containers of the bar, as entries of kind ``BOX`` (without their tabs).
+
+    Args:
+        views: Valid window dicts from the compositor.
+        reported: What jff's ``containers`` command lists.
+        memory: Container id -> ``{"order", "front"}`` of the last call, updated
+            here, so a container on another workspace keeps its tabs in place.
+        opened: Id of the container whose capsule is unfolded.
+    """
+    memory = {} if memory is None else memory
+    members: dict = {}
+    for view in views:
+        cid = container_id(view)
+        if cid is not None:
+            members.setdefault(cid, []).append(view)
+    for cid in [c for c in memory if c not in members]:
+        del memory[cid]
+    told = {c.get("id"): c for c in reported or () if isinstance(c, dict)}
+    boxes = []
+    for cid, group in members.items():
+        if len(group) < BOX_MIN_WINDOWS:
+            continue
+        by_id = {v["id"]: v for v in group}
+        info = told.get(cid) or {}
+        last = memory.get(cid, {})
+        order = ordered_ids(by_id, last.get("order"), info.get("windows"))
+        focused = next((v["id"] for v in group if v.get("is_focused")), None)
+        candidates = (focused, info.get("focused"), last.get("front"), order[0])
+        front = next(i for i in candidates if i in by_id)
+        memory[cid] = {"order": order, "front": front}
+        boxes.append(
+            Entry(
+                key=f"box:{cid}",
+                kind=BOX,
+                name=str((group[0]["container"].get("name")) or "").strip(),
+                views=[by_id[i] for i in order],
+                front=front,
+                opened=cid == opened,
+            )
+        )
+    return boxes
+
+
+def box_is_tiled(views):
+    """Whether a container shows its windows side by side, not as tabs.
+
+    jff does not say which, but the tabs of a container all have the same place.
+    """
+    places = {
+        tuple((v.get("geometry") or {}).get(k) for k in ("x", "y", "width", "height"))
+        for v in views
+    }
+    return len(places) > 1
+
+
+def opened_box(views, current):
+    """Id of the container that is in use, whose capsule is unfolded.
+
+    With no window focused (a panel popover has the keyboard) it stays the one it
+    was, so the bar does not move under the pointer.
+    """
+    focused = next((v for v in views if v.get("is_focused")), None)
+    return current if focused is None else container_id(focused)
+
+
+def grid_cells(count, limit=BOX_GRID_CELLS):
+    """``(icons, rest, columns)`` of the two rows of small icons of a capsule.
+
+    Past ``limit`` the last cell says how many windows are left out (``rest``).
+    """
+    icons = count if count <= limit else limit - 1
+    cells = min(count, limit)
+    return icons, count - icons, (cells + 1) // 2
+
+
+def any_audio(views, flags):
+    """(playing, muted) of a group, from the flags of its windows by id."""
+    found = [flags[v.get("id")] for v in views if v.get("id") in flags]
+    playing = any(p for p, _ in found)
+    return playing, not playing and any(m for _, m in found)
 
 
 def card_audio(views, flags, limit=None):
@@ -428,7 +567,7 @@ def apply_drop(
     """
     source = next((e for e in entries if e.key == source_key), None)
     slot = drop_slot(entries, order, len(pinned), target_key, after)
-    if source is None or source.kind != APP or slot is None:
+    if source is None or source.kind == SEPARATOR or slot is None:
         return list(pinned), list(order)
     part, gap = slot
     if source.pinned:

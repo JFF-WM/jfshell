@@ -11,6 +11,8 @@ the panel. When jff cannot draw a window, its card shows the app icon instead.
 A card of a window that is in a jff container carries a badge with the name of
 the container (or "Container") and how many windows it holds, so two windows of
 one app, one in a container and one outside, can be told apart.
+A capsule of the bar (a whole container) opens a grid with a card per window, each
+with a picture of that window alone, also of the tabs that are not shown.
 A card whose window plays sound carries a speaker badge (crossed out when the
 sound is muted) that follows PulseAudio while the popover is open.
 """
@@ -18,7 +20,7 @@ sound is muted) that follows PulseAudio while the popover is open.
 import os
 import time
 
-from ._model import card_audio, container_id, preview_views
+from ._model import BOX, box_is_tiled, card_audio, container_id, preview_views
 
 
 class DockTaskbarPreview:
@@ -28,6 +30,10 @@ class DockTaskbarPreview:
     SWITCH_DELAY_MS = 60
     # Wait before a preview closes: time to cross the gap onto the popover.
     LEAVE_DELAY_MS = 350
+    # The grid of a container: cards in a row, most cards, and the size of a picture.
+    BOX_COLUMNS = 4
+    BOX_LIMIT = 16
+    BOX_PICTURE = (190, 118)
     # Where the popover sits relative to the button, per panel position.
     POSITIONS = {"bottom": "TOP", "top": "BOTTOM"}
 
@@ -135,9 +141,15 @@ class DockTaskbarPreview:
         if self.is_visible():
             self._schedule_hide()
 
+    def _shown_views(self, entry):
+        """The windows of an entry that get a card."""
+        if entry.kind == BOX:
+            return entry.views[: self.BOX_LIMIT]
+        return preview_views(entry.views, self.plugin.config.preview_max_windows)
+
     # --- loading (worker thread) ---
 
-    def _fetch(self, view_id, scale):
+    def _fetch(self, view_id, scale, box=False):
         """A texture of one window, or None. Runs on a worker thread.
 
         The picture is decoded into memory and its file is deleted right away,
@@ -147,11 +159,15 @@ class DockTaskbarPreview:
         from gi.repository import Gdk, GLib
 
         cfg = self.plugin.config
+        width, height = (
+            self.BOX_PICTURE if box else (cfg.preview_width, cfg.preview_height)
+        )
         thumb = self.plugin.ipc.get_window_thumbnail(
             view_id,
-            max(1, int(cfg.preview_width * scale)),
-            max(1, int(cfg.preview_height * scale)),
+            max(1, int(width * scale)),
+            max(1, int(height * scale)),
             raw=True,
+            **({"own": True} if box else {}),
         )
         if not thumb:
             return None
@@ -185,18 +201,26 @@ class DockTaskbarPreview:
         if entry is None or not entry.running:
             return False
         self._generation += 1
-        views = preview_views(entry.views, self.plugin.config.preview_max_windows)
+        views = self._shown_views(entry)
         scale = max(1, button.get_scale_factor())
         self.plugin.run_in_thread(
-            self._load, button, entry.key, views, self._generation, scale
+            self._load,
+            button,
+            entry.key,
+            views,
+            self._generation,
+            scale,
+            entry.kind == BOX,
         )
         return False
 
-    def _load(self, button, key, views, generation, scale):
+    def _load(self, button, key, views, generation, scale, box=False):
         from gi.repository import GLib
 
         try:
-            cards = [(view, self._fetch(view.get("id"), scale)) for view in views]
+            cards = [
+                (view, self._fetch(view.get("id"), scale, box)) for view in views
+            ]
         except Exception as e:
             self.plugin.logger.debug(f"Preview load failed: {e}")
             return
@@ -208,8 +232,7 @@ class DockTaskbarPreview:
         if not self.is_visible() or self.key != key or self.button is None:
             return
         shown = tuple(
-            v.get("id")
-            for v in preview_views(views, self.plugin.config.preview_max_windows)
+            v.get("id") for v in self._shown_views(self.plugin.entry_map[key])
         )
         if shown != self._ids:
             if shown:
@@ -238,8 +261,11 @@ class DockTaskbarPreview:
         self._pictures = {}
         self._audio_badges = {}
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        for view, texture in cards:
-            row.append(self._build_card(entry, view, texture, scale))
+        if entry.kind == BOX:
+            row = self._build_box(entry, cards, scale)
+        else:
+            for view, texture in cards:
+                row.append(self._build_card(entry, view, texture, scale))
 
         popover = Gtk.Popover()
         popover.add_css_class("dock-preview")
@@ -266,7 +292,39 @@ class DockTaskbarPreview:
         self._start_refresh()
         return False
 
-    def _build_card(self, entry, view, texture, scale):
+    def _build_box(self, entry, cards, scale):
+        """The panel of a container: its name, and a grid with a card per window."""
+        from gi.repository import Gtk, Pango
+
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.add_css_class("dock-preview-box-header")
+        name = Gtk.Label(label=self.plugin.name_for(entry))
+        name.set_xalign(0)
+        name.set_hexpand(True)
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.add_css_class("dock-preview-box-name")
+        kind = "tiles" if box_is_tiled(entry.views) else "tabs"
+        text = f"{len(entry.views)} {kind}"
+        rest = len(entry.views) - len(cards)
+        if rest > 0:
+            text += f", {rest} not shown"
+        count = Gtk.Label(label=text)
+        count.add_css_class("dim-label")
+        header.append(name)
+        header.append(count)
+        panel.append(header)
+        grid = Gtk.Grid(row_spacing=4, column_spacing=4)
+        tabs = {tab.views[0].get("id"): tab for tab in entry.tabs}
+        for i, (view, texture) in enumerate(cards):
+            tab = tabs.get(view.get("id"))
+            if tab is not None:
+                card = self._build_card(tab, view, texture, scale, box=True)
+                grid.attach(card, i % self.BOX_COLUMNS, i // self.BOX_COLUMNS, 1, 1)
+        panel.append(grid)
+        return panel
+
+    def _build_card(self, entry, view, texture, scale, box=False):
         from gi.repository import Gtk, Pango
 
         cfg = self.plugin.config
@@ -285,7 +343,7 @@ class DockTaskbarPreview:
         title.set_xalign(0)
         title.set_hexpand(True)
         title.set_ellipsize(Pango.EllipsizeMode.END)
-        title.set_max_width_chars(24)
+        title.set_max_width_chars(12 if box else 24)
         title.add_css_class("dock-preview-title")
         close = Gtk.Button.new_from_icon_name("window-close-symbolic")
         close.set_has_frame(False)
@@ -294,7 +352,7 @@ class DockTaskbarPreview:
         header.append(app_icon)
         header.append(title)
         header.append(self._audio_badge(view))
-        badge = self._container_badge(entry, view)
+        badge = None if box else self._container_badge(entry, view)
         if badge is not None:
             card.add_css_class("in-container")
             title.set_max_width_chars(18)
@@ -314,13 +372,23 @@ class DockTaskbarPreview:
             body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             body.add_css_class("dock-preview-placeholder")
             body.set_size_request(
-                min(cfg.preview_width, 200), min(cfg.preview_height, 120)
+                *(
+                    self.BOX_PICTURE
+                    if box
+                    else (min(cfg.preview_width, 200), min(cfg.preview_height, 120))
+                )
             )
             big = Gtk.Image()
             self.plugin.ui._set_icon(big, self.plugin.icon_for(entry), 64)
             big.set_hexpand(True)
             big.set_vexpand(True)
             body.append(big)
+        if box:
+            # Windows have different shapes, the cards of a grid one size.
+            frame = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL)
+            frame.set_size_request(*self.BOX_PICTURE)
+            frame.set_center_widget(body)
+            body = frame
         card.append(body)
 
         click = Gtk.GestureClick(button=1)
@@ -371,7 +439,9 @@ class DockTaskbarPreview:
         if not self._audio_badges or entry is None:
             return
         flags = {}
-        if cfg.show_audio_indicator:
+        if cfg.show_audio_indicator and entry.kind == BOX:
+            flags = self.plugin.audio.view_flags(entry.views)
+        elif cfg.show_audio_indicator:
             flags = card_audio(
                 entry.views,
                 self.plugin.audio.view_flags(entry.views),
@@ -473,6 +543,10 @@ class DockTaskbarPreview:
 
         self._cancel_timer("_refresh_id")
         fps = int(self.plugin.config.preview_fps)
+        entry = self.plugin.entry_map.get(self.key)
+        if fps > 0 and entry is not None and entry.kind == BOX:
+            # A picture per window: many at the full rate keep the compositor busy.
+            fps = max(2, min(fps, 2 * fps // max(1, len(self._pictures))))
         self._frames = 0
         self._frames_since = time.monotonic()
         if fps > 0 and self._pictures:
@@ -496,17 +570,21 @@ class DockTaskbarPreview:
             self._refreshing = True
             scale = max(1, button.get_scale_factor())
             self.plugin.run_in_thread(
-                self._refresh_pictures, self._generation, list(self._pictures), scale
+                self._refresh_pictures,
+                self._generation,
+                list(self._pictures),
+                scale,
+                str(self.key).startswith("box:"),
             )
         return True
 
-    def _refresh_pictures(self, generation, view_ids, scale):
+    def _refresh_pictures(self, generation, view_ids, scale, box=False):
         from gi.repository import GLib
 
         try:
             fresh = {}
             for view_id in view_ids:
-                texture = self._fetch(view_id, scale)
+                texture = self._fetch(view_id, scale, box)
                 if texture is not None:
                     fresh[view_id] = texture
             GLib.idle_add(self._apply_refresh, generation, fresh, scale)

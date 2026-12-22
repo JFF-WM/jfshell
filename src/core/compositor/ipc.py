@@ -333,18 +333,23 @@ class IPC:
         max_width: int = 320,
         max_height: int = 200,
         raw: bool = False,
+        own: bool = False,
     ) -> Optional[Dict[str, Any]]:
         """Ask jff for a small picture of a window (``window-thumbnail``).
 
         Args:
             raw: Ask for bare pixels (premultiplied RGBA) instead of a PNG, which is
                 much less work for both sides. An older jff still gives a PNG.
+            own: Of a window in a container, draw the window alone and not the
+                whole container.
 
         Returns ``{"path", "width", "height", "format"}`` with a format of ``png`` or
         ``rgba``, or None when jff has no such command (an older jff) or cannot draw
         the window right now.
         """
         command = f"window-thumbnail {int(window_id)} {int(max_width)} {int(max_height)}"
+        if own:
+            command += " own"
         r: Dict[str, Any] = {}
         if raw and self._raw_thumbnails:
             r = jff_msg(command + " raw")
@@ -402,6 +407,12 @@ class IPC:
     @handle_ipc_error
     def close_window(self, window_id: int) -> bool:
         return bool(jff_msg(f"close {int(window_id)}").get("ok"))
+
+    @handle_ipc_error
+    def list_containers(self) -> List[Dict[str, Any]]:
+        """The tiling containers on the shown workspace, their windows in tab order."""
+        r = jff_msg("containers")
+        return (r.get("containers") or []) if r.get("ok") else []
 
     @handle_ipc_error
     def set_focus(self, window_id: int) -> bool:

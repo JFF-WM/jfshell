@@ -13,6 +13,7 @@ next output, send to output, mute/unmute, close).
 NEW_OUTPUT_SIZE = (1920, 1080)
 
 from ._audio import DockTaskbarAudio
+from ._model import BOX
 
 
 class DockTaskbarMenu:
@@ -121,6 +122,9 @@ class DockTaskbarMenu:
         """Menu of an icon: launching, window state, audio, closing, pinning."""
         if entry is None:
             return
+        if entry.kind == BOX:
+            self.show_box(button, x, y, entry)
+            return
         p = self.plugin
         rows = []
         if p.command_for(entry):
@@ -143,6 +147,34 @@ class DockTaskbarMenu:
             rows.append(self._row("Pin to Dock", "pin-symbolic", lambda: p.pin(entry)))
         if rows:
             self._open(button, rows, x, y)
+
+    # --- container menu ---
+
+    def show_box(self, capsule, x, y, entry, view_id=None):
+        """Menu of a capsule, with rows for the window under the pointer first."""
+        if entry is None:
+            return
+        p = self.plugin
+        rows = []
+        tab = next((t for t in entry.tabs if t.views[0].get("id") == view_id), None)
+        if tab is not None:
+            view = tab.views[0]
+            if p.command_for(tab):
+                rows.append(self._row("New Window", "window-new-symbolic", lambda: p.launch(tab)))
+                if not tab.pinned:
+                    rows.append(self._row("Pin to Dock", "pin-symbolic", lambda: p.pin(tab)))
+            rows.extend(self._audio_rows([(view_id, view)]))
+            rows.append(self._row("Close Window", "window-close-symbolic", lambda: p.close_view(view)))
+        else:
+            rows.extend(self._audio_rows([(v.get("id"), v) for v in entry.views]))
+        rows.append(
+            self._row(
+                f"Close All {len(entry.views)} Windows",
+                "window-close-symbolic",
+                lambda: p.close_all(entry),
+            )
+        )
+        self._open(capsule, rows, x, y)
 
     # --- window menu ---
 

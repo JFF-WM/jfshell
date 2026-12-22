@@ -37,7 +37,9 @@ def get_plugin_class():
     from ._events import DockTaskbarEvents
     from ._menu import DockTaskbarMenu
     from ._model import (
-        APP,
+        BOX,
+        SEPARATOR,
+        any_audio,
         apply_drop,
         build_entries,
         command_from_cmdline,
@@ -46,6 +48,8 @@ def get_plugin_class():
         strip_field_codes,
         view_app_id,
         find_desktop,
+        group_boxes,
+        opened_box,
         is_generic_app_id,
         window_icon,
         with_hidden,
@@ -87,6 +91,10 @@ def get_plugin_class():
             self.order = []
             # entry key -> id of the window focused last in that group
             self.last_focused = {}
+            # container id -> tab order and front window (see group_boxes)
+            self.box_memory = {}
+            # Id of the container whose capsule is unfolded.
+            self.open_box = None
             self._app_infos = {}
             # Every desktop entry (see desktop_records) and the matches found.
             self._desktop_records = None
@@ -264,6 +272,8 @@ def get_plugin_class():
 
         def _pin_item(self, entry):
             """The launcher config for a running app, or None without a command."""
+            if entry.kind == BOX:
+                return None
             cmd = self.command_for(entry)
             if not cmd:
                 return None
@@ -394,16 +404,36 @@ def get_plugin_class():
         def refresh_audio(self):
             """Marks the icons of the apps that play sound (or play it muted)."""
             flags = {}
+            tab_flags = {}
             if self.config.show_audio_indicator:
+                boxed = [e for e in self.entry_map.values() if e.kind == BOX]
+                pids = {v.get("pid") for e in boxed for v in e.views}
+                if boxed:
+                    # By window: a browser can have one window in a container and
+                    # another outside, both of the same process.
+                    tab_flags = self.audio.view_flags(
+                        [v for e in self.entry_map.values() for v in e.views]
+                    )
                 flags = self.audio.flags(
                     {
                         key: [v.get("pid") for v in entry.views]
                         for key, entry in self.entry_map.items()
+                        if entry.kind != BOX
                     }
                 )
+                for key, entry in self.entry_map.items():
+                    if entry.kind != BOX and any(
+                        v.get("pid") in pids for v in entry.views
+                    ):
+                        flags[key] = any_audio(entry.views, tab_flags)
             for bar in self.all_bars():
                 for key, widget in bar.widgets.items():
-                    if key in self.entry_map:
+                    entry = self.entry_map.get(key)
+                    if entry is None:
+                        continue
+                    if entry.kind == BOX:
+                        self.ui.capsules.set_audio(widget, tab_flags)
+                    else:
                         self.ui.set_audio(widget, *flags.get(key, (False, False)))
             if self.preview.is_visible():
                 self.preview.refresh_audio()
@@ -424,12 +454,18 @@ def get_plugin_class():
                 if app_id not in extra:
                     extra[app_id] = self.app_info(app_id)["keys"]
             entries, self.order = build_entries(
-                self.load_pinned(), views, self.order, self.config.show_unpinned, extra
+                self.load_pinned(),
+                views,
+                self.order,
+                self.config.show_unpinned,
+                extra,
+                self._boxes(views),
             )
             self.entries = entries
-            self.entry_map = {e.key: e for e in entries if e.kind == APP}
+            self.entry_map = {e.key: e for e in entries if e.kind != SEPARATOR}
             for entry in self.entry_map.values():
-                focused = next((v for v in entry.views if v.get("is_focused")), None)
+                own = entry.views if entry.kind == BOX else entry.views + entry.contained
+                focused = next((v for v in own if v.get("is_focused")), None)
                 if focused is not None:
                     self.last_focused[entry.key] = focused.get("id")
             for bar in self.all_bars():
@@ -441,6 +477,21 @@ def get_plugin_class():
                 self.preview.refresh_if_changed(
                     open_key, self.entry_map[open_key].views
                 )
+
+        def _boxes(self, views):
+            """The containers to show as capsules (see group_boxes)."""
+            if not self.config.group_containers:
+                return []
+            self.open_box = opened_box(views, self.open_box)
+            if not any(v.get("container") for v in views):
+                self.box_memory.clear()
+                return []
+            try:
+                reported = self.ipc.list_containers()
+            except Exception as e:
+                self.logger.debug(f"Dock taskbar could not list containers: {e}")
+                reported = []
+            return group_boxes(views, reported, self.box_memory, self.open_box)
 
         # --- facts about an entry ---
 
@@ -587,6 +638,8 @@ def get_plugin_class():
 
         def name_for(self, entry):
             """Name shown in the tooltip (the bar itself shows no titles)."""
+            if entry.kind == BOX:
+                return entry.name or "Container"
             if entry.pinned and entry.item.get("id"):
                 return str(entry.item["id"])
             return self.app_info(entry.app_id)["name"] or entry.app_id
@@ -598,15 +651,20 @@ def get_plugin_class():
             entry = self.entry_map.get(key)
             if entry is None:
                 return
-            if not entry.running:
+            if not entry.running and entry.contained:
+                # Open, but only inside a container: go there.
+                self.focus_view(self._last_focused_view(entry, entry.contained))
+            elif not entry.running:
                 self.launch(entry)
+            elif entry.kind == BOX:
+                self.focus_view(entry.front_view)
             elif len(entry.views) > 1 and entry.focused and self.config.cycle_on_click:
                 self.cycle(key, 1)
             else:
                 self.focus_view(self._last_focused_view(entry))
 
-        def _last_focused_view(self, entry):
-            views = entry.views
+        def _last_focused_view(self, entry, views=None):
+            views = views or entry.views
             focused = next((v for v in views if v.get("is_focused")), None)
             if focused is not None:
                 return focused
@@ -625,6 +683,8 @@ def get_plugin_class():
             current = next(
                 (i for i, v in enumerate(views) if v.get("is_focused")), None
             )
+            if current is None and entry.kind == BOX:
+                current = views.index(entry.front_view)
             if current is None:
                 target = views[0] if direction > 0 else views[-1]
             else:
@@ -634,7 +694,7 @@ def get_plugin_class():
 
         def launch(self, entry):
             """Starts a new instance of the entry's app."""
-            cmd = self.command_for(entry)
+            cmd = "" if entry.kind == BOX else self.command_for(entry)
             if cmd:
                 self.cmd.run(cmd)
                 # An app opened from the revealer closes it again.

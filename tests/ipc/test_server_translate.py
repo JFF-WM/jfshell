@@ -166,6 +166,17 @@ class FrozenStateTests(unittest.TestCase):
         (msg,) = _run([{"event": "frozen", "id": 5, "on": False}], state)
         assert msg["view"]["frozen"] is False
 
+    def test_joining_a_container_and_asking_for_attention_are_reported(self):
+        state = _state()
+        _run([{"event": "snapshot", "windows": [_win()]}], state)
+        box = {"id": 0, "name": "Dev"}
+        (msg,) = _run([{"event": "window-container", "id": 5, "container": box}], state)
+        assert msg["event"] == "view-state-changed"
+        assert state["windows"][5]["container"] == box
+        (msg,) = _run([{"event": "urgent", "id": 5, "on": True}], state)
+        assert msg["event"] == "view-state-changed"
+        assert state["windows"][5]["urgent"] is True
+
     def test_the_freeze_spelling_and_a_frozen_field_work_too(self):
         state = _state()
         _run([{"event": "window-opened", **_win()}], state)
