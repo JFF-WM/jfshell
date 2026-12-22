@@ -347,6 +347,9 @@ def get_plugin_class():
             self.message_icon.set_pixel_size(32)
             self.message_label = self.gtk.Label(label="")
             self.message_label.add_css_class("nm-dim")
+            self.message_label.set_wrap(True)
+            self.message_label.set_max_width_chars(40)
+            self.message_label.set_justify(self.gtk.Justification.CENTER)
             message.append(self.message_icon)
             message.append(self.message_label)
 

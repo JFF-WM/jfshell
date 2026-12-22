@@ -471,10 +471,16 @@ def get_plugin_class():
                 button.set_group(self.sidebar_group)
             button.connect("toggled", self.on_sidebar_toggled, page_id)
             self.sidebar.append(button)
-            self.stack.add_named(widget, page_id)
+            # The stack is as wide as its widest page: a long text in one of them
+            # must not stretch the popover for all.
+            limit = self.PAGE_WIDTH + self.layout_margin_start + self.layout_margin_end
+            frame = self.adw.Clamp(
+                child=widget, maximum_size=limit, tightening_threshold=limit
+            )
+            self.stack.add_named(frame, page_id)
             self.pages[page_id] = {
                 "button": button,
-                "widget": widget,
+                "frame": frame,
                 "on_show": on_show,
                 "on_hide": on_hide,
             }
@@ -495,7 +501,7 @@ def get_plugin_class():
             del self.pages[page_id]
             page["button"].set_group(None)
             self.sidebar.remove(page["button"])
-            self.stack.remove(page["widget"])
+            self.stack.remove(page["frame"])
             self.sidebar.set_visible(len(self.pages) > 1)
 
         def show_page(self, page_id) -> None:
