@@ -22,6 +22,8 @@ def get_plugin_class():
     Returns the UI plugin class.
     """
     import re
+    from src.core.create_panel import get_monitor_info, get_target_monitor
+    from src.core.panel_mode import POPOVER_GAP, is_single_mode
     from src.plugins.core._base import BasePlugin
     from ._utils import NotifyUtils
     from ._activate import activate_notification, waits_for_answer
@@ -121,9 +123,34 @@ def get_plugin_class():
                 self.logger.error(f"Failed to invoke action {action_id}: {e}")
             self.dismiss_notification(notification.get("id", 0))
 
+        def _place_beside_clock(self, window, box):
+            """Above the single panel, at its right end, like the popovers."""
+            edge = self.layer_shell.Edge
+            self.layer_shell.set_anchor(window, edge.BOTTOM, True)
+            self.layer_shell.set_anchor(window, edge.RIGHT, True)
+            # Inside the window, so that the shadow has room.
+            for side in ("start", "end", "top", "bottom"):
+                getattr(box, f"set_margin_{side}")(POPOVER_GAP)
+            target = get_target_monitor(
+                self.config_handler.config_data, get_monitor_info()
+            )
+            if target and target.get("monitor"):
+                self.layer_shell.set_monitor(window, target["monitor"])
+
+        def _place_at_top(self, window, box):
+            """At the top; jff centers what is anchored to one edge only."""
+            edge = self.layer_shell.Edge
+            self.layer_shell.set_anchor(window, edge.TOP, True)
+            # FIXME: remove this hardcoded value at some point
+            top = self.setting(["popup_position_y"]) + 8
+            self.layer_shell.set_margin(window, edge.TOP, top)
+            box.set_margin_start(10)
+            box.set_margin_end(10)
+
         def show_popup(self, notification):
             """
-            Renders a transient notification window centered on the focused output.
+            Renders a transient notification window: beside the clock of the single
+            panel, else at the top of the focused output.
             """
             self.notify_reload_config()
             if not self.show_messages:
@@ -132,20 +159,6 @@ def get_plugin_class():
             nid = notification.get("id", 0)
             popup_width = self.setting(["popup_width"])
             popup_height = self.setting(["popup_height"])
-
-            # --- Centering Logic ---
-            focused_output = self.ipc.get_focused_output()
-            # Output geometry is nested under "logic"
-            output_w = focused_output.get("logic", {}).get("width", 1920)
-
-            # Calculate the left margin required to center a window of 'popup_width'
-            center_x_offset = (output_w - popup_width) // 2
-            # FIXME: remove this hardcoded value at some point
-            hardcoded_y_offset_plus = 8
-            top_y_offset = (
-                self.setting(["popup_position_y"])
-                + hardcoded_y_offset_plus
-            )
 
             # A replacing notification (same id) supersedes the old toast
             old_window = self.active_popups.pop(nid, None)
@@ -158,19 +171,13 @@ def get_plugin_class():
             self.layer_shell.init_for_window(window)
             self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
 
-            # Anchor only to TOP and LEFT to use the calculated center offset as a margin
-            self.layer_shell.set_anchor(window, self.layer_shell.Edge.TOP, True)
-            self.layer_shell.set_anchor(window, self.layer_shell.Edge.LEFT, True)
-
-            self.layer_shell.set_margin(window, self.layer_shell.Edge.TOP, top_y_offset)
-            self.layer_shell.set_margin(
-                window, self.layer_shell.Edge.LEFT, center_x_offset
-            )
-
             # --- UI Construction ---
             vbox = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=10)
-            vbox.set_margin_end(10)
             vbox.add_css_class("notification-box")
+            if is_single_mode(self.panel):
+                self._place_beside_clock(window, vbox)
+            else:
+                self._place_at_top(window, vbox)
 
             click_gesture = self.gtk.GestureClick.new()
             click_gesture.set_button(0)

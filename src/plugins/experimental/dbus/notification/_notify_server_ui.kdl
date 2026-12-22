@@ -15,7 +15,7 @@ org.jfshell.plugin.notify_server_ui {
         popup_position_y {
             type "int"
             default 32
-            hint "Distance of the popup from the top, in pixels."
+            hint "Distance of the popup from the top, in pixels. The single panel shows it above the clock instead."
         }
     }
 }
