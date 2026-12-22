@@ -59,7 +59,16 @@ class EventServer:
         }
 
     # Window flags whose change is reported as ``view-state-changed``.
-    STATE_KEYS = ("always_on_top", "sticky", "frozen", "urgent", "container")
+    STATE_KEYS = (
+        "always_on_top",
+        "sticky",
+        "frozen",
+        "urgent",
+        "container",
+        "minimized",
+        "hidden",
+        "workspace",
+    )
 
     @classmethod
     def _translate(cls, ev: dict, state: dict) -> Iterator[dict]:
@@ -166,9 +175,19 @@ class EventServer:
                 "view": cls._view_msg(views[ev["id"]]),
             }
 
-        elif kind in ("always-on-top", "sticky", "frozen", "freeze", "urgent") and ev[
-            "id"
-        ] in views:
+        elif (
+            kind
+            in (
+                "always-on-top",
+                "sticky",
+                "frozen",
+                "freeze",
+                "urgent",
+                "minimized",
+                "hidden",
+            )
+            and ev["id"] in views
+        ):
             key = {"always-on-top": "always_on_top", "freeze": "frozen"}.get(kind, kind)
             on = ev.get("on", ev.get(key))
             views[ev["id"]][key] = bool(on)
@@ -179,6 +198,10 @@ class EventServer:
 
         elif kind == "window-workspace" and ev["id"] in views:
             views[ev["id"]]["workspace"] = ev.get("workspace")
+            yield {
+                "event": "view-state-changed",
+                "view": cls._view_msg(views[ev["id"]]),
+            }
 
         elif kind == "geometry" and ev["id"] in views:
             for key in ("x", "y", "width", "height"):

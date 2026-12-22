@@ -30,7 +30,7 @@ def get_plugin_class():
     gi.require_version("Gdk", "4.0")
     from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
 
-    from src.core.compositor.ipc import jff_msg
+    from src.core.compositor.ipc import jff_snapshot
     from src.core.create_panel import get_monitor_info, get_target_monitor
     from src.plugins.core._base import BasePlugin
 
@@ -65,9 +65,8 @@ def get_plugin_class():
     SAVE_DELAY_MS = 400
     MONITOR_DELAY_MS = 500
     # The desktop follows the overview, the workspace and the windows. A burst of
-    # events makes one check; the slow recheck catches what jff sends no event
-    # for (a window minimized or restored).
-    VISIBILITY_DELAY_MS = 60
+    # events makes one check; the slow recheck is for an event that got lost.
+    VISIBILITY_DELAY_MS = 5
     VISIBILITY_RECHECK_MS = 1000
     VISIBILITY_EVENTS = (
         "overview-changed",
@@ -76,7 +75,6 @@ def get_plugin_class():
         "view-unmapped",
         "view-focused",
         "view-state-changed",
-        "view-workspace-changed",
     )
     DRAG_THRESHOLD = 5
     FILE_ATTRIBUTES = (
@@ -558,13 +556,13 @@ def get_plugin_class():
         def _visibility_worker(self, generation, output):
             exposed = None
             try:
-                overview = bool(self.ipc.is_overview_active())
-                reply = jff_msg("workspaces")
-                workspace = reply.get("workspace") if reply.get("ok") else None
-                reply = jff_msg("status")
-                if reply.get("ok"):
+                now = jff_snapshot(("modes", "workspaces", "windows"))
+                if "windows" in now:
                     exposed = desktop_exposed(
-                        overview, reply.get("windows", []), workspace, output
+                        bool(now.get("overview")),
+                        now["windows"],
+                        now.get("workspace"),
+                        output,
                     )
             except Exception as e:
                 self.logger.debug(f"Desktop visibility check failed: {e}")

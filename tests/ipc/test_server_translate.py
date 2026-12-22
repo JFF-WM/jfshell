@@ -177,6 +177,19 @@ class FrozenStateTests(unittest.TestCase):
         assert msg["event"] == "view-state-changed"
         assert state["windows"][5]["urgent"] is True
 
+    def test_minimizing_and_changing_workspace_are_reported(self):
+        state = _state()
+        _run([{"event": "window-opened", **_win(workspace=1)}], state)
+        for event, key, value in (
+            ({"event": "minimized", "id": 5, "on": True}, "minimized", True),
+            ({"event": "hidden", "id": 5, "on": True}, "hidden", True),
+            ({"event": "minimized", "id": 5, "on": False}, "minimized", False),
+            ({"event": "window-workspace", "id": 5, "workspace": 2}, "workspace", 2),
+        ):
+            (msg,) = _run([event], state)
+            assert msg["event"] == "view-state-changed"
+            assert state["windows"][5][key] == value
+
     def test_the_freeze_spelling_and_a_frozen_field_work_too(self):
         state = _state()
         _run([{"event": "window-opened", **_win()}], state)
