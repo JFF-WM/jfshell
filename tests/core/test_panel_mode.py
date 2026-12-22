@@ -7,6 +7,7 @@ from src.core.panel_mode import (
     normalize_panel_mode,
     other_panel_mode,
     set_panel_mode,
+    is_quiet_style,
     single_dock_icon_size,
     single_edge_strip_height,
     single_tray_metrics,
@@ -146,3 +147,34 @@ def test_edge_strip_fills_the_panel_below_its_border():
 
 def test_edge_strip_is_never_zero():
     assert single_edge_strip_height(_single(1)) == 1
+
+
+class _Styled:
+    def __init__(self, mode, single):
+        self.data = {"mode": mode, "single": single}
+
+    def get_root_setting(self, path, default=None):
+        node = self.data
+        for key in path[1:]:
+            if key not in node:
+                return default
+            node = node[key]
+        return node
+
+
+def test_quiet_is_the_look_of_the_single_panel_unless_told_otherwise():
+    assert is_quiet_style(_Styled("single", {}))
+    assert is_quiet_style(_Styled("single", {"style": "quiet"}))
+    assert not is_quiet_style(_Styled("single", {"style": "standard"}))
+    assert not is_quiet_style(_Styled("classic", {"style": "quiet"}))
+
+
+def test_quiet_gives_the_dock_air_and_the_tray_weight():
+    quiet = _Styled("single", {"height": 56})
+    standard = _Styled("single", {"height": 56, "style": "standard"})
+    assert single_dock_icon_size(quiet, 2) == single_dock_icon_size(standard, 2) - 4
+    metrics = single_panel_metrics(quiet)
+    assert (
+        single_tray_metrics(metrics, quiet=True)["icon_size"]
+        > single_tray_metrics(metrics)["icon_size"]
+    )

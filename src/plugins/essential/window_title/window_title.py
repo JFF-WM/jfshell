@@ -27,14 +27,14 @@ def get_plugin_class():
     import os
     from typing import Any, Optional
 
-    from src.core.panel_mode import is_single_mode
+    from src.core.panel_mode import is_quiet_style, is_single_mode
     from src.plugins.core._base import BasePlugin
     from src.plugins.essential.dock_taskbar._model import (
         find_desktop,
         is_generic_app_id,
         window_icon,
     )
-    from ._text import clean_app_id, shorten, shown_text
+    from ._text import clean_app_id, fade_steps, shorten, shown_text
 
     class WindowTitlePlugin(BasePlugin):
         """
@@ -75,6 +75,7 @@ def get_plugin_class():
             self.show_icon = bool(self.setting(["show_icon"]))
             self.icon_size = int(self.setting(["icon_size"]))
             self.max_chars = int(self.setting(["max_name_chars"]))
+            self.quiet = is_quiet_style(panel_instance.config_handler)
 
         # ---------------------------------------------------------- lifecycle
         def on_start(self) -> None:
@@ -181,11 +182,25 @@ def get_plugin_class():
             if (text, icon) == self._shown:
                 return False
             self._shown = (text, icon)
-            self.label.set_text(shorten(text, self.max_chars))
+            self._set_text(text)
             self.box.set_tooltip_text(text if len(text) > self.max_chars else None)
             self._set_icon(icon)
             self.box.set_visible(True)
             return False
+
+        def _set_text(self, text: str) -> None:
+            """A title too long ends in "…", or fades out in the quiet look."""
+            if not self.quiet:
+                self.label.set_text(shorten(text, self.max_chars))
+                return
+            text, steps = fade_steps(text, self.max_chars)
+            attrs = self.pango.AttrList()
+            for start, end, opacity in steps:
+                attr = self.pango.attr_foreground_alpha_new(int(opacity * 65535))
+                attr.start_index, attr.end_index = start, end
+                attrs.insert(attr)
+            self.label.set_text(text)
+            self.label.set_attributes(attrs)
 
         def _center_in_panel(self, box: Any) -> None:
             """

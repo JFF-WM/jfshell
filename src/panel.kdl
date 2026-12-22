@@ -11,6 +11,12 @@ org.jfshell.panel {
         }
         single {
             description "The one bottom panel of the single mode."
+            style {
+                type "string"
+                default "quiet"
+                (list)options "quiet" "standard"
+                hint "'quiet' is a darker bar without borders, boxes or numbers on the icons, 'standard' is the look of the theme."
+            }
             height {
                 type "int"
                 default 40

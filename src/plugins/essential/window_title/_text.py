@@ -27,3 +27,26 @@ def shorten(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "\u2026"
+
+
+# Characters over which a cut title fades out in the quiet look
+FADE_CHARS = 8
+
+
+def fade_steps(text: str, limit: int) -> tuple[str, list[tuple[int, int, float]]]:
+    """The text cut at ``limit`` and ``(start, end, opacity)`` of its last characters.
+
+    The positions are UTF-8 bytes, as Pango counts them. A text that fits does
+    not fade.
+    """
+    if len(text) <= limit:
+        return text, []
+    text = text[:limit].rstrip()
+    first = max(len(text) - FADE_CHARS, 0)
+    position = len(text[:first].encode())
+    steps = []
+    for index, char in enumerate(text[first:], 1):
+        end = position + len(char.encode())
+        steps.append((position, end, 1 - index / (len(text) - first + 1)))
+        position = end
+    return text, steps

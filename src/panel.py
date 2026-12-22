@@ -9,6 +9,8 @@ from src.core.panel_mode import (
     MODE_CLASSIC,
     PANEL_MODE_KEY,
     SINGLE_DEFAULT_HEIGHT,
+    STYLE_QUIET,
+    is_quiet_style,
     is_single_mode,
 )
 from src.shared import icon_theme
@@ -440,6 +442,8 @@ class Panel(Adw.Application):
             "JFShell-Single",
             margin_bottom=margin_bottom,  # pyright: ignore
         )
+        if is_quiet_style(self):
+            self.single_panel.add_css_class(STYLE_QUIET)
         self.top_panel = self.single_panel
         self.bottom_panel = self.single_panel
         if config.get("enabled", True):

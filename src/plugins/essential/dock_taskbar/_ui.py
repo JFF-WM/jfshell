@@ -143,6 +143,9 @@ class DockTaskbarUI:
     # the spacing of the button (px).
     RUNNING_SLOT_HEIGHT = 2
     RUNNING_GAP = 0
+    # Quiet look: a dot per further window beside the bar, instead of the number.
+    QUIET_EXTRA_DOTS = 2
+    QUIET_BADGE_ICON = 9
 
     BADGE_CSS = """
 .dock-taskbar-audio {
@@ -232,6 +235,34 @@ class DockTaskbarUI:
 
 .dock-taskbar-separator {
   margin: 6px 2px;
+}
+"""
+
+    # Quiet look of the marks and the speaker. Here and not in dock_taskbar.css:
+    # it has to win over BADGE_CSS, which is a provider of its own.
+    QUIET_CSS = """
+.quiet .dock-taskbar-running,
+.quiet .dock-taskbar-window-dot {
+  min-width: 4px;
+  min-height: 3px;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 55%, transparent);
+}
+
+.quiet .dock-taskbar-running {
+  transition:
+    min-width 220ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    background-color 220ms ease;
+}
+
+.quiet .dock-taskbar-button.focused .dock-taskbar-running {
+  min-width: 16px;
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.quiet .dock-taskbar-audio {
+  padding: 2px;
+  box-shadow: none;
 }
 """
 
@@ -454,6 +485,8 @@ class DockTaskbarUI:
             )
         if self._layout_provider is None:
             css = self.LAYOUT_CSS.replace("{pad}", str(self.config.button_padding))
+            if self.config.quiet:
+                css += self.QUIET_CSS
             self._layout_provider = self._add_provider(
                 display,
                 css,
@@ -500,7 +533,7 @@ class DockTaskbarUI:
         # A small speaker badge sits in the corner of the icon while its app
         # plays sound (see set_audio).
         badge = Gtk.Image.new_from_icon_name("audio-volume-high-symbolic")
-        badge.set_pixel_size(12)
+        badge.set_pixel_size(self.QUIET_BADGE_ICON if self.config.quiet else 12)
         badge.add_css_class("dock-taskbar-audio")
         badge.set_halign(Gtk.Align.END)
         badge.set_valign(Gtk.Align.START)
@@ -556,7 +589,6 @@ class DockTaskbarUI:
             running.add_css_class("dock-taskbar-running")
             running.set_halign(Gtk.Align.CENTER)
             running.set_valign(Gtk.Align.CENTER)
-            running.set_hexpand(True)
             running.set_can_target(False)
             running.set_visible(False)
             slot = Gtk.Box()
@@ -564,7 +596,19 @@ class DockTaskbarUI:
             slot.set_size_request(-1, self.RUNNING_SLOT_HEIGHT)
             slot.set_margin_top(self.RUNNING_GAP)
             slot.set_can_target(False)
-            slot.append(running)
+            marks = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+            marks.set_halign(Gtk.Align.CENTER)
+            marks.set_hexpand(True)
+            marks.append(running)
+            button.window_dots = []  # pyright: ignore
+            for _ in range(self.QUIET_EXTRA_DOTS if self.config.quiet else 0):
+                dot = Gtk.Box()
+                dot.add_css_class("dock-taskbar-window-dot")
+                dot.set_valign(Gtk.Align.CENTER)
+                dot.set_visible(False)
+                marks.append(dot)
+                button.window_dots.append(dot)  # pyright: ignore
+            slot.append(marks)
             count = Gtk.Label()
             count.add_css_class("dock-taskbar-count")
             count.set_halign(Gtk.Align.END)
@@ -993,6 +1037,10 @@ class DockTaskbarUI:
     def _set_count_badge(button, count):
         """The bar of a running app, and the number of its windows from two on."""
         button.running_bar.set_visible(count > 0)
+        if button.window_dots:
+            for index, dot in enumerate(button.window_dots):
+                dot.set_visible(count > index + 1)
+            return
         button.count_badge.set_visible(count > 1)
         if count > 1:
             button.count_badge.set_label(count_text(count))

@@ -7,6 +7,7 @@
   --color-bg-base: #F2F2F7;
   --color-bg-window: #F2F2F7;
   --color-bg-panel: #FFFFFF;
+  --panel-shade: #FFFFFF; /* what the quiet panel is toned towards */
   --color-bg-popover: #FFFFFF;
   --color-bg-searchbar: #FFFFFF;
   --color-bg-box-primary: var(--color-bg-popover);

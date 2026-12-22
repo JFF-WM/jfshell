@@ -1,6 +1,6 @@
 """Settings of the dock taskbar."""
 
-from src.core.panel_mode import is_single_mode, single_dock_icon_size
+from src.core.panel_mode import is_quiet_style, is_single_mode, single_dock_icon_size
 
 
 def _as_int(value, default, minimum=0):
@@ -65,6 +65,7 @@ class DockTaskbarConfig:
         if style not in ("badge", "dots"):
             style = "badge" if single else "dots"
         self.indicator_style = style
+        self.quiet = is_quiet_style(self.plugin.config_handler)
         self.show_indicators = bool(
             self.plugin.setting(["layout", "show_indicators"])
         )

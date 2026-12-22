@@ -40,8 +40,31 @@ def clock_font_px(button_height: int) -> int:
     return max(11, min(16, int((button_height - 4) / 2.6)))
 
 
+def quiet_clock_attrs(pango, text: str, font_px: int):
+    """A strong time over a smaller, softer date; digits all as wide as each other."""
+    time_end = len(text.split("\n", 1)[0].encode())
+    end = len(text.encode())
+    attrs = pango.AttrList()
+
+    def put(attr, start, stop):
+        attr.start_index, attr.end_index = start, stop
+        attrs.insert(attr)
+
+    put(pango.attr_font_features_new("tnum=1"), 0, end)
+    put(pango.attr_weight_new(pango.Weight.BOLD), 0, time_end)
+    put(pango.attr_size_new_absolute((font_px + 1) * pango.SCALE), 0, time_end)
+    put(pango.attr_weight_new(pango.Weight.NORMAL), time_end, end)
+    put(pango.attr_size_new_absolute((font_px - 1) * pango.SCALE), time_end, end)
+    put(pango.attr_foreground_alpha_new(int(0.68 * 65535)), time_end, end)
+    return attrs
+
+
 def get_plugin_class():
-    from src.core.panel_mode import is_single_mode, single_panel_metrics
+    from src.core.panel_mode import (
+        is_quiet_style,
+        is_single_mode,
+        single_panel_metrics,
+    )
     from src.plugins.core._base import BasePlugin
 
     class ClockPlugin(BasePlugin):
@@ -53,6 +76,7 @@ def get_plugin_class():
             self.update_timeout_id = None
             self.date_format = None
             self.font_px = 0
+            self.quiet = is_quiet_style(panel_instance.config_handler)
             if is_single_mode(panel_instance):
                 metrics = single_panel_metrics(panel_instance.config_handler)
                 self.font_px = clock_font_px(metrics["button_height"])
@@ -78,8 +102,12 @@ def get_plugin_class():
             self.clock_button.add_css_class("clock-button")
             self.clock_label = self.gtk.Label()
             self.clock_label.add_css_class("clock-label")
-            self.clock_label.set_justify(self.gtk.Justification.CENTER)
-            if self.font_px:
+            self.clock_label.set_justify(
+                self.gtk.Justification.RIGHT
+                if self.quiet
+                else self.gtk.Justification.CENTER
+            )
+            if self.font_px and not self.quiet:
                 # Sized from the panel height, so two lines never outgrow the panel.
                 attrs = self.pango.AttrList()
                 attrs.insert(
@@ -103,6 +131,10 @@ def get_plugin_class():
                 now = self.datetime.datetime.now()
                 current_time = format_clock(now, self.time_format, self.date_format)
                 self.clock_label.set_label(current_time)  # pyright: ignore
+                if self.quiet:
+                    self.clock_label.set_attributes(  # pyright: ignore
+                        quiet_clock_attrs(self.pango, current_time, self.font_px)
+                    )
             except Exception as e:
                 self.logger.error(f"Error updating clock: {e}")
             return True

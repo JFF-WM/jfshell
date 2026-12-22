@@ -124,3 +124,85 @@
     rgba(255, 255, 255, 0.22)
   );
 }
+
+/* Quiet look (Settings > Panel > Single > Style): one dark, even bar. No lines or
+   boxes; only the focused app has colour. A theme can set --panel-shade, the colour
+   the panel is toned towards. */
+.single-panel.quiet {
+  background-color: color-mix(
+    in srgb,
+    var(--color-bg-panel) 55%,
+    var(--panel-shade, #07090a)
+  );
+  border-top-color: transparent;
+  box-shadow: none;
+}
+
+.quiet .single-panel-full {
+  padding: 0 0 0 10px;
+}
+
+/* The width of the tray buttons is their spacing, so an empty slot is 0px wide. */
+.quiet .single-panel-end,
+.quiet .single-panel-systray,
+.quiet .single-panel-buttons {
+  padding: 2px 0;
+}
+
+.quiet .single-panel-right > box > .box-widgets {
+  margin: 0;
+}
+
+.quiet .single-panel-right > box > .box-widgets > flowboxchild {
+  padding: 0;
+}
+
+.quiet .single-panel-systray button,
+.quiet .single-panel-buttons button {
+  border-color: transparent;
+  border-radius: 10px;
+  transition: background-color 180ms ease;
+}
+
+.quiet .single-panel-systray button:hover,
+.quiet .single-panel-buttons button:hover,
+.quiet .single-panel-clock .clock-button:hover {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 10%, transparent);
+}
+
+.quiet .single-panel-clock .clock-button {
+  border-radius: 10px;
+  transition: background-color 180ms ease;
+}
+
+.quiet .single-panel-clock {
+  padding: 2px 0 2px 6px;
+}
+
+.quiet .single-panel-clock .clock-label {
+  padding: 0 4px;
+  background-color: transparent;
+  border-color: transparent;
+  letter-spacing: 0;
+}
+
+.quiet .window-title-text {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+/* Show desktop: there, but unseen until the pointer finds it. */
+.quiet .single-panel-show-desktop button.show-desktop-button {
+  min-width: 8px;
+  border-left-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  transition: background-color 180ms ease;
+}
+
+.quiet .single-panel-show-desktop button.show-desktop-button:hover {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 22%, transparent);
+}

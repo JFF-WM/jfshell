@@ -51,6 +51,22 @@ def is_single_mode(source) -> bool:
     return get_panel_mode(handler) == MODE_SINGLE
 
 
+# Look of the single panel: "quiet" is a darker, borderless bar.
+SINGLE_STYLE_KEY = ["org.jfshell.panel", "single", "style"]
+STYLE_QUIET = "quiet"
+STYLE_STANDARD = "standard"
+SINGLE_STYLES = (STYLE_QUIET, STYLE_STANDARD)
+
+
+def is_quiet_style(source) -> bool:
+    """Whether the single panel is in use with its quiet look."""
+    handler = getattr(source, "config_handler", source)
+    if not is_single_mode(handler):
+        return False
+    value = handler.get_root_setting(SINGLE_STYLE_KEY, STYLE_QUIET)
+    return str(value).strip().lower() != STYLE_STANDARD
+
+
 # Vertical space the single panel takes around its content (px).
 # Keep in sync with the vertical padding of the single panel boxes (2+2) and the border.
 SINGLE_PANEL_CHROME = 5
@@ -117,21 +133,27 @@ SINGLE_TRAY_MAX_ICON = 22
 SINGLE_TRAY_PADDING = 10
 # Horizontal padding of an icon-only tray button, narrower than it is tall (px).
 SINGLE_TRAY_WIDTH_PADDING = 6
+# The same in the quiet look, where the buttons touch and this is all their spacing.
+QUIET_TRAY_WIDTH_PADDING = 12
 
 
-def single_tray_metrics(metrics: dict) -> dict:
+def single_tray_metrics(metrics: dict, quiet: bool = False) -> dict:
     """Icon and button sizes for the tray, the buttons and the clock side.
 
     The dock follows the panel height, but status icons would look huge on a tall
-    panel, so they are capped; their buttons stay centered in the panel.
+    panel, so they are capped; their buttons stay centered in the panel. The quiet
+    look draws them a little larger, closer to the weight of the app icons.
     """
     icon = min(
-        max(round(metrics["icon_size"] * 0.6), SINGLE_TRAY_MIN_ICON),
+        max(round(metrics["icon_size"] * (0.72 if quiet else 0.6)), SINGLE_TRAY_MIN_ICON),
         SINGLE_TRAY_MAX_ICON,
         metrics["icon_size"],
     )
     height = min(icon + SINGLE_TRAY_PADDING, metrics["button_height"])
-    width = min(icon + SINGLE_TRAY_WIDTH_PADDING, height)
+    if quiet:
+        width = icon + QUIET_TRAY_WIDTH_PADDING
+    else:
+        width = min(icon + SINGLE_TRAY_WIDTH_PADDING, height)
     return {
         **metrics,
         "icon_size": icon,
@@ -151,6 +173,10 @@ DOCK_BUTTON_BORDER = 2
 DOCK_MIN_ICON = 16
 
 
+# Air above and below the dock icons in the quiet look, as a share of the button.
+DOCK_QUIET_AIR = 0.08
+
+
 def single_dock_icon_size(config_handler, padding: int) -> int:
     """Icon size at which a dock button is exactly as tall as the single panel's buttons.
 
@@ -158,6 +184,8 @@ def single_dock_icon_size(config_handler, padding: int) -> int:
     fills the height the panel gives its buttons and does not stretch the panel.
     """
     height = single_panel_metrics(config_handler)["button_height"]
+    if is_quiet_style(config_handler):
+        height -= round(height * DOCK_QUIET_AIR)
     return max(height - 2 * max(padding, 0) - DOCK_BUTTON_BORDER, DOCK_MIN_ICON)
 
 

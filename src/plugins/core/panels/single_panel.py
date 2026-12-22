@@ -66,10 +66,16 @@ def get_plugin_class():
 
         def _start_size_normalizer(self):
             """Keeps every icon and button of the panel at the taskbar's size."""
-            from src.core.panel_mode import single_panel_metrics, single_tray_metrics
+            from src.core.panel_mode import (
+                is_quiet_style,
+                single_panel_metrics,
+                single_tray_metrics,
+            )
 
             self._metrics = single_panel_metrics(self._config_handler)
-            self._tray_metrics = single_tray_metrics(self._metrics)
+            self._tray_metrics = single_tray_metrics(
+                self._metrics, is_quiet_style(self._config_handler)
+            )
             self._norm_timer = self.glib.timeout_add(1000, self._normalize_sizes)
 
         def _normalize_sizes(self):
@@ -141,6 +147,8 @@ def get_plugin_class():
             return box
 
         def _build(self):
+            from src.core.panel_mode import is_quiet_style
+
             o = self.obj
             o.single_panel_box_start = self._box("single-panel-start", spacing=4)
             # Not expanding: a CenterBox gives the center its natural width and keeps
@@ -148,8 +156,15 @@ def get_plugin_class():
             o.single_panel_box_center = self._box("single-panel-center", False, 2)
             o.single_panel_box_center.set_halign(self.gtk.Align.CENTER)
             o.single_panel_box_end = self._box("single-panel-end", spacing=4)
-            o.single_panel_box_systray = self._box("single-panel-systray", spacing=2)
-            o.single_panel_box_buttons = self._box("single-panel-buttons", spacing=2)
+            # Every tray plugin has a slot here, also the ones showing nothing now;
+            # without spacing those leave no gap.
+            spacing = 0 if is_quiet_style(self._config_handler) else 2
+            o.single_panel_box_systray = self._box(
+                "single-panel-systray", spacing=spacing
+            )
+            o.single_panel_box_buttons = self._box(
+                "single-panel-buttons", spacing=spacing
+            )
             # Next to the last slot of the panel: reserved for the clock.
             o.single_panel_box_clock = self._box("single-panel-clock", spacing=0)
             # Very last slot (right edge): the thin show desktop strip, which is
