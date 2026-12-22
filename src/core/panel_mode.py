@@ -135,6 +135,8 @@ SINGLE_TRAY_PADDING = 10
 SINGLE_TRAY_WIDTH_PADDING = 6
 # The same in the quiet look, where the buttons touch and this is all their spacing.
 QUIET_TRAY_WIDTH_PADDING = 12
+# Tray icon in the quiet look, as a share of the panel height.
+QUIET_TRAY_RATIO = 0.42
 
 
 def single_tray_metrics(metrics: dict, quiet: bool = False) -> dict:
@@ -144,8 +146,11 @@ def single_tray_metrics(metrics: dict, quiet: bool = False) -> dict:
     panel, so they are capped; their buttons stay centered in the panel. The quiet
     look draws them a little larger, closer to the weight of the app icons.
     """
+    wanted = (
+        metrics["panel_height"] * QUIET_TRAY_RATIO if quiet else metrics["icon_size"] * 0.6
+    )
     icon = min(
-        max(round(metrics["icon_size"] * (0.72 if quiet else 0.6)), SINGLE_TRAY_MIN_ICON),
+        max(round(wanted), SINGLE_TRAY_MIN_ICON),
         SINGLE_TRAY_MAX_ICON,
         metrics["icon_size"],
     )
@@ -197,19 +202,23 @@ DOCK_BUTTON_BORDER = 2
 DOCK_MIN_ICON = 16
 
 
-# Air above and below the dock icons in the quiet look, as a share of the button.
-DOCK_QUIET_AIR = 0.08
+# What the quiet look needs around a dock icon besides the padding of its button: the
+# mark of a running app, the border of the button, that of the panel, and 1px of air.
+DOCK_QUIET_CHROME = 7
 
 
 def single_dock_icon_size(config_handler, padding: int) -> int:
     """Icon size at which a dock button is exactly as tall as the single panel's buttons.
 
     The button is the icon plus its padding and border on both sides, so the dock
-    fills the height the panel gives its buttons and does not stretch the panel.
+    fills the height the panel gives its buttons and does not stretch the panel. The
+    quiet look has no boxes to keep apart, so there the icon gets nearly all of it.
     """
-    height = single_panel_metrics(config_handler)["button_height"]
+    metrics = single_panel_metrics(config_handler)
+    height = metrics["button_height"]
     if is_quiet_style(config_handler):
-        height -= round(height * DOCK_QUIET_AIR)
+        height = metrics["panel_height"] - DOCK_QUIET_CHROME
+        return max(height - 2 * max(padding, 0), DOCK_MIN_ICON)
     return max(height - 2 * max(padding, 0) - DOCK_BUTTON_BORDER, DOCK_MIN_ICON)
 
 

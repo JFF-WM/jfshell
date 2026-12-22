@@ -170,10 +170,14 @@ def test_quiet_is_the_look_of_the_single_panel_unless_told_otherwise():
     assert not is_quiet_style(_Styled("classic", {"style": "quiet"}))
 
 
-def test_quiet_gives_the_dock_air_and_the_tray_weight():
+def test_quiet_gives_the_dock_the_height_and_the_tray_weight():
     quiet = _Styled("single", {"height": 56})
     standard = _Styled("single", {"height": 56, "style": "standard"})
-    assert single_dock_icon_size(quiet, 2) == single_dock_icon_size(standard, 2) - 4
+    # A panel of 50px holds the icons the standard look needs 55px for.
+    assert single_dock_icon_size(quiet, 2) == single_dock_icon_size(standard, 2) + 4
+    low = _Styled("single", {"height": 50})
+    assert single_dock_icon_size(low, 2) == 39
+    assert single_tray_metrics(single_panel_metrics(low), quiet=True)["icon_size"] == 21
     metrics = single_panel_metrics(quiet)
     assert (
         single_tray_metrics(metrics, quiet=True)["icon_size"]

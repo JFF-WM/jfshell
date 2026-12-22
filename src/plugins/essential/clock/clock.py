@@ -79,7 +79,9 @@ def get_plugin_class():
             self.quiet = is_quiet_style(panel_instance.config_handler)
             if is_single_mode(panel_instance):
                 metrics = single_panel_metrics(panel_instance.config_handler)
-                self.font_px = clock_font_px(metrics["button_height"])
+                # Its button shows no box in the quiet look, the lines get that room.
+                room = metrics["panel_height"] - 4 if self.quiet else metrics["button_height"]
+                self.font_px = clock_font_px(room)
                 # The single panel is short, so the date goes below the time.
                 self.time_format = self.setting(["single_time_format"])
                 self.date_format = self.setting(["single_date_format"])

@@ -134,12 +134,21 @@
     var(--color-bg-panel) 55%,
     var(--panel-shade, #07090a)
   );
-  border-top-color: transparent;
+  border-top-width: 0;
   box-shadow: none;
 }
 
 .quiet .single-panel-full {
   padding: 0 0 0 10px;
+}
+
+/* The bar is as low as its icons allow: the box of the dock has no border to show. */
+.quiet .single-panel-center {
+  padding: 0 6px;
+}
+
+.quiet .dock-taskbar {
+  border-width: 0;
 }
 
 /* The width of the tray buttons is their spacing, so an empty slot is 0px wide. */

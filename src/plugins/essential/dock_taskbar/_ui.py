@@ -144,6 +144,8 @@ class DockTaskbarUI:
     # the spacing of the button (px).
     RUNNING_SLOT_HEIGHT = 2
     RUNNING_GAP = 0
+    # Quiet look: tall enough for the hollow mark, and closer to the icon.
+    QUIET_SLOT_HEIGHT = 4
     # Quiet look: a dot per further window beside the bar, instead of the number.
     QUIET_EXTRA_DOTS = 2
     QUIET_BADGE_ICON = 9
@@ -613,7 +615,12 @@ class DockTaskbarUI:
             running.set_visible(False)
             slot = Gtk.Box()
             slot.add_css_class("dock-taskbar-running-slot")
-            slot.set_size_request(-1, self.RUNNING_SLOT_HEIGHT)
+            slot.set_size_request(
+                -1,
+                self.QUIET_SLOT_HEIGHT if self.config.quiet else self.RUNNING_SLOT_HEIGHT,
+            )
+            if self.config.quiet:
+                inner.set_spacing(1)
             slot.set_margin_top(self.RUNNING_GAP)
             slot.set_can_target(False)
             marks = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
