@@ -1,49 +1,40 @@
-"""Pure helpers for choosing a window to record.
+"""The windows that can be recorded, as the popover shows them."""
 
-Nothing here touches the compositor. ``screen_recorder`` fills the window
-dropdown from the choices built here, ``_session`` records the one picked.
-"""
-
-from typing import Any, Dict, List, Optional, Tuple
-
-NO_WINDOW = "None"
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
 
 
-def window_label(window: Dict[str, Any]) -> str:
-    """Text that tells one window from another in the dropdown.
+@dataclass(frozen=True)
+class WindowCard:
+    """One window: its id for jff, the name of its app, its title and process."""
 
-    Args:
-        window: Entry with ``id``, ``app_id`` and ``title`` as the compositor IPC gives it.
+    id: str
+    name: str
+    title: str
+    pid: Any
 
-    Returns:
-        ``app_id: title (id)``. The id keeps two windows with the same title apart.
+
+def app_name(app_id: str) -> str:
+    """A name to read, from an app id: ``org.gnome.Nautilus`` is ``Nautilus``."""
+    parts = [part for part in app_id.split(".") if part]
+    # com.example.App, but not firefox or a version like foo-1.2
+    name = parts[-1] if len(parts) > 2 else app_id
+    name = name.replace("-", " ").replace("_", " ").strip()
+    return name[:1].upper() + name[1:]
+
+
+def window_cards(windows: Optional[List[Dict[str, Any]]]) -> List[WindowCard]:
+    """The windows of a list as the compositor IPC gives it, None counts as empty.
+
+    Entries without an id are left out.
     """
-    app_id = str(window.get("app_id") or "")
-    if app_id == "nil":
-        app_id = ""
-    title = str(window.get("title") or "").replace("\n", " ").strip()
-    if len(title) > 48:
-        title = title[:47] + "…"
-    text = ": ".join(part for part in (app_id, title) if part) or "window"
-    return f"{text} ({window.get('id')})"
-
-
-def build_window_choices(
-    windows: Optional[List[Dict[str, Any]]],
-) -> List[Tuple[str, Optional[str]]]:
-    """The dropdown entries: ``None`` first, then one per window.
-
-    Args:
-        windows: Entries as the compositor IPC lists them; None counts as empty.
-
-    Returns:
-        ``(label, window id)`` pairs. ``None`` stands for no window, which is
-        recording the monitors. Entries without an id are left out.
-    """
-    choices: List[Tuple[str, Optional[str]]] = [(NO_WINDOW, None)]
+    cards = []
     for window in windows or []:
-        window_id = window.get("id")
-        if window_id is None:
+        if window.get("id") is None:
             continue
-        choices.append((window_label(window), str(window_id)))
-    return choices
+        app_id = str(window.get("app_id") or "")
+        app_id = "" if app_id == "nil" else app_id
+        title = str(window.get("title") or "").replace("\n", " ").strip()
+        name = app_name(app_id) or title or "Window"
+        cards.append(WindowCard(str(window["id"]), name, title, window.get("pid")))
+    return cards

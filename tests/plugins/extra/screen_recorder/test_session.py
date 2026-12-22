@@ -191,3 +191,62 @@ def test_a_monitor_recording_still_paints_the_cursor_when_asked(connect):
     wire = connect(rec, ["ext_desktop_image_capture_source_manager_v1", COPY])
     session = next(p for _, op, p in wire.sent if op == 0 and len(p) == 12)
     assert struct.unpack("<III", session)[2] == 1
+
+
+class Helper:
+    """The encoder's end of the socket."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, data):
+        self.sent.append(struct.unpack("<IIQ", data))
+
+
+@pytest.fixture
+def running(monkeypatch):
+    """A recording that runs since second 100, and its clock."""
+    clock = {"now": 100.0}
+    monkeypatch.setattr(_session.time, "monotonic", lambda: clock["now"])
+    rec = recorder()
+    rec.helper_sock, rec.buffers = Helper(), [{}, {}]
+    rec.segment_started, rec.segment_open = 100.0, True
+    monkeypatch.setattr(rec, "request_frame", lambda: setattr(rec, "frame", 50))
+    monkeypatch.setattr(rec, "send", lambda *a, **k: None)
+    rec.request_frame()
+    return rec, clock
+
+
+def test_a_pause_leaves_no_gap_in_the_file(running):
+    rec, clock = running
+    clock["now"] = 102.0
+    rec.write_frame()
+    clock["now"] = 103.0
+    rec.set_paused(True)
+    assert rec.frame is None
+    clock["now"] = 160.0
+    assert rec.position() == 3.0
+    rec.set_paused(False)
+    assert rec.frame == 50
+    clock["now"] = 161.5
+    rec.write_frame()
+    assert rec.position() == 4.5
+    kinds = [(kind, micros) for kind, _, micros in rec.helper_sock.sent]
+    assert kinds == [(2, 2_000_000), (5, 0), (6, 0), (2, 4_500_000)]
+
+
+def test_a_picture_that_is_ready_is_kept_at_a_pause(running):
+    rec, clock = running
+    clock["now"] = 101.0
+    rec.frame_state = "ready"
+    rec.set_paused(True)
+    assert [kind for kind, _, _ in rec.helper_sock.sent] == [2, 5]
+
+
+def test_the_position_counts_the_files_before(running):
+    rec, clock = running
+    rec.finished_time = 60.0
+    clock["now"] = 105.0
+    assert rec.position() == 65.0
+    rec.segment_open = False
+    assert rec.position() == 60.0

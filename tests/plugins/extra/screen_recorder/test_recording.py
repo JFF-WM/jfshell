@@ -17,7 +17,6 @@ from src.plugins.extra.screen_recorder._recording import (
     choose_format,
     find_encoder,
     gpu_codec,
-    output_names,
     output_path,
     pack_frame,
     pack_setup,
@@ -224,22 +223,6 @@ def test_build_settings_audio_is_none_for_no_audio():
 
 def test_build_settings_keeps_the_chosen_audio_source():
     assert settings(audio=" default ").audio == "default"
-
-
-def test_output_names_sorted_unique_and_without_blanks():
-    outputs = [
-        {"name": "HDMI-A-1"},
-        {"name": "DP-1"},
-        {"name": "DP-1"},
-        {"name": None},
-        {},
-    ]
-    assert output_names(outputs) == ["DP-1", "HDMI-A-1"]
-
-
-def test_output_names_of_nothing_is_empty():
-    assert output_names(None) == []
-    assert output_names([]) == []
 
 
 def test_build_settings_window_is_none_for_no_window():

@@ -3,6 +3,7 @@ from src.plugins.extra.screen_recorder._audio import (
     MICROPHONE,
     NO_AUDIO,
     build_audio_choices,
+    split_choices,
     default_audio,
 )
 
@@ -74,3 +75,19 @@ def test_default_audio_resolves_the_tokens_and_names():
 
 def test_default_audio_desktop_needs_a_default_output():
     assert default_audio("desktop", build_audio_choices([], [], None)) is None
+
+
+def test_split_choices_gives_the_computer_and_the_microphones():
+    choices = build_audio_choices(
+        [("mic1", "Webcam"), ("spk.monitor", "Monitor of Speakers")],
+        [("spk", "Speakers", "spk.monitor"), ("bt", "Headset", "bt.monitor")],
+        "spk",
+    ) + [("App: Firefox - Song", "app:7:Firefox")]
+    computer, microphones = split_choices(choices)
+    assert computer == [
+        ("Everything you hear", "spk.monitor"),
+        ("Headset", "bt.monitor"),
+        ("Firefox - Song", "app:7:Firefox"),
+    ]
+    assert microphones == [("Default microphone", "default"), ("Webcam", "mic1")]
+    assert split_choices([]) == ([], [])

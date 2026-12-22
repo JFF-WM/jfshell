@@ -9,6 +9,7 @@ from src.plugins.extra.screen_recorder._app_audio import (
     PORT,
     AppCapture,
     app_choices,
+    parse_objects,
     playback_streams,
     stale_modules,
     wanted_links,
@@ -124,3 +125,37 @@ def test_the_sink_is_made_linked_and_removed():
         assert source == capture.sink + ".monitor"
     assert done[:3] == ["module-null-sink", ("31", "21"), ("32", "22")]
     assert done[-1] == 77
+
+
+def test_an_output_and_a_microphone_are_linked_into_the_recording():
+    def node(ident, name):
+        return {
+            "id": ident,
+            "type": "PipeWire:Interface:Node",
+            "info": {"props": {"node.name": name}},
+        }
+
+    def port(ident, owner, channel, direction):
+        return {
+            "id": ident,
+            "type": "PipeWire:Interface:Port",
+            "info": {
+                "direction": direction,
+                "props": {"node.id": owner, "audio.channel": channel},
+            },
+        }
+
+    objects = [node(1, "spk"), node(2, "mic1"), node(3, "rec")]
+    objects += [port(10, 1, "FL", "output"), port(11, 1, "FR", "output")]
+    objects += [port(12, 1, "FL", "input"), port(20, 2, "MONO", "output")]
+    objects += [port(30, 3, "FL", "input"), port(31, 3, "FR", "input")]
+    assert wanted_links(objects, "spk.monitor", "rec") == [(10, 30), (11, 31)]
+    assert wanted_links(objects, "mic1", "rec") == [(20, 30), (20, 31)]
+    assert wanted_links(objects, "gone", "rec") == []
+
+
+def test_a_dump_that_changed_while_it_was_printed():
+    text = '[{"id": 1, "info": {"a": 1}}, {"id": 2, "info": {}}]\n'
+    text += '[{"id": 1, "info": {"a": 2}}, {"id": 2, "info": null}, {"id": 3}]\n'
+    assert parse_objects(text) == [{"id": 1, "info": {"a": 2}}, {"id": 3}]
+    assert parse_objects("") == []

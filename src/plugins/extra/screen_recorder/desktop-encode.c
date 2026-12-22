@@ -27,6 +27,10 @@
  * a second thread reads it with ffmpeg's pulse input, encodes it to AAC and
  * writes it to the same file. The first sample is placed on the same clock as
  * the frames (the time of the setup reply is the time zero of both).
+ *
+ * Pause: between a pause and a resume message the recorder sends no frames and
+ * takes the time off the frames that follow. The sound of that time is dropped,
+ * and the first sample after it is placed on the clock again.
  */
 
 #define _GNU_SOURCE
@@ -70,6 +74,8 @@
 #define MSG_STOP 3u
 #define MSG_SETUP_REGION                                                       \
   4u /* a setup message that ends with a crop rectangle */
+#define MSG_PAUSE 5u
+#define MSG_RESUME 6u
 #define FOURCC_ARGB8888 0x34325241u /* "AR24" */
 
 /* Keep in step with SETUP_FORMAT and FRAME_FORMAT in desktop-record.py. */
@@ -110,6 +116,10 @@ struct ctx {
   pthread_t athread;
   int athread_started;
   atomic_int astop;
+  atomic_int paused;     /* drop the sound that is read */
+  atomic_int resync;     /* place the next sample on the clock again */
+  atomic_llong gone_us;  /* time spent in pauses so far */
+  int64_t paused_at_us;  /* wall clock when the pause began */
   int64_t t0_wall_us;    /* wall clock (av_gettime) at time zero of the file */
   int64_t apts;          /* pts of the next audio sample, in 1/sample_rate */
   pthread_mutex_t wlock; /* the muxer is used by two threads */
@@ -425,7 +435,6 @@ static void *audio_thread(void *arg) {
   int nch = c->aenc->ch_layout.nb_channels;
   int rate = c->aenc->sample_rate;
   AVPacket *pkt = av_packet_alloc();
-  int first = 1;
   while (pkt && !atomic_load(&c->astop)) {
     int r = av_read_frame(c->aic, pkt);
     if (r == AVERROR(EAGAIN))
@@ -436,22 +445,28 @@ static void *audio_thread(void *arg) {
     }
     int n = pkt->size / (2 * nch);
     const uint8_t *data = pkt->data;
-    if (first) {
-      first = 0;
+    if (atomic_load(&c->paused)) {
+      av_packet_unref(pkt);
+      continue;
+    }
+    if (atomic_load(&c->resync)) {
       /* The pulse input stamps a packet with the wall clock time of its first
-       * sample. What was captured before time zero is dropped; a source that
-       * starts late starts the audio late. */
+       * sample. What was captured before the place the sound has reached (time
+       * zero, or the pause) is dropped; a source that starts late starts the
+       * audio late. */
       int64_t at = (pkt->pts != AV_NOPTS_VALUE ? pkt->pts : av_gettime()) -
-                   c->t0_wall_us;
-      if (at < 0) {
-        int64_t skip = av_rescale(-at, rate, 1000000);
-        if (skip > n)
-          skip = n;
+                   c->t0_wall_us - (int64_t)atomic_load(&c->gone_us);
+      int64_t gap = av_rescale(at, rate, 1000000) - c->apts -
+                    av_audio_fifo_size(c->afifo);
+      if (gap < 0) {
+        int64_t skip = -gap > n ? n : -gap;
         data += skip * 2 * nch;
         n -= (int)skip;
       } else {
-        c->apts = av_rescale(at, rate, 1000000);
+        c->apts += gap;
       }
+      if (n > 0)
+        atomic_store(&c->resync, 0);
     }
     int failed = n > 0 && audio_push(c, data, n) < 0;
     av_packet_unref(pkt);
@@ -463,6 +478,19 @@ static void *audio_thread(void *arg) {
     fprintf(stderr, "jff-desktop-encode: could not finish the audio\n");
   (void)audio_encode(c, NULL);
   return NULL;
+}
+
+/* Main thread. The sound goes on after what the pause took is known. */
+static void set_paused(struct ctx *c, int paused) {
+  if (paused == atomic_load(&c->paused))
+    return;
+  if (paused) {
+    c->paused_at_us = av_gettime();
+  } else {
+    atomic_fetch_add(&c->gone_us, av_gettime() - c->paused_at_us);
+    atomic_store(&c->resync, 1);
+  }
+  atomic_store(&c->paused, paused);
 }
 
 static void stop_audio(struct ctx *c) {
@@ -621,6 +649,9 @@ int main(int argc, char **argv) {
   int nfds = 0;
   memset(&c, 0, sizeof c);
   atomic_init(&c.astop, 0);
+  atomic_init(&c.paused, 0);
+  atomic_init(&c.resync, 1);
+  atomic_init(&c.gone_us, 0);
   pthread_mutex_init(&c.wlock, NULL);
   if (argc < 2)
     return 2;
@@ -670,6 +701,10 @@ int main(int argc, char **argv) {
       }
       reply(c.sock, "DONE\n");
       return 0;
+    }
+    if (m.kind == MSG_PAUSE || m.kind == MSG_RESUME) {
+      set_paused(&c, m.kind == MSG_PAUSE);
+      continue;
     }
     if (m.kind != MSG_FRAME || m.index >= c.s.nbufs)
       continue;

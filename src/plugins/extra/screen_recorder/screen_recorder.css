@@ -1,46 +1,238 @@
-.screen-recorder-popover {
-  padding: 8px;
+/* The popover is a CSS child of the panel: the .recorder prefix is what makes
+   these rules win over the panel's own ".single-panel button". */
+
+.recorder {
+  padding: 6px;
 }
 
-.screen-recorder-title {
-  font-weight: 700;
-  font-size: 1.05em;
-}
-
-.screen-recorder-heading {
-  font-weight: 600;
-  font-size: 0.85em;
-  opacity: 0.65;
-}
-
-.screen-recorder-hint {
-  min-height: 34px;
-  opacity: 0.8;
-}
-
-.screen-recorder-mode {
-  padding: 10px 4px;
-  border-radius: var(--radius-s, 8px);
-  background-color: var(--color-bg-button, rgba(255, 255, 255, 0.06));
+.recorder button {
+  min-height: 0;
+  min-width: 0;
+  border: none;
+  background-image: none;
   box-shadow: none;
 }
 
-.screen-recorder-mode:hover {
-  background-color: var(--color-bg-button-hover, rgba(255, 255, 255, 0.12));
+.recorder .recorder-strong {
+  font-weight: 600;
 }
 
-.screen-recorder-mode:checked {
-  background-color: color-mix(in srgb, var(--color-accent-blue, #0a84ff) 28%, transparent);
-  box-shadow: inset 0 0 0 2px var(--color-accent-blue, #0a84ff);
+.recorder .recorder-dim {
+  font-size: 0.88em;
+  opacity: 0.7;
 }
 
-.screen-recorder-popover dropdown > button {
+.recorder .recorder-modes {
+  padding: 4px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.08);
+}
+
+.recorder button.recorder-mode {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background-color: transparent;
+}
+
+.recorder button.recorder-mode:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.recorder button.recorder-mode.on,
+.recorder button.recorder-round.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 80%,
+    #0c2a55
+  );
+  color: #ffffff;
+}
+
+.recorder button.recorder-mode.on label,
+.recorder button.recorder-mode.on image,
+.recorder button.recorder-round.on image {
+  color: #ffffff;
+}
+
+.recorder .recorder-stage {
+  padding: 8px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.05);
+}
+
+.recorder button.recorder-monitor {
+  padding: 0;
+  border: 2px solid alpha(currentColor, 0.28);
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.07);
+}
+
+.recorder button.recorder-monitor:hover,
+.recorder button.recorder-window:hover {
+  background-color: alpha(currentColor, 0.14);
+}
+
+.recorder button.recorder-monitor.on,
+.recorder button.recorder-window.on {
+  border-color: var(--theme-status-accent, #3584e4);
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 28%,
+    transparent
+  );
+}
+
+.recorder button.recorder-window {
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  background-color: transparent;
+  font-size: 0.88em;
+}
+
+.recorder .recorder-picture {
+  border-radius: 7px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.recorder .recorder-card {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.07);
+}
+
+.recorder button.recorder-round {
+  min-width: 34px;
   min-height: 34px;
-  border-radius: var(--radius-s, 8px);
+  padding: 0;
+  border-radius: 17px;
+  background-color: alpha(currentColor, 0.12);
 }
 
-.screen-recorder-start {
-  min-height: 38px;
+.recorder .recorder-card dropdown > button {
+  padding: 0;
+  background-color: transparent;
+  font-weight: 600;
+}
+
+.recorder progressbar.recorder-level > trough,
+.recorder progressbar.recorder-level > trough > progress {
+  min-width: 0;
+  min-height: 5px;
+  border: none;
+  border-radius: 3px;
+}
+
+.recorder progressbar.recorder-level > trough {
+  background-color: alpha(currentColor, 0.14);
+}
+
+.recorder progressbar.recorder-level > trough > progress {
+  background-image: none;
+  background-color: var(--theme-status-success, #26a269);
+}
+
+.recorder button.recorder-chip {
+  padding: 6px 9px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.09);
+  font-size: 0.88em;
+}
+
+.recorder button.recorder-chip:hover {
+  background-color: alpha(currentColor, 0.17);
+}
+
+.recorder button.recorder-chip.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 34%,
+    transparent
+  );
+}
+
+.recorder button.recorder-go,
+.recorder button.recorder-plain {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font-weight: 600;
+}
+
+.recorder button.recorder-go {
+  background-color: #d62f3a;
+}
+
+.recorder button.recorder-go:hover {
+  background-color: #e5414c;
+}
+
+.recorder button.recorder-go label,
+.recorder button.recorder-go image {
+  color: #ffffff;
+}
+
+.recorder button.recorder-plain {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.recorder button.recorder-plain:hover {
+  background-color: alpha(currentColor, 0.18);
+}
+
+.recorder button.recorder-link {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background-color: transparent;
+  font-size: 0.88em;
+}
+
+.recorder button.recorder-link:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.recorder button.recorder-link.danger {
+  background-color: alpha(#d62f3a, 0.3);
+}
+
+.recorder button.recorder-recent {
+  padding: 0;
+  border-radius: 7px;
+  background-color: transparent;
+}
+
+.recorder button.recorder-recent:hover {
+  background-color: transparent;
+  opacity: 0.85;
+}
+
+.recorder .recorder-length {
+  margin: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 0.8em;
+}
+
+.recorder .recorder-count {
+  font-size: 4.4em;
   font-weight: 700;
-  border-radius: var(--radius-s, 8px);
+}
+
+.recorder .recorder-time {
+  font-size: 2.6em;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.recorder .recorder-dot {
+  min-width: 11px;
+  min-height: 11px;
+  border-radius: 6px;
+  background-color: #e0353f;
+}
+
+.recorder .recorder-dot.paused {
+  background-color: alpha(currentColor, 0.4);
 }

@@ -15,7 +15,7 @@ org.jfshell.plugin.screen_recorder {
         crf {
             type "int"
             default 23
-            hint "Quality (VAAPI quantizer), lower is better."
+            hint "Quality (VAAPI quantizer), lower is better and makes bigger files. The popover offers 30, 23 and 18."
         }
         cursor {
             type "bool"
@@ -35,7 +35,12 @@ org.jfshell.plugin.screen_recorder {
         audio {
             type "string"
             default ""
-            hint "Audio the popover starts with: empty for none, desktop (the sound of the default output), mic (the default input) or a source name from pactl list sources short."
+            hint "Audio the popover starts with, set by the last recording: empty for none, desktop (what you hear), mic (the default microphone) or a source name from pactl list sources short. Two of them, with a space between, are mixed."
+        }
+        countdown {
+            type "int"
+            default 0
+            hint "Seconds to count down before a recording starts."
         }
     }
 }

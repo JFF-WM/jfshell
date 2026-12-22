@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional
 
 from ._recording import (
     MSG_FRAME,
+    MSG_PAUSE,
+    MSG_RESUME,
     MSG_STOP,
     RecorderError,
     RecordingSettings,
@@ -248,6 +250,9 @@ class DesktopRecorder:
         self.helper_sock: Optional[socket.socket] = None
         self.segment = 0
         self.segment_started = 0.0
+        self.finished_time = 0.0
+        self.paused_time = 0.0
+        self.paused_since: Optional[float] = None
         self.segment_open = False
         self.first_ack_pending = False
         self.configured = False
@@ -629,6 +634,7 @@ class DesktopRecorder:
                 )
             raise RecorderError(why)
         self.segment_started = time.monotonic()
+        self.paused_time = 0.0
         self.logger.info(
             "Recording %dx%d at %s fps to %s (GPU: %s%s)"
             % (
@@ -641,10 +647,38 @@ class DesktopRecorder:
             )
         )
 
+    def segment_time(self) -> float:
+        """Seconds in the current file, without the pauses."""
+        now = self.paused_since if self.paused_since is not None else time.monotonic()
+        return max(0.0, now - self.segment_started - self.paused_time)
+
+    def position(self) -> float:
+        """Seconds recorded so far, over every file. Any thread may ask."""
+        return self.finished_time + (self.segment_time() if self.segment_open else 0.0)
+
+    def set_paused(self, paused: bool) -> None:
+        """Hold the recording or go on with it."""
+        assert self.helper_sock is not None
+        if paused:
+            if self.frame_state is not None:
+                # jff will not draw this picture again, so it goes in first.
+                self.finish_frame()
+            self.paused_since = time.monotonic()
+            self.abort_frame()
+        elif self.paused_since is not None:
+            self.paused_time += time.monotonic() - self.paused_since
+            self.paused_since = None
+        try:
+            self.helper_sock.send(pack_frame(MSG_PAUSE if paused else MSG_RESUME, 0, 0))
+        except OSError:
+            raise RecorderError("the GPU encoder stopped") from None
+        if not paused and not self.dirty:
+            self.request_frame()
+
     def write_frame(self) -> None:
         """Tell the helper to encode the buffer jff just drew into."""
         assert self.helper_sock is not None
-        ts = int((time.monotonic() - self.segment_started) * 1e6)
+        ts = int(self.segment_time() * 1e6)
         try:
             self.helper_sock.send(pack_frame(MSG_FRAME, self.ring, ts))
         except OSError:
@@ -661,7 +695,8 @@ class DesktopRecorder:
         """Finish the current file: the last frame is held until now."""
         if self.helper is None:
             return
-        ts = int((time.monotonic() - self.segment_started) * 1e6)
+        length = self.segment_time()
+        ts = int(length * 1e6)
         try:
             assert self.helper_sock is not None
             self.helper_sock.send(pack_frame(MSG_STOP, 0, ts))
@@ -671,6 +706,7 @@ class DesktopRecorder:
             pass
         self.close_helper_socket()
         self.segment_open = False
+        self.finished_time += length
         try:
             self.helper.wait(timeout=STOP_TIMEOUT)
         except subprocess.TimeoutExpired:
@@ -755,11 +791,14 @@ class DesktopRecorder:
         self.dirty = False
         self.request_frame()
 
-    def run(self, stop: threading.Event) -> List[str]:
+    def run(
+        self, stop: threading.Event, pause: Optional[threading.Event] = None
+    ) -> List[str]:
         """Record until ``stop`` is set, the last monitor goes away or the window closes.
 
         Args:
             stop: Set it to end the recording.
+            pause: While it is set nothing is recorded. The files don't show the gap.
 
         Returns:
             The files written, one per picture size.
@@ -772,6 +811,12 @@ class DesktopRecorder:
             self.rebuild()
             while not stop.is_set() and not self.session_stopped:
                 self.pump(0.2)
+                if pause is not None and pause.is_set() != bool(self.paused_since):
+                    # The first frame has to go through before the first pause.
+                    if self.paused_since or not self.first_ack_pending:
+                        self.set_paused(pause.is_set())
+                if self.paused_since:
+                    continue
                 if self.dirty and self.configured:
                     self.rebuild()
                     continue

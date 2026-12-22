@@ -1,7 +1,8 @@
-"""Record the sound of one application, through PipeWire.
+"""Record the sound of an application, or several sounds as one, through PipeWire.
 
 ``AppCapture`` makes a silent output (a null sink) for the recording and links a
-copy of the application's streams into it with ``pw-link``. The application keeps
+copy of the application's streams into it with ``pw-link``, or of the sources to
+mix, such as an output and the microphone. The application keeps
 playing where it was. ``jff-desktop-encode`` records the monitor of that sink.
 The sound server knows processes, not windows, so the unit is an application.
 """
@@ -13,8 +14,9 @@ import shutil
 import subprocess
 import threading
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 
+from ._audio import DEFAULT_SOURCE, MONITOR_SUFFIX
 from ._recording import RecorderError
 
 APP_PREFIX = "app:"
@@ -164,6 +166,27 @@ def window_audio(
     return None
 
 
+def source_nodes(objects: List[Dict[str, Any]], token: str) -> Set[int]:
+    """PipeWire nodes whose output is the sound of an audio choice.
+
+    Args:
+        objects: Parsed output of ``pw-dump``.
+        token: An ``app_token``, or a source name as the sound server lists it. The
+            monitor of an output is named after the output, plus ``.monitor``.
+    """
+    if token.startswith(APP_PREFIX):
+        pid, app = parse_token(token)
+        return {
+            s.node for s in playback_streams(objects) if s.pid == pid and s.app == app
+        }
+    name = token.removesuffix(MONITOR_SUFFIX)
+    return {
+        _number(o.get("id"))
+        for o in objects
+        if o.get("type") == NODE and _props(o).get("node.name") == name
+    }
+
+
 def wanted_links(
     objects: List[Dict[str, Any]], token: str, sink: str
 ) -> List[Tuple[int, int]]:
@@ -171,16 +194,13 @@ def wanted_links(
 
     Args:
         objects: Parsed output of ``pw-dump``.
-        token: The application to copy.
+        token: The application or the source to copy.
         sink: ``node.name`` of the recording sink.
 
     Returns:
         Links to make. Left and right go to their side, anything else to both.
     """
-    pid, app = parse_token(token)
-    sources = {
-        s.node for s in playback_streams(objects) if s.pid == pid and s.app == app
-    }
+    sources = source_nodes(objects, token)
     target = next(
         (
             o.get("id")
@@ -227,6 +247,20 @@ def tools_available(which: Callable[[str], Optional[str]] = shutil.which) -> boo
     return all(which(tool) for tool in TOOLS)
 
 
+def parse_objects(text: str) -> List[Dict[str, Any]]:
+    """The objects ``pw-dump`` printed. When something changes while it runs it
+    prints another list, with what is new or different."""
+    decoder = json.JSONDecoder()
+    objects: Dict[Any, Dict[str, Any]] = {}
+    text = text.strip()
+    while text:
+        found, end = decoder.raw_decode(text)
+        objects.update({item.get("id"): item for item in found})
+        text = text[end:].lstrip()
+    # An object that went away is only its id.
+    return [item for item in objects.values() if item.get("info", True) is not None]
+
+
 def dump_objects(run: Run = subprocess.run) -> List[Dict[str, Any]]:
     """Ask PipeWire for its objects.
 
@@ -237,7 +271,7 @@ def dump_objects(run: Run = subprocess.run) -> List[Dict[str, Any]]:
         result = run(["pw-dump"], capture_output=True, text=True, timeout=TOOL_TIMEOUT)
         if result.returncode != 0:
             raise RecorderError(f"pw-dump failed: {(result.stderr or '').strip()}")
-        return json.loads(result.stdout)
+        return parse_objects(result.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired) as err:
         raise RecorderError(f"pw-dump failed: {err}") from None
 
@@ -268,19 +302,19 @@ def _pulse() -> Any:
 
 
 class AppCapture:
-    """The recording sink of one application, as a context manager.
+    """The recording sink of one or more audio choices, as a context manager.
 
     Entering gives the name of the source to record.
     """
 
     def __init__(
         self,
-        token: str,
+        token: Union[str, Sequence[str]],
         logger: Any,
         run: Run = subprocess.run,
         pulse: Callable[[], Any] = _pulse,
     ) -> None:
-        self.token = token
+        self.tokens = [token] if isinstance(token, str) else list(token)
         self.logger = logger
         self.run = run
         self.pulse = pulse
@@ -291,9 +325,13 @@ class AppCapture:
 
     def link(self) -> None:
         """Link what is not linked yet; a new video often means a new stream."""
-        for output, target in wanted_links(
-            dump_objects(self.run), self.token, self.sink
-        ):
+        objects = dump_objects(self.run)
+        links = [
+            link
+            for token in self.tokens
+            for link in wanted_links(objects, token, self.sink)
+        ]
+        for output, target in dict.fromkeys(links):
             self.run(
                 ["pw-link", str(output), str(target)],
                 capture_output=True,
@@ -318,6 +356,12 @@ class AppCapture:
                     os.getpid(),
                 ):
                     pulse.module_unload(index)
+                if DEFAULT_SOURCE in self.tokens:
+                    microphone = pulse.server_info().default_source_name
+                    self.tokens = [
+                        microphone if token == DEFAULT_SOURCE else token
+                        for token in self.tokens
+                    ]
                 self.module = pulse.module_load(
                     "module-null-sink",
                     f"sink_name={self.sink} channel_map=front-left,front-right "
@@ -326,7 +370,7 @@ class AppCapture:
             self.link()
         except Exception as err:
             self.__exit__()
-            raise RecorderError(f"can't capture the application's audio: {err}")
+            raise RecorderError(f"can't capture the audio: {err}")
         self.thread = threading.Thread(target=self.watch, daemon=True)
         self.thread.start()
         return f"{self.sink}.monitor"

@@ -11,13 +11,15 @@ import shutil
 import struct
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 HELPER_NAME = "jff-desktop-encode"
 HELPER_MAGIC = 0x4A464631
 MSG_SETUP, MSG_FRAME, MSG_STOP = 1, 2, 3
 # A setup with a crop rectangle after it. A helper too old for it refuses the kind.
 MSG_SETUP_REGION = 4
+# No frames come between these two, and the sound of that time is dropped.
+MSG_PAUSE, MSG_RESUME = 5, 6
 CROP_FORMAT = "<4I"
 SETUP_FORMAT = "<9IQ4I4I32s128s1024s256s"
 FRAME_FORMAT = "<IIQ"
@@ -116,19 +118,6 @@ def build_settings(
         audio=str(audio).strip() or None if audio else None,
         window=str(window).strip() or None if window not in (None, "") else None,
     )
-
-
-def output_names(outputs: Optional[List[Dict[str, Any]]]) -> List[str]:
-    """Names of the monitors in a list as the compositor IPC gives it.
-
-    Args:
-        outputs: Entries with a ``name`` key; None counts as empty.
-
-    Returns:
-        The names, sorted, without empty or repeated ones.
-    """
-    names = {o.get("name") for o in outputs or [] if o.get("name")}
-    return sorted(str(name) for name in names)
 
 
 def find_encoder(
@@ -332,11 +321,11 @@ def pack_setup(
 
 
 def pack_frame(kind: int, index: int, micros: int) -> bytes:
-    """Build a frame or stop message for the helper.
+    """Build a frame, stop, pause or resume message for the helper.
 
     Args:
-        kind: ``MSG_FRAME`` or ``MSG_STOP``.
-        index: Buffer to encode (0 for a stop).
+        kind: ``MSG_FRAME``, ``MSG_STOP``, ``MSG_PAUSE`` or ``MSG_RESUME``.
+        index: Buffer to encode (0 for the others).
         micros: Time since the start of the file, in microseconds.
 
     Returns:

@@ -1,6 +1,6 @@
 """The icons in the tray area of the panel, and which of them the user hid."""
 
-from typing import Any, Dict
+from typing import Any, Dict, Set
 
 from gi.repository import Gtk  # pyright: ignore
 
@@ -25,6 +25,8 @@ class TrayIcons:
     def __init__(self, panel: Any) -> None:
         self.panel = panel
         self.slots: Dict[str, Gtk.Box] = {}
+        self.hidden: Set[str] = set()
+        self.needed: Set[str] = set()
 
     def holds(self, target: Any) -> bool:
         """Whether a box of the panel is part of the tray area."""
@@ -36,14 +38,32 @@ class TrayIcons:
         """Puts the widget of a plugin in a slot, which goes in the panel."""
         slot = Gtk.Box()
         slot.append(widget)
-        slot.set_visible(
-            not self.panel.config_handler.get_root_setting([plugin_id, SETTING])
-        )
         self.slots[plugin_id] = slot
+        if self.panel.config_handler.get_root_setting([plugin_id, SETTING]):
+            self.hidden.add(plugin_id)
+        else:
+            self.hidden.discard(plugin_id)
+        self._update(plugin_id)
         return slot
 
+    def _update(self, plugin_id: str) -> None:
+        if plugin_id in self.slots:
+            self.slots[plugin_id].set_visible(
+                plugin_id not in self.hidden or plugin_id in self.needed
+            )
+
     def is_shown(self, plugin_id: str) -> bool:
-        return self.slots[plugin_id].get_visible()
+        """What the user chose."""
+        return plugin_id not in self.hidden
+
+    def set_needed(self, plugin_id: str, needed: bool) -> None:
+        """Keeps a hidden icon in the tray for as long as it has to be there, such
+        as the one that stops a recording."""
+        if needed:
+            self.needed.add(plugin_id)
+        else:
+            self.needed.discard(plugin_id)
+        self._update(plugin_id)
 
     def is_waiting(self, plugin_id: str) -> bool:
         """Whether the plugin itself has nothing to show now."""
@@ -56,5 +76,9 @@ class TrayIcons:
 
     def set_shown(self, plugin_id: str, shown: bool) -> None:
         """Shows or hides an icon now, and for the next start."""
-        self.slots[plugin_id].set_visible(shown)
+        if shown:
+            self.hidden.discard(plugin_id)
+        else:
+            self.hidden.add(plugin_id)
+        self._update(plugin_id)
         self.panel.config_handler.set_root_setting([plugin_id, SETTING], not shown)

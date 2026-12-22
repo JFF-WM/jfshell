@@ -22,14 +22,16 @@ def get_plugin_metadata(panel):
 
 def get_plugin_class():
     import os
+    import shutil
     import threading
     from dataclasses import replace
     from datetime import datetime
 
-    from gi.repository import Pango
+    from gi.repository import Gdk
     from src.plugins.core._base import BasePlugin
+    from . import _stage as stage
     from ._app_audio import APP_PREFIX, AppCapture, list_app_choices, window_audio
-    from ._audio import NO_AUDIO, default_audio, list_audio_choices
+    from ._audio import default_audio, list_audio_choices, split_choices
     from ._build import (
         INSTALL_HINT,
         build_encoder,
@@ -37,60 +39,72 @@ def get_plugin_class():
         missing_requirements,
         usable_helper,
     )
+    from ._meter import Meter
+    from ._recents import read_recents
     from ._recording import (
         RecorderError,
         RecordingSettings,
         build_settings,
         data_home,
-        output_names,
         output_path,
     )
     from ._region import find_slurp, select_region
     from ._saved import TITLE as SAVED_TITLE
-    from ._saved import SavedNotifier, body as saved_body
+    from ._saved import SavedNotifier, body as saved_body, open_folder
     from ._session import DesktopRecorder
-    from ._windows import build_window_choices
+    from ._view import (
+        COMPUTER,
+        MICROPHONE,
+        PICTURE,
+        REGION,
+        WINDOW,
+        Options,
+        RecorderView,
+    )
+    from ._windows import window_cards
 
+    PLUGIN_ID = "org.jfshell.plugin.screen_recorder"
     ICON_IDLE = "media-record-symbolic"
     ICON_RECORDING = "media-playback-stop-symbolic"
+    ICON_PAUSED = "media-playback-pause-symbolic"
     ICON_SETUP = "dialog-warning-symbolic"
-    TIP_IDLE = "Start screen recording"
-    TIP_RECORDING = "Stop screen recording"
+    TIP_IDLE = "Record the screen"
     TIP_SETUP = "Building the screen recording encoder"
     TIP_FAILED = "The screen recording encoder could not be built"
-    ALL_OUTPUTS = "All monitors"
-    NO_WINDOWS = "No open windows"
-    MODE_SCREEN, MODE_WINDOW, MODE_REGION = "screen", "window", "region"
-    MODES = (
-        (MODE_SCREEN, "Screen", "video-display-symbolic"),
-        (MODE_WINDOW, "Window", "focus-windows-symbolic"),
-        (MODE_REGION, "Region", "edit-select-all-symbolic"),
-    )
-    START_LABELS = {
-        MODE_SCREEN: "Start recording",
-        MODE_WINDOW: "Record window",
-        MODE_REGION: "Select region and record",
-    }
+    MIDDLE_BUTTON = 2
+    # Time for the popover to be gone from the screen before the first picture.
+    CLOSE_MS = 250
+    PROGRESS_MS = 500
 
     class ScreenRecorderPlugin(BasePlugin):
-        """Toggle button that records every monitor, one monitor, a window or a region to a video file."""
+        """Panel button that records the monitors, one of them, a window or a region
+        to a video file. Its popover chooses what, and shows a running recording.
+
+        Threading: the compositor, the sound server and ffmpeg are asked on worker
+        threads; every widget is changed on the GTK thread.
+        """
 
         def on_start(self):
             """Create the systray button and register the settings."""
             self.recording = False
             self.stop_event = None
-            self.selected_output = None
-            self.selected_audio = None
-            self.audio_remembered = False
-            self.audio_default = ""
-            self.audio_choices = [(NO_AUDIO, None)]
-            self.window_choices = []
-            self.window_pids = {}
+            self.pause_event = threading.Event()
+            self.recorder = None
+            self.discarding = False
+            self.waiting = None
+            self.waiting_timer = 0
+            self.progress_timer = 0
+            self.audio_choices = []
             self.audio_timer = False
             self.reading_audio = False
+            self.audio_read = False
+            self.sound_before = None
             self.saved = SavedNotifier(self.logger)
-            self.mode = MODE_SCREEN
+            self.meter = Meter(
+                lambda *level: self.schedule_in_gtk_thread(self.show_level, *level)
+            )
             self.popover = None
+            self.view = None
             self.building = False
             self.selecting = False
             self.needs_build = current_helper() is None
@@ -100,6 +114,10 @@ def get_plugin_class():
             self.btn.set_icon_name(ICON_SETUP if self.needs_build else ICON_IDLE)
             self.btn.set_tooltip_text(TIP_SETUP if self.needs_build else TIP_IDLE)
             self.btn.connect("clicked", self.on_clicked)
+            middle = self.gtk.GestureClick()
+            middle.set_button(MIDDLE_BUTTON)
+            middle.connect("released", lambda *_: self.stop())
+            self.btn.add_controller(middle)
             self.add_cursor_effect(self.btn)
             self.main_widget = (self.btn, "append")
             self.plugins["css_generator"].install_css("screen_recorder.css")
@@ -116,6 +134,8 @@ def get_plugin_class():
             else:
                 self.build_popover()
 
+        # ---- Building the encoder ----------------------------------------
+
         def build_setup_popover(self) -> None:
             """The popover shown while the encoder is built, with a retry if that fails."""
             text = (
@@ -128,9 +148,13 @@ def get_plugin_class():
                 label="", xalign=0, wrap=True, max_width_chars=36, selectable=True
             )
             self.build_button = self.gtk.Button(label="Try again")
-            self.build_button.add_css_class("suggested-action")
+            self.build_button.add_css_class("recorder-go")
             self.build_button.connect("clicked", self.on_build_clicked)
-            box = self.popover_box()
+            box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 14)
+            box.add_css_class("recorder")
+            title = self.gtk.Label(label="Screen recorder", xalign=0)
+            title.add_css_class("recorder-strong")
+            box.append(title)
             box.append(
                 self.gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=36)
             )
@@ -190,6 +214,7 @@ def get_plugin_class():
                 self.logger.info(f"Screen recorder: built {path}")
             self.needs_build = False
             self.popover.unparent()
+            self.view = None
             self.build_popover()
             self.btn.set_icon_name(ICON_IDLE)
             self.btn.set_tooltip_text(TIP_IDLE)
@@ -198,18 +223,7 @@ def get_plugin_class():
             except RecorderError as err:
                 self.logger.error(f"Screen recorder: {err}")
 
-        def popover_box(self):
-            """The column every popover of the plugin is made of, with its title."""
-            box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 14)
-            box.add_css_class("screen-recorder-popover")
-            box.set_size_request(300, -1)
-            header = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 8)
-            header.append(self.gtk.Image.new_from_icon_name(ICON_IDLE))
-            title = self.gtk.Label(label="Screen recorder", xalign=0)
-            title.add_css_class("screen-recorder-title")
-            header.append(title)
-            box.append(header)
-            return box
+        # ---- The popover -------------------------------------------------
 
         def attach_popover(self, box) -> None:
             """Put ``box`` in a popover of the panel button."""
@@ -219,26 +233,177 @@ def get_plugin_class():
             # The button's tooltip would cover the popover.
             self.popover.connect("notify::visible", self.on_popover_visible)
 
+        def build_popover(self) -> None:
+            """The popover of a recorder that can record."""
+            self.view = RecorderView(
+                self.on_action,
+                self.add_cursor_effect,
+                "" if find_slurp() else "Install slurp to record a region",
+            )
+            self.attach_popover(self.view)
+
         def on_popover_visible(self, popover, _) -> None:
-            """Hide the button's tooltip and keep the audio list fresh while open."""
+            """Listen to the sources and keep their list fresh only while it is open."""
             visible = popover.get_visible()
             self.btn.set_has_tooltip(not visible)
-            if visible and not self.needs_build and not self.audio_timer:
+            if self.view is None:
+                return
+            if not visible:
+                self.meter.stop()
+                self.view.keep_recording()
+                return
+            self.listen()
+            self.meter.start()
+            if not self.audio_timer:
                 self.audio_timer = True
                 self.glib.timeout_add_seconds(1, self.refresh_audio)
 
+        def on_action(self, action: str, value=None) -> None:
+            """Everything the popover asks for goes through here."""
+            if action == "record":
+                self.on_record()
+            elif action == "cancel":
+                self.cancel_countdown()
+            elif action == "pause":
+                self.toggle_pause()
+            elif action == "stop":
+                self.stop()
+            elif action == "discard":
+                self.discarding = True
+                self.stop()
+            elif action == "sources":
+                self.listen()
+            elif action == "mode":
+                self.suggest_window_audio()
+            elif action == "options":
+                self.save_options()
+            elif action in ("folder", "play"):
+                self.popover.popdown()
+                self.open(value or self.folder())
+
+        def open(self, path: str) -> None:
+            """Open a recording or the folder with the user's own program."""
+            try:
+                open_folder(path)
+            except OSError as err:
+                self.logger.error(f"Screen recorder: can't open {path}: {err}")
+
+        def on_clicked(self, *_) -> None:
+            """Open the popover, or close it."""
+            if self.popover.get_visible():
+                self.popover.popdown()
+            elif self.needs_build or self.recording or self.waiting:
+                self.popover.popup()
+            elif not self.selecting:
+                self.run_in_thread(self.fetch)
+
+        def fetch(self) -> None:
+            """Worker thread: ask jff for the monitors and the windows and the sound
+            server for the sources, then open the popover."""
+            try:
+                outputs = self.ipc.list_outputs() or []
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list outputs: {err}")
+                outputs = []
+            try:
+                windows = window_cards(self.ipc.list_windows())
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list windows: {err}")
+                windows = []
+            audio = self.read_audio_choices()
+            self.schedule_in_gtk_thread(self.show_popover, outputs, windows, audio)
+
+        def show_popover(self, outputs, windows, audio) -> None:
+            """Open the popover on what there is to record (GTK thread)."""
+            if self.view is None or self.recording or self.selecting or self.waiting:
+                return
+            self.fill_audio(audio)
+            options = Options(
+                fps=self.setting(["fps"]),
+                crf=self.setting(["crf"]),
+                cursor=self.setting(["cursor"]),
+                countdown=self.setting(["countdown"]),
+            )
+            self.view.show_setup(outputs, windows, options)
+            self.popover.popup()
+            self.run_in_thread(self.fetch_pictures, [card.id for card in windows])
+
+        def fetch_pictures(self, windows) -> None:
+            """Worker thread: the last recordings, then a picture of each window."""
+            recents = read_recents(self.folder())
+            self.schedule_in_gtk_thread(self.view.show_recents, recents)
+            for window in windows:
+                try:
+                    picture = self.ipc.get_window_thumbnail(
+                        int(window), PICTURE[0] * 2, PICTURE[1] * 2
+                    )
+                    if not picture:
+                        continue
+                    texture = Gdk.Texture.new_from_filename(picture["path"])
+                except (ValueError, self.glib.Error) as err:
+                    self.logger.warning(f"Screen recorder: window {window}: {err}")
+                    continue
+                self.schedule_in_gtk_thread(
+                    self.view.set_window_picture, window, texture
+                )
+
+        def save_options(self) -> None:
+            """Keep what the popover shows for the next time."""
+            options = self.view.options
+            for name in ("fps", "crf", "cursor", "countdown"):
+                if getattr(options, name) != self.setting([name]):
+                    self.set_plugin_setting([name], getattr(options, name))
+
+        # ---- Sound -------------------------------------------------------
+
+        def read_audio_choices(self):
+            """Every audio entry: the devices and the applications that play now."""
+            audio = []
+            try:
+                audio = list_audio_choices()
+            except Exception as err:
+                self.logger.error(
+                    f"Screen recorder could not list audio sources: {err}"
+                )
+            try:
+                audio = audio + list_app_choices()
+            except Exception as err:
+                self.logger.error(f"Screen recorder could not list applications: {err}")
+            return audio
+
+        def fill_audio(self, audio) -> None:
+            """List the sources; what was chosen stays, the first time it is what the
+            last recording had."""
+            computer, microphones = split_choices(audio)
+            rows = {COMPUTER: computer, MICROPHONE: microphones}
+            self.audio_choices = audio
+            wanted = [
+                default_audio(part, audio)
+                for part in stage.read_audio(self.setting(["audio"]))
+            ]
+            for name, choices in rows.items():
+                row = self.view.sounds[name]
+                if self.audio_read:
+                    row.fill(choices, row.picked)
+                    continue
+                known = next((t for _, t in choices if t in wanted), None)
+                row.fill(choices, known)
+                row.switch(known is not None)
+            self.audio_read = self.audio_read or bool(audio)
+            self.listen()
+
         def refresh_audio(self) -> bool:
-            """Timer (GTK thread): read the audio sources again while the popover is open."""
+            """Timer (GTK thread): read the sources again while the popover is open."""
             if self.popover is None or not self.popover.get_visible():
                 self.audio_timer = False
                 return False
-            if not self.reading_audio:
+            if not self.reading_audio and not self.recording:
                 self.reading_audio = True
                 self.run_in_thread(self.reread_audio)
             return True
 
         def reread_audio(self) -> None:
-            """Worker thread: list the audio sources, then update the dropdown."""
+            """Worker thread: list the sources, then update the rows."""
             audio = None
             try:
                 audio = self.read_audio_choices()
@@ -246,265 +411,83 @@ def get_plugin_class():
                 self.schedule_in_gtk_thread(self.audio_reread, audio)
 
         def audio_reread(self, audio) -> None:
-            """Show a changed list, keeping the selection if it is still there (GTK thread)."""
+            """Show a changed list (GTK thread)."""
             self.reading_audio = False
-            if audio is None or self.popover is None or audio == self.audio_choices:
+            if audio is None or self.view is None or audio == self.audio_choices:
                 return
-            picked = self.audio_dropdown.get_selected()
-            current = (
-                self.audio_choices[picked][1]
-                if picked < len(self.audio_choices)
-                else None
-            )
-            self.fill_audio(audio, current)
+            self.fill_audio(audio)
 
-        def read_audio_choices(self):
-            """Every audio entry: the devices and the applications that play now."""
-            try:
-                audio = list_audio_choices()
-            except Exception as err:
-                self.logger.error(
-                    f"Screen recorder could not list audio sources: {err}"
-                )
-                audio = [(NO_AUDIO, None)]
-            try:
-                audio = audio + list_app_choices()
-            except Exception as err:
-                self.logger.error(f"Screen recorder could not list applications: {err}")
-            return audio
-
-        def fill_audio(self, audio, wanted) -> None:
-            """Put ``audio`` in the dropdown and select ``wanted``, else no audio."""
-            self.audio_choices = audio
-            self.audio_names.splice(
-                0, self.audio_names.get_n_items(), [label for label, _ in audio]
-            )
-            self.audio_dropdown.set_selected(
-                next((i for i, (_, name) in enumerate(audio) if name == wanted), 0)
-            )
-
-        def make_dropdown(self, model):
-            """A dropdown that shortens long names, so a window title can't widen the popover."""
-
-            def setup(_, item):
-                item.set_child(
-                    self.gtk.Label(
-                        xalign=0,
-                        ellipsize=Pango.EllipsizeMode.END,
-                        max_width_chars=28,
-                    )
-                )
-
-            def bind(_, item):
-                text = item.get_item().get_string()
-                item.get_child().set_label(text)
-                item.get_child().set_tooltip_text(text)
-
-            factory = self.gtk.SignalListItemFactory()
-            factory.connect("setup", setup)
-            factory.connect("bind", bind)
-            dropdown = self.gtk.DropDown.new(model, None)
-            dropdown.set_factory(factory)
-            dropdown.set_hexpand(True)
-            return dropdown
-
-        def make_field(self, title: str, widget):
-            """A small heading over a control."""
-            field = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 6)
-            label = self.gtk.Label(label=title, xalign=0)
-            label.add_css_class("screen-recorder-heading")
-            field.append(label)
-            field.append(widget)
-            return field
-
-        def make_mode_switcher(self):
-            """The row of buttons that picks what to record."""
-            row = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
-            row.set_homogeneous(True)
-            self.mode_buttons = {}
-            first = None
-            for mode, title, icon in MODES:
-                content = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 6)
-                image = self.gtk.Image.new_from_icon_name(icon)
-                image.set_pixel_size(22)
-                content.append(image)
-                content.append(self.gtk.Label(label=title))
-                button = self.gtk.ToggleButton()
-                button.set_child(content)
-                button.add_css_class("screen-recorder-mode")
-                if first is None:
-                    first = button
-                else:
-                    button.set_group(first)
-                button.connect("toggled", self.on_mode_toggled, mode)
-                self.add_cursor_effect(button)
-                self.mode_buttons[mode] = button
-                row.append(button)
-            if find_slurp() is None:
-                self.mode_buttons[MODE_REGION].set_sensitive(False)
-                self.mode_buttons[MODE_REGION].set_tooltip_text(
-                    "Install slurp to record a region"
-                )
-            return row
-
-        def build_popover(self) -> None:
-            """The popover: what to record, its one option, the audio and the start button."""
-            self.choices = self.gtk.StringList.new([ALL_OUTPUTS])
-            self.dropdown = self.make_dropdown(self.choices)
-            self.window_names = self.gtk.StringList.new([NO_WINDOWS])
-            self.window_dropdown = self.make_dropdown(self.window_names)
-            self.window_dropdown.connect("notify::selected", self.suggest_window_audio)
-            self.audio_names = self.gtk.StringList.new([NO_AUDIO])
-            self.audio_dropdown = self.make_dropdown(self.audio_names)
-            hint = self.gtk.Label(
-                label="Drag over the screen to choose the area. Esc cancels.",
-                xalign=0,
-                wrap=True,
-                max_width_chars=32,
-            )
-            hint.add_css_class("screen-recorder-hint")
-            self.options = self.gtk.Stack()
-            self.options.add_named(
-                self.make_field("Monitor", self.dropdown), MODE_SCREEN
-            )
-            self.options.add_named(
-                self.make_field("Window", self.window_dropdown), MODE_WINDOW
-            )
-            self.options.add_named(self.make_field("Area", hint), MODE_REGION)
-            self.start_button = self.gtk.Button()
-            self.start_button.add_css_class("suggested-action")
-            self.start_button.add_css_class("screen-recorder-start")
-            self.start_button.connect("clicked", self.on_start_clicked)
-            self.add_cursor_effect(self.start_button)
-            switcher = self.make_mode_switcher()
-            box = self.popover_box()
-            box.append(switcher)
-            box.append(self.options)
-            box.append(self.make_field("Audio", self.audio_dropdown))
-            box.append(self.start_button)
-            self.attach_popover(box)
-            self.mode_buttons[self.mode].set_active(True)
-            self.show_mode()
-
-        def on_mode_toggled(self, button, mode: str) -> None:
-            """Switch to the mode whose button became active."""
-            if button.get_active():
-                self.mode = mode
-                self.show_mode()
-                self.suggest_window_audio()
-
-        def suggest_window_audio(self, *_) -> None:
-            """In window mode, select the audio of the window's application if it has any."""
-            if self.mode != MODE_WINDOW:
+        def suggest_window_audio(self) -> None:
+            """For a window, choose the sound of its application if it plays any, and
+            go back to what was chosen for anything else."""
+            if self.view is None:
                 return
-            picked = self.window_dropdown.get_selected()
-            if picked >= len(self.window_choices):
-                return
-            pid = self.window_pids.get(self.window_choices[picked][1])
-            wanted = window_audio(pid, self.audio_choices)
-            for index, (_, name) in enumerate(self.audio_choices):
-                if wanted is not None and name == wanted:
-                    self.audio_dropdown.set_selected(index)
-
-        def show_mode(self) -> None:
-            """Show the option of the current mode and name the start button after it."""
-            self.options.set_visible_child_name(self.mode)
-            self.start_button.set_label(START_LABELS[self.mode])
-            no_window = self.mode == MODE_WINDOW and not self.window_choices
-            self.window_dropdown.set_sensitive(bool(self.window_choices))
-            self.start_button.set_sensitive(not no_window)
-
-        def fetch_outputs(self) -> None:
-            """Worker thread: ask jff for the monitors and the windows and the sound
-            server for the audio sources, then open the popover."""
-            try:
-                names = output_names(self.ipc.list_outputs())
-            except Exception as err:
-                self.logger.error(f"Screen recorder could not list outputs: {err}")
-                names = []
-            pids = {}
-            try:
-                listed = self.ipc.list_windows() or []
-                windows = build_window_choices(listed)
-                pids = {str(w.get("id")): w.get("pid") for w in listed}
-            except Exception as err:
-                self.logger.error(f"Screen recorder could not list windows: {err}")
-                windows = []
-            audio = self.read_audio_choices()
-            self.schedule_in_gtk_thread(self.show_popover, names, audio, windows, pids)
-
-        def show_popover(self, names, audio, windows=None, pids=None) -> None:
-            """Fill the dropdowns and open the popover (GTK thread).
-
-            The window dropdown always starts on the first window: a window is not remembered.
-            """
-            if self.recording or self.selecting:
-                return
-            self.choices.splice(0, self.choices.get_n_items(), [ALL_OUTPUTS] + names)
-            index = (
-                names.index(self.selected_output) + 1
-                if (self.selected_output in names)
-                else 0
-            )
-            self.dropdown.set_selected(index)
-            # The "no window" entry has no place here: the mode buttons say it.
-            self.window_choices = [c for c in windows or [] if c[1] is not None]
-            self.window_names.splice(
-                0,
-                self.window_names.get_n_items(),
-                [label for label, _ in self.window_choices] or [NO_WINDOWS],
-            )
-            self.window_pids = pids or {}
-            self.window_dropdown.set_selected(0)
-            self.show_mode()
-            wanted = (
-                self.selected_audio
-                if self.audio_remembered
-                else default_audio(self.audio_default, audio)
-            )
-            self.fill_audio(audio, wanted)
-            self.suggest_window_audio()
-            self.popover.popup()
-
-        def on_start_clicked(self, *_) -> None:
-            """Start recording what the current mode shows."""
-            if self.mode == MODE_REGION:
-                self.on_region_clicked()
-                return
-            self.remember_audio()
-            output = window = None
-            if self.mode == MODE_WINDOW:
-                picked = self.window_dropdown.get_selected()
-                if picked >= len(self.window_choices):
-                    return
-                window = self.window_choices[picked][1]
+            wanted = None
+            if self.view.mode == WINDOW and self.view.window:
+                wanted = window_audio(self.view.window.pid, self.audio_choices)
+            row = self.view.sounds[COMPUTER]
+            if wanted is not None:
+                if self.sound_before is None:
+                    self.sound_before = row.picked
             else:
-                chosen = self.dropdown.get_selected()
-                self.selected_output = (
-                    None if chosen == 0 else self.choices.get_string(chosen)
-                )
-                output = self.selected_output
-            self.popover.popdown()
-            self.start_recording(output, self.selected_audio, window)
+                wanted, self.sound_before = self.sound_before, None
+            if wanted is not None and wanted != row.picked:
+                row.fill(row.choices, wanted)
+                self.listen()
 
-        def remember_audio(self) -> None:
-            """Keep the audio source the dropdown shows for this and the next recording."""
-            index = self.audio_dropdown.get_selected()
-            self.selected_audio = (
-                self.audio_choices[index][1]
-                if index < len(self.audio_choices)
-                else None
-            )
-            self.audio_remembered = True
+        def chosen_audio(self) -> dict:
+            """``{row: audio choice}`` of the rows that are on."""
+            return {
+                name: row.token
+                for name, row in self.view.sounds.items()
+                if row.token is not None
+            }
 
-        def on_region_clicked(self, *_) -> None:
-            """Select a region with slurp, then record it."""
-            if self.recording or self.selecting:
+        def listen(self) -> None:
+            """The bars show the sources that are on."""
+            if self.view is not None:
+                self.meter.listen(self.chosen_audio())
+
+        def show_level(self, name: str, level: float) -> None:
+            if self.view is not None and self.popover.get_visible():
+                self.view.show_level(name, level)
+
+        def save_audio(self, chosen) -> None:
+            """Keep the sources for the next start. An application is not kept: it is
+            known by its process."""
+            computer, _ = split_choices(self.audio_choices)
+            first = computer[0][1] if computer else None
+            parts = []
+            for token in chosen.values():
+                if token == first:
+                    parts.append("desktop")
+                elif not token.startswith(APP_PREFIX):
+                    parts.append("mic" if token == "default" else token)
+            if " ".join(parts) != self.setting(["audio"]):
+                self.set_plugin_setting(["audio"], " ".join(parts))
+
+        # ---- Starting ----------------------------------------------------
+
+        def on_record(self) -> None:
+            """The red button: record what the popover shows."""
+            if self.recording or self.selecting or self.waiting:
                 return
-            self.remember_audio()
-            self.popover.popdown()
-            self.selecting = True
-            self.run_in_thread(self.pick_region)
+            view = self.view
+            audio = self.chosen_audio()
+            self.save_audio(audio)
+            if view.mode == REGION:
+                self.popover.popdown()
+                self.selecting = True
+                self.run_in_thread(self.pick_region)
+                return
+            if view.mode == WINDOW:
+                if view.window is None:
+                    return
+                title = stage.recording_title(None, view.window.name, False)
+                self.count_down(title, audio, window=view.window.id)
+                return
+            title = stage.recording_title(view.output, None, False)
+            self.count_down(title, audio, output=view.output)
 
         def pick_region(self) -> None:
             """Worker thread: run slurp and ask jff how big the selected monitor is."""
@@ -540,14 +523,60 @@ def get_plugin_class():
             self.schedule_in_gtk_thread(self.region_picked, region, error)
 
         def region_picked(self, region, error) -> None:
-            """Start recording the selection, unless it was cancelled (GTK thread)."""
+            """Record the selection, unless it was cancelled (GTK thread)."""
             self.selecting = False
             if self.popover is None:
                 return
             if error:
                 self.notify_send("Screen recorder", error, "dialog-error")
             elif region is not None:
-                self.start_recording(region.output, self.selected_audio, region=region)
+                title = stage.recording_title(None, None, True)
+                self.count_down(
+                    title, self.chosen_audio(), output=region.output, region=region
+                )
+
+        def count_down(self, title, audio, **what) -> None:
+            """Show the seconds that are left, then start."""
+            self.waiting = (title, audio, what)
+            seconds = self.view.options.countdown
+            if seconds > 0:
+                self.view.show_countdown(seconds)
+                self.popover.popup()
+                self.waiting_timer = self.glib.timeout_add_seconds(
+                    1, self.on_second, seconds - 1
+                )
+                return
+            self.close_and_start()
+
+        def on_second(self, left: int) -> bool:
+            """Timer (GTK thread): one second of the countdown is over."""
+            if left > 0:
+                self.view.show_countdown(left)
+                self.waiting_timer = self.glib.timeout_add_seconds(
+                    1, self.on_second, left - 1
+                )
+            else:
+                self.close_and_start()
+            return False
+
+        def close_and_start(self) -> None:
+            self.popover.popdown()
+            self.waiting_timer = self.glib.timeout_add(CLOSE_MS, self.start_waiting)
+
+        def start_waiting(self) -> bool:
+            """Timer (GTK thread): the popover is gone, record."""
+            (title, audio, what), self.waiting = self.waiting, None
+            self.waiting_timer = 0
+            self.start_recording(title, audio, **what)
+            return False
+
+        def cancel_countdown(self) -> None:
+            if self.waiting_timer:
+                self.glib.source_remove(self.waiting_timer)
+                self.waiting_timer = 0
+            self.waiting = None
+            if self.popover is not None:
+                self.popover.popdown()
 
         def videos_dir(self) -> str:
             """The user's Videos folder, the home folder when there is none."""
@@ -555,6 +584,11 @@ def get_plugin_class():
                 self.glib.UserDirectory.DIRECTORY_VIDEOS
             )
             return path or os.path.expanduser("~")
+
+        def folder(self) -> str:
+            """Where the recordings go."""
+            chosen = self.setting(["output_dir"])
+            return os.path.expanduser(chosen) if chosen else self.videos_dir()
 
         def read_settings(
             self, output=None, audio=None, window=None
@@ -572,17 +606,15 @@ def get_plugin_class():
             Raises:
                 RecorderError: The helper is gone or a setting is not usable.
             """
-            out_dir = self.setting(["output_dir"])
             fps = self.setting(["fps"])
             crf = self.setting(["crf"])
             cursor = self.setting(["cursor"])
             linear = self.setting(["linear"])
             codec = self.setting(["codec"])
-            self.audio_default = self.setting(["audio"])
             encoder = usable_helper()
             if encoder is None:
                 raise RecorderError("jff-desktop-encode is not installed")
-            folder = os.path.expanduser(out_dir) if out_dir else self.videos_dir()
+            folder = self.folder()
             try:
                 os.makedirs(folder, exist_ok=True)
             except OSError as err:
@@ -600,52 +632,51 @@ def get_plugin_class():
                 window,
             )
 
-        def on_clicked(self, *_):
-            """Ask the running recording to stop, or open the popover to start one or to build the encoder."""
-            if self.needs_build:
-                self.popover.popup()
-                return
-            if self.selecting:
-                return
-            if self.recording:
-                self.btn.set_sensitive(False)
-                self.stop_event.set()
-                return
-            self.run_in_thread(self.fetch_outputs)
-
-        def start_recording(self, output, audio=None, window=None, region=None) -> None:
+        def start_recording(
+            self, title, audio, output=None, window=None, region=None
+        ) -> None:
             """Start a recording of one monitor, or of every monitor when None.
 
-            The sound of ``audio`` goes into the file too, when it is not None.
+            The sound of every choice in ``audio`` goes into the file too, as one track.
             With a ``window`` id that window is recorded instead of the monitors.
             With a ``region`` only that part of the monitor ``output`` is recorded.
             """
             try:
-                settings = self.read_settings(output, audio, window)
+                settings = self.read_settings(output, None, window)
             except RecorderError as err:
                 self.notify_send("Screen recorder", str(err), "dialog-error")
                 return
             self.stop_event = threading.Event()
+            self.pause_event = threading.Event()
             self.recording = True
-            self.btn.set_icon_name(ICON_RECORDING)
-            self.btn.set_tooltip_text(TIP_RECORDING)
+            self.discarding = False
+            self.set_icon(ICON_RECORDING)
             self.btn.add_css_class("recording")
-            self.run_in_thread(self.record, settings, self.stop_event, region)
+            # The way to stop it has to be there, also for a hidden icon.
+            self.plugin_loader.tray.set_needed(PLUGIN_ID, True)
+            self.view.show_recording(title, settings.fps, list(audio))
+            self.on_progress()
+            self.progress_timer = self.glib.timeout_add(PROGRESS_MS, self.on_progress)
+            self.run_in_thread(
+                self.record, settings, list(audio.values()), self.stop_event, region
+            )
 
-        def record(self, settings: RecordingSettings, stop_event, region=None) -> None:
+        def set_icon(self, name: str) -> None:
+            self.btn.set_icon_name(name)
+
+        # ---- Recording ---------------------------------------------------
+
+        def record(self, settings: RecordingSettings, audio, stop_event, region) -> None:
             """Worker thread: record until stopped, then report on the GTK thread."""
             files = []
             error = None
             try:
-                if settings.audio and settings.audio.startswith(APP_PREFIX):
-                    with AppCapture(settings.audio, self.logger) as source:
-                        recorder = DesktopRecorder(
-                            replace(settings, audio=source), self.logger, region
-                        )
-                        files = recorder.run(stop_event)
+                if len(audio) > 1 or (audio and audio[0].startswith(APP_PREFIX)):
+                    with AppCapture(audio, self.logger) as source:
+                        files = self.run_recorder(settings, source, stop_event, region)
                 else:
-                    recorder = DesktopRecorder(settings, self.logger, region)
-                    files = recorder.run(stop_event)
+                    source = audio[0] if audio else None
+                    files = self.run_recorder(settings, source, stop_event, region)
             except RecorderError as err:
                 error = str(err)
             except Exception as err:
@@ -653,15 +684,70 @@ def get_plugin_class():
                 error = str(err)
             self.schedule_in_gtk_thread(self.finished, files, error)
 
+        def run_recorder(self, settings, source, stop_event, region):
+            settings = replace(settings, audio=source)
+            self.recorder = DesktopRecorder(settings, self.logger, region)
+            return self.recorder.run(stop_event, self.pause_event)
+
+        def on_progress(self) -> bool:
+            """Timer (GTK thread): the time, the size and the space that is left."""
+            if not self.recording or self.view is None:
+                self.progress_timer = 0
+                return False
+            seconds = size = 0
+            free = None
+            if self.recorder is not None:
+                seconds = self.recorder.position()
+                for path in list(self.recorder.files):
+                    try:
+                        size += os.path.getsize(path)
+                    except OSError:
+                        pass
+            try:
+                free = shutil.disk_usage(self.folder()).free
+            except OSError:
+                pass
+            paused = self.pause_event.is_set()
+            self.view.show_progress(seconds, size, free, paused)
+            state = "Paused at" if paused else "Recording"
+            self.btn.set_tooltip_text(
+                f"{state} {stage.time_text(seconds)}. Middle click stops it"
+            )
+            return True
+
+        def toggle_pause(self) -> None:
+            if not self.recording:
+                return
+            if self.pause_event.is_set():
+                self.pause_event.clear()
+                self.set_icon(ICON_RECORDING)
+            else:
+                self.pause_event.set()
+                self.set_icon(ICON_PAUSED)
+            self.view.keep_recording()
+            self.on_progress()
+
+        def stop(self) -> None:
+            """Ask the running recording to end. ``finished`` follows."""
+            if not self.recording or self.stop_event.is_set():
+                return
+            self.view.set_busy(True)
+            self.stop_event.set()
+
         def finished(self, files, error) -> None:
             """Back to the idle button and tell the user how it went (GTK thread)."""
             self.recording = False
             self.stop_event = None
-            self.btn.set_sensitive(True)
-            self.btn.set_icon_name(ICON_IDLE)
+            self.recorder = None
+            self.set_icon(ICON_IDLE)
             self.btn.set_tooltip_text(TIP_IDLE)
             self.btn.remove_css_class("recording")
-            if error:
+            self.plugin_loader.tray.set_needed(PLUGIN_ID, False)
+            if self.popover is not None:
+                self.popover.popdown()
+            if self.discarding:
+                self.delete(files)
+            elif error:
                 self.notify_send("Recording failed", error, "dialog-error")
             elif files:
                 self.notify_saved(files)
@@ -670,6 +756,15 @@ def get_plugin_class():
                 self.notify_send(
                     "Screen recorder", "Nothing was recorded.", "dialog-warning"
                 )
+
+        def delete(self, files) -> None:
+            """Remove the files of a recording the user discarded."""
+            for path in files:
+                try:
+                    os.unlink(path)
+                    self.logger.info(f"Screen recorder: discarded {path}")
+                except OSError as err:
+                    self.logger.error(f"Screen recorder: can't delete {path}: {err}")
 
         def notify_saved(self, files) -> None:
             """Say where the recording is; clicking the notification opens the folder."""
@@ -683,9 +778,12 @@ def get_plugin_class():
         def on_disable(self) -> None:
             """Stop a running recording so its file is closed properly."""
             self.saved.close()
+            self.meter.stop()
+            self.cancel_countdown()
             if self.popover is not None:
                 self.popover.unparent()
                 self.popover = None
+            self.view = None
             if self.stop_event is not None:
                 self.stop_event.set()
 

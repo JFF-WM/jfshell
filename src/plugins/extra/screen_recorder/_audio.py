@@ -57,6 +57,35 @@ def build_audio_choices(
     return choices
 
 
+def split_choices(choices: List[Choice]) -> Tuple[List[Choice], List[Choice]]:
+    """What the computer plays, and the microphones.
+
+    Args:
+        choices: What ``build_audio_choices`` gave, then the applications.
+
+    Returns:
+        Two lists without "no audio", with the prefixes of the labels taken off.
+    """
+    computer: List[Choice] = []
+    microphones: List[Choice] = []
+    for label, name in choices:
+        if name is None:
+            continue
+        if label == DESKTOP_AUDIO:
+            computer.append(("Everything you hear", name))
+        elif label == MICROPHONE:
+            microphones.append(("Default microphone", name))
+        elif label.startswith("Input: "):
+            microphones.append((label.removeprefix("Input: "), name))
+        elif label.startswith("Output: "):
+            # The default output is listed twice, once as "everything".
+            if name not in [known for _, known in computer]:
+                computer.append((label.removeprefix("Output: "), name))
+        else:
+            computer.append((label.removeprefix("App: "), name))
+    return computer, microphones
+
+
 def default_audio(setting: object, choices: List[Choice]) -> Optional[str]:
     """The source a configuration value stands for.
 

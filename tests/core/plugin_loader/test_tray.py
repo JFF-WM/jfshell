@@ -68,3 +68,15 @@ def test_a_plugin_with_nothing_to_show():
     button.set_visible(False)
     assert icons.is_waiting(NETWORK)
     assert icons.is_shown(NETWORK)
+
+
+def test_a_hidden_icon_that_is_needed():
+    icons, settings, _, _ = tray(hide_in_systray=True)
+    slot = icons.slots[NETWORK]
+    icons.set_needed(NETWORK, True)
+    assert slot.get_visible()
+    assert not icons.is_shown(NETWORK)
+    assert settings[(NETWORK, "hide_in_systray")] is True
+    icons.set_needed(NETWORK, False)
+    assert not slot.get_visible()
+    icons.set_needed("not.in.the.tray", True)
