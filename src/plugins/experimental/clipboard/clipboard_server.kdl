@@ -7,5 +7,20 @@ org.jfshell.plugin.clipboard_server {
             default 100
             hint "The maximum number of non-pinned clipboard items to store in the database. When the limit is reached, the oldest non-pinned item is deleted."
         }
+        "server/password_seconds" {
+            type "int"
+            default 60
+            hint "How long a copied password stays in the history, in seconds. It is never written to disk. 0 stores passwords like any other text."
+        }
+        "server/read_pictures" {
+            type "bool"
+            default true
+            hint "Read the words in copied pictures, to search and copy them. Needs tesseract."
+        }
+        "server/picture_languages" {
+            type "string"
+            default ""
+            hint "Languages of the words in pictures, as tesseract names them (por+eng). Empty: the system's language and English."
+        }
     }
 }

@@ -678,6 +678,11 @@ class IPC:
         return bool(r.get("ok"))
 
     @handle_ipc_error
+    def type_key(self, key: str) -> bool:
+        """Press and release a key (``ctrl+v``) in the window with the keyboard."""
+        return bool(jff_msg(f"type-key {key}").get("ok"))
+
+    @handle_ipc_error
     def get_output(self, output_id):
         for o in self.list_outputs() or []:
             if o["id"] == output_id or o["name"] == output_id:

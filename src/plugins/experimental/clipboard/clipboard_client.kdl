@@ -13,6 +13,16 @@ org.jfshell.plugin.clipboard {
                 default 560
                 hint "The height (in pixels) of the clipboard dialog."
             }
+            paste_directly {
+                type "bool"
+                default true
+                hint "Paste into the app you were in. Off: only copy, and paste it yourself."
+            }
+            terminals {
+                type "string"
+                default ""
+                hint "App ids of more terminals, which paste with Ctrl+Shift+V. The usual ones are known."
+            }
             row_thumbnail_size {
                 type "int"
                 default 40

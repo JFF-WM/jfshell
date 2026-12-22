@@ -7,9 +7,9 @@ def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.clipboard_server",
         "name": "Clipboard Server",
-        "version": "1.1.0",
+        "version": "2.0.0",
         "enabled": True,
-        "description": "Native GDK clipboard server with automatic asset management.",
+        "description": "Records what is copied: texts, files and pictures, with the app they come from. Passwords stay in memory for a minute.",
     }
 
 
@@ -31,36 +31,57 @@ def verify_db(panel_instance):
             )
         """)
 
-        # Column migration check
-        cursor = conn.cursor()
-        for col, col_type in [
+        known = {row[1] for row in conn.execute("PRAGMA table_info(clipboard_items)")}
+        for column, kind in (
             ("label", "TEXT DEFAULT NULL"),
             ("is_pinned", "INTEGER DEFAULT 0"),
             ("thumbnail", "TEXT DEFAULT NULL"),
             ("content_hash", "TEXT DEFAULT NULL"),
-        ]:
-            try:
-                cursor.execute(f"SELECT {col} FROM clipboard_items LIMIT 1")
-            except sqlite3.OperationalError:
-                conn.execute(f"ALTER TABLE clipboard_items ADD COLUMN {col} {col_type}")
+            # The app it was copied in
+            ("app", "TEXT DEFAULT NULL"),
+            # The words in a picture; NULL until it was read
+            ("words", "TEXT DEFAULT NULL"),
+            # The user said that it is no password
+            ("plain", "INTEGER DEFAULT 0"),
+        ):
+            if column not in known:
+                conn.execute(f"ALTER TABLE clipboard_items ADD COLUMN {column} {kind}")
         conn.commit()
 
 
 def get_plugin_class():
-    import os
-    import time
+    import asyncio
     import hashlib
-    from gi.repository import Gdk, GdkPixbuf
-    from urllib.parse import unquote, urlparse
+    import time
     from pathlib import Path
+    from urllib.parse import unquote, urlsplit
+
+    from gi.repository import Gdk, GdkPixbuf, GLib
 
     from src.plugins.core._base import BasePlugin
+    from . import _ocr, _watcher
+    from ._clipboard_helpers import Clip, file_paths, kind_of, looks_secret
+
+    THUMBNAIL_SIDE = 250
+    READ_DELAY = 20
+    # Set by password managers (KeePassXC and others) on what they copy
+    SECRET_MARK = "x-kde-passwordManagerHint"
 
     class AsyncClipboardServer(BasePlugin):
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
-            self.last_clipboard_content = ""
             self._self_copy = None
+            # While on, nothing that is copied is recorded.
+            self.private = False
+            # Called in the loop's thread after the history changed
+            self.on_change = None
+            # Passwords, never written to disk: {negative id: Clip}
+            self._secrets = {}
+            self._last_secret = 0
+            self._reading = None
+            self._watcher = None
+            # When the panel itself copied something
+            self._own_copy = 0.0
             self.db_path = self.path_handler.get_data_path(
                 "db/clipboard/clipboard_server.db"
             )
@@ -69,25 +90,68 @@ def get_plugin_class():
 
         def on_start(self):
             self.max_items = self.setting("server/max_items")
+            self.secret_seconds = self.setting("server/password_seconds")
             verify_db(self._panel_instance)
 
         async def start(self):
             self.on_start()
+            self._reading = asyncio.Lock()
+            self.schedule_in_gtk_thread(self._listen)
+            # The panel has enough to do while it starts.
+            await asyncio.sleep(READ_DELAY)
+            await self.read_pictures()
+
+        def _listen(self):
             display = Gdk.Display.get_default()
             if display:
                 self.clipboard = display.get_clipboard()
                 self.clipboard.connect("changed", self._on_clipboard_changed)
+            if _watcher.available():
+                self._watcher = _watcher.Watcher(self._on_copy, self.logger)
+                self._watcher.start()
+            else:
+                self.logger.warning(
+                    "Clipboard: without wl-paste (wl-clipboard) copies are missed "
+                    "while the panel does not have the keyboard."
+                )
+
+        def on_disable(self):
+            if self._watcher is not None:
+                self._watcher.stop()
+                self._watcher = None
+
+        def _changed(self):
+            if self.on_change is not None:
+                self.on_change()
+
+        # What is copied
 
         def mark_self_copy(self, content, window=1.5):
-            """Tell the server that the next clipboard change is the client copying
-            history item ``content``, so it is not captured again as a new item."""
+            """Tell the server that the client is copying history item ``content``,
+            so it is not captured again as a new item."""
             self._self_copy = (content, time.monotonic() + window)
 
-        def _self_copy_origin(self):
-            if self._self_copy and time.monotonic() < self._self_copy[1]:
-                return self._self_copy[0]
-            self._self_copy = None
-            return None
+        def _is_self_copy(self, content):
+            """Files and pictures come back in another form than they are stored."""
+            if self._self_copy is None:
+                return False
+            marked, until = self._self_copy
+            if time.monotonic() > until:
+                self._self_copy = None
+                return False
+            same = content.strip() == marked.strip() or (
+                bool(file_paths(marked)) and bool(file_paths(content))
+            )
+            if same:
+                self._self_copy = None
+                if content != marked:
+                    self._cleanup_files(content, None)
+                self.run_in_async_task(self.touch_item(marked))
+            return same
+
+        def _record(self, content, app):
+            if content.strip() and not self._is_self_copy(content):
+                self.run_in_async_task(self.add_item(content.strip(), app))
 
         async def touch_item(self, content):
             """Move an existing item to the top of the history."""
@@ -98,134 +162,290 @@ def get_plugin_class():
                 )
                 await db.commit()
 
+        def _source_app(self):
+            """The app that has the keyboard, which is the one that copied."""
+            if time.monotonic() - self._own_copy < 0.5:
+                return "org.jfshell"
+            window = self.ipc.get_focused_window()
+            app = window.get("app_id") if window else None
+            return app if app and app != "nil" else ""
+
+        def _on_copy(self, first):
+            """Something was copied. In the watcher's thread."""
+            app = "" if first else self._source_app()
+            offered = _watcher.offered_types()
+            if self.private or SECRET_MARK in offered:
+                return
+            kind = _watcher.best_type(offered)
+            data = _watcher.read(kind) if kind else b""
+            if not data:
+                return
+            if kind.startswith("image/"):
+                path = self._new_picture_path()
+                if kind == "image/png":
+                    Path(path).write_bytes(data)
+                else:
+                    Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)).save_to_png(path)
+                self._record(f"file://{path}", app)
+                return
+            text = data.decode("utf-8", "replace")
+            if kind == _watcher.FILES_TYPE:
+                lines = [line.strip() for line in text.splitlines()]
+                text = "\n".join(x for x in lines if x and not x.startswith("#"))
+            self._record(text, app)
+
+        def _new_picture_path(self):
+            return os.path.join(self.assets_path, f"clip_{time.time_ns()}.png")
+
         def _on_clipboard_changed(self, clipboard):
-            origin = self._self_copy_origin()
-            if origin is not None:
-                self.run_in_async_task(self.touch_item(origin))
+            """GTK's own news. Only read when there is no wl-paste."""
+            if clipboard.is_local():
+                self._own_copy = time.monotonic()
+            if self._watcher is not None:
                 return
             formats = clipboard.get_formats()
+            if self.private or formats.contain_mime_type(SECRET_MARK):
+                return
+            app = self._source_app()
             if formats.contain_gtype(Gdk.Texture.__gtype__):
-                clipboard.read_texture_async(None, self._on_image_read_ready)
+                clipboard.read_texture_async(None, self._on_image_read_ready, app)
+            elif formats.contain_gtype(Gdk.FileList.__gtype__):
+                clipboard.read_value_async(
+                    Gdk.FileList.__gtype__, 0, None, self._on_files_read_ready, app
+                )
             elif formats.contain_gtype(str):
-                clipboard.read_text_async(None, self._on_text_read_ready)
+                clipboard.read_text_async(None, self._on_text_read_ready, app)
 
-        def _on_text_read_ready(self, clipboard, result):
-            text = clipboard.read_text_finish(result)
-            if text and text.strip():
-                self.run_in_async_task(self.add_item(text.strip()))
+        def _on_text_read_ready(self, clipboard, result, app):
+            try:
+                self._record(clipboard.read_text_finish(result) or "", app)
+            except Exception as e:
+                self.logger.error(f"Clipboard: Failed to read text: {e}")
 
-        def _on_image_read_ready(self, clipboard, result):
+        def _on_files_read_ready(self, clipboard, result, app):
+            try:
+                files = clipboard.read_value_finish(result).get_files()
+                self._record("\n".join(file.get_uri() for file in files), app)
+            except Exception as e:
+                self.logger.error(f"Clipboard: Failed to read files: {e}")
+
+        def _on_image_read_ready(self, clipboard, result, app):
             try:
                 texture = clipboard.read_texture_finish(result)
                 if texture:
-                    import time
-
-                    filename = f"clip_{int(time.time())}.png"
-                    file_path = os.path.join(self.assets_path, filename)
-                    texture.save_to_png(file_path)
-                    self.run_in_async_task(self.add_item(f"file://{file_path}"))
+                    path = self._new_picture_path()
+                    texture.save_to_png(path)
+                    self._record(f"file://{path}", app)
             except Exception as e:
                 self.logger.error(f"Clipboard: Failed to read image texture: {e}")
 
-        async def add_item(self, content):
-            """
-            Async database insertion with SHA256 de-duplication.
-            """
-            if content == self.last_clipboard_content:
-                return
+        async def add_item(self, content, app=""):
+            """Records a copy. One that is there already moves to the top."""
+            paths = file_paths(content)
+            if self.secret_seconds > 0 and not paths and looks_secret(content):
+                if not await self._is_stored(content):
+                    await self._add_secret(content, app)
+                    return
 
-            content_hash = None
-            real_path = None
-
-            # Generate hash for comparison
-            if content.startswith("file://"):
-                real_path = unquote(urlparse(content).path)
-                if os.path.exists(real_path):
-                    with open(real_path, "rb") as f:
-                        content_hash = hashlib.sha256(f.read()).hexdigest()
+            own = len(paths) == 1 and self._is_ours(paths[0])
+            if own:
+                digest = hashlib.sha256(Path(paths[0]).read_bytes()).hexdigest()
             else:
-                content_hash = hashlib.sha256(content.encode()).hexdigest()
+                digest = hashlib.sha256(content.encode("utf-8", "replace")).hexdigest()
 
             async with self.aiosqlite.connect(self.db_path) as db:
-                # Check for existing hash
                 cursor = await db.execute(
                     "SELECT id, content FROM clipboard_items WHERE content_hash = ? LIMIT 1",
-                    (content_hash,),
+                    (digest,),
                 )
-                exists = await cursor.fetchone()
-
-                if exists:
-                    # Update timestamp of the existing record
+                found = await cursor.fetchone()
+                if found:
+                    # The app stays: jff offers a copy again when its app closes,
+                    # and another one has the keyboard by then.
                     await db.execute(
-                        "UPDATE clipboard_items SET timestamp = CURRENT_TIMESTAMP WHERE id = ?",
-                        (exists[0],),
+                        "UPDATE clipboard_items SET timestamp = CURRENT_TIMESTAMP, "
+                        "app = COALESCE(NULLIF(app, ''), ?) WHERE id = ?",
+                        (app, found[0]),
                     )
-                    # If this was a new temporary asset file, delete it to save space
-                    if (
-                        real_path
-                        and content != exists[1]
-                        and content.startswith(f"file://{self.assets_path}")
-                    ):
-                        self._cleanup_file(content)
+                    if own and content != found[1]:
+                        self._cleanup_files(content, None)
                 else:
-                    # New unique item
-                    cursor = await db.execute("SELECT COUNT(*) FROM clipboard_items")
-                    if (res := await cursor.fetchone()) and res[0] >= self.max_items:
-                        oldest = await db.execute(
-                            "SELECT content FROM clipboard_items WHERE is_pinned = 0 ORDER BY timestamp ASC LIMIT 1"
-                        )
-                        if item := await oldest.fetchone():
-                            self._cleanup_file(item[0])
-                        await db.execute(
-                            "DELETE FROM clipboard_items WHERE id = (SELECT id FROM clipboard_items WHERE is_pinned = 0 ORDER BY timestamp ASC LIMIT 1)"
-                        )
-
-                    thumb_path = self._process_image_content(content)
+                    image = kind_of(content, paths) == "image"
+                    thumbnail = self._make_thumbnail(paths[0], digest) if image else None
                     await db.execute(
-                        "INSERT INTO clipboard_items (content, thumbnail, content_hash) VALUES (?, ?, ?)",
-                        (content, thumb_path, content_hash),
+                        "INSERT INTO clipboard_items "
+                        "(content, thumbnail, content_hash, app) VALUES (?, ?, ?, ?)",
+                        (content, thumbnail, digest, app),
                     )
-
+                    await self._drop_oldest(db)
                 await db.commit()
-                self.last_clipboard_content = content
+            self._changed()
+            if own and not found:
+                await self.read_pictures()
 
-        def _cleanup_file(self, content_path):
-            if not content_path.startswith("file://"):
-                return
-            try:
-                raw_path = Path(unquote(urlparse(content_path).path))
-                thumb_path = Path(f"{raw_path}.thumb")
-                if raw_path.exists():
-                    raw_path.unlink()
-                if thumb_path.exists():
-                    thumb_path.unlink()
-            except Exception as e:
-                self.logger.error(f"Asset cleanup failed: {e}")
+        async def _drop_oldest(self, db):
+            """Pinned items stay, and take no room from the others."""
+            cursor = await db.execute(
+                "SELECT id, content, thumbnail FROM clipboard_items WHERE is_pinned = 0 "
+                "ORDER BY timestamp DESC, id DESC LIMIT -1 OFFSET ?",
+                (max(1, self.max_items),),
+            )
+            for item_id, content, thumbnail in await cursor.fetchall():
+                await db.execute("DELETE FROM clipboard_items WHERE id = ?", (item_id,))
+                self._cleanup_files(content, thumbnail)
 
-        def _process_image_content(self, content: str) -> str | None:
-            if not content.startswith("file://"):
-                return None
-            real_path = unquote(urlparse(content).path)
-            thumb_path = f"{real_path}.thumb"
-            if not os.path.exists(thumb_path):
-                try:
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                        real_path, 250, 250, True
+        # Passwords
+
+        async def _is_stored(self, content):
+            async with self.aiosqlite.connect(self.db_path) as db:
+                cursor = await db.execute(
+                    "SELECT 1 FROM clipboard_items WHERE content = ? LIMIT 1", (content,)
+                )
+                return await cursor.fetchone() is not None
+
+        async def _add_secret(self, content, app):
+            for item_id, clip in list(self._secrets.items()):
+                if clip.content == content:
+                    del self._secrets[item_id]
+            self._last_secret -= 1
+            now = time.time()
+            clip = Clip(
+                self._last_secret,
+                content,
+                time=now,
+                app=app,
+                expires=now + self.secret_seconds,
+            )
+            self._secrets[clip.id] = clip
+            self._changed()
+            await asyncio.sleep(self.secret_seconds)
+            if self._secrets.pop(clip.id, None) is not None:
+                self._changed()
+
+        async def keep_secret(self, item_id):
+            """It is no password: record it like everything else. Returns its id."""
+            clip = self._secrets.pop(item_id, None)
+            async with self.aiosqlite.connect(self.db_path) as db:
+                if clip is None:
+                    await db.execute(
+                        "UPDATE clipboard_items SET plain = 1 WHERE id = ?", (item_id,)
                     )
-                    pixbuf.savev(thumb_path, "png", [], [])
-                except:
-                    return None
-            return thumb_path
+                else:
+                    digest = hashlib.sha256(clip.content.encode()).hexdigest()
+                    cursor = await db.execute(
+                        "INSERT INTO clipboard_items (content, content_hash, app, plain) "
+                        "VALUES (?, ?, ?, 1)",
+                        (clip.content, digest, clip.app),
+                    )
+                    item_id = cursor.lastrowid
+                await db.commit()
+            return item_id
 
-        async def get_items(self, limit=100):
+        # Files
+
+        def _is_ours(self, path):
+            """Saved here from the clipboard, not a file of the user's."""
+            return Path(path).resolve().parent == Path(self.assets_path).resolve()
+
+        def _cleanup_files(self, content, thumbnail):
+            """Removes the picture and thumbnail of an item. A file that the user
+            copied is only named by the item and stays."""
+            gone = []
+            if content.startswith("file://") and "\n" not in content:
+                path = unquote(urlsplit(content).path)
+                if self._is_ours(path):
+                    gone.append(path)
+                # Thumbnails were once made next to the picture.
+                if thumbnail == f"{path}.thumb":
+                    gone.append(thumbnail)
+            if thumbnail and self._is_ours(thumbnail):
+                gone.append(thumbnail)
+            for path in gone:
+                try:
+                    Path(path).unlink(missing_ok=True)
+                except OSError as e:
+                    self.logger.error(f"Clipboard: could not remove {path}: {e}")
+
+        def _make_thumbnail(self, path, digest):
+            thumbnail = os.path.join(self.assets_path, f"{digest}.thumb")
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                    path, THUMBNAIL_SIDE, THUMBNAIL_SIDE, True
+                )
+                pixbuf.savev(thumbnail, "png", [], [])
+            except Exception as e:
+                self.logger.warning(f"Clipboard: no thumbnail for {path}: {e}")
+                return None
+            return thumbnail
+
+        # Words in pictures
+
+        async def read_pictures(self):
+            """Reads the pictures that were not read yet, one at a time."""
+            if not self.setting("server/read_pictures") or not _ocr.available():
+                return
+            async with self._reading:
+                while True:
+                    async with self.aiosqlite.connect(self.db_path) as db:
+                        cursor = await db.execute(
+                            "SELECT id, content FROM clipboard_items "
+                            "WHERE thumbnail IS NOT NULL AND words IS NULL "
+                            "ORDER BY timestamp DESC LIMIT 1"
+                        )
+                        found = await cursor.fetchone()
+                    if not found:
+                        return
+                    words = ""
+                    paths = file_paths(found[1])
+                    if paths:
+                        try:
+                            words = await asyncio.get_running_loop().run_in_executor(
+                                None,
+                                _ocr.read_words,
+                                paths[0],
+                                self.setting("server/picture_languages"),
+                            )
+                        except Exception as e:
+                            self.logger.warning(f"Clipboard: picture not read: {e}")
+                    async with self.aiosqlite.connect(self.db_path) as db:
+                        await db.execute(
+                            "UPDATE clipboard_items SET words = ? WHERE id = ?",
+                            (words, found[0]),
+                        )
+                        await db.commit()
+                    if words:
+                        self._changed()
+
+        # The history
+
+        async def get_items(self):
             async with self.aiosqlite.connect(self.db_path) as db:
                 cursor = await db.execute(
                     "SELECT id, content, label, is_pinned, thumbnail, "
-                    "CAST(strftime('%s', timestamp) AS INTEGER) "
-                    "FROM clipboard_items ORDER BY is_pinned DESC, timestamp DESC LIMIT ?",
-                    (limit,),
+                    "CAST(strftime('%s', timestamp) AS INTEGER), app, words, plain "
+                    "FROM clipboard_items ORDER BY is_pinned DESC, timestamp DESC, id DESC"
                 )
-                return await cursor.fetchall()
+                rows = await cursor.fetchall()
+            clips = [
+                Clip(
+                    id=row[0],
+                    content=row[1],
+                    label=row[2],
+                    pinned=bool(row[3]),
+                    thumbnail=row[4],
+                    time=row[5],
+                    app=row[6] or "",
+                    words=row[7] or "",
+                    plain=bool(row[8]),
+                )
+                for row in rows
+            ]
+            pinned = [clip for clip in clips if clip.pinned]
+            others = [clip for clip in clips if not clip.pinned]
+            others += list(self._secrets.values())
+            # Stable: items of the same second keep the order of the query.
+            others.sort(key=lambda clip: int(clip.time or 0), reverse=True)
+            return pinned + others
 
         async def update_label(self, item_id, label):
             async with self.aiosqlite.connect(self.db_path) as db:
@@ -239,27 +459,35 @@ def get_plugin_class():
             async with self.aiosqlite.connect(self.db_path) as db:
                 await db.execute(
                     "UPDATE clipboard_items SET is_pinned = ? WHERE id = ?",
-                    (status, item_id),
+                    (1 if status else 0, item_id),
                 )
                 await db.commit()
 
         async def clear_all(self):
-            async with self.aiosqlite.connect(self.db_path) as db:
-                cursor = await db.execute("SELECT content FROM clipboard_items")
-                items = await cursor.fetchall()
-                for item in items:
-                    self._cleanup_file(item[0])
-                await db.execute("DELETE FROM clipboard_items")
-                await db.commit()
-
-        async def delete_item(self, item_id):
+            """Forgets everything that isn't pinned."""
+            self._secrets.clear()
             async with self.aiosqlite.connect(self.db_path) as db:
                 cursor = await db.execute(
-                    "SELECT content FROM clipboard_items WHERE id = ?", (item_id,)
+                    "SELECT content, thumbnail FROM clipboard_items WHERE is_pinned = 0"
                 )
-                if item := await cursor.fetchone():
-                    self._cleanup_file(item[0])
+                items = await cursor.fetchall()
+                await db.execute("DELETE FROM clipboard_items WHERE is_pinned = 0")
+                await db.commit()
+            for content, thumbnail in items:
+                self._cleanup_files(content, thumbnail)
+
+        async def delete_item(self, item_id):
+            if self._secrets.pop(item_id, None) is not None:
+                return
+            async with self.aiosqlite.connect(self.db_path) as db:
+                cursor = await db.execute(
+                    "SELECT content, thumbnail FROM clipboard_items WHERE id = ?",
+                    (item_id,),
+                )
+                item = await cursor.fetchone()
                 await db.execute("DELETE FROM clipboard_items WHERE id = ?", (item_id,))
                 await db.commit()
+            if item:
+                self._cleanup_files(*item)
 
     return AsyncClipboardServer
