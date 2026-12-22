@@ -1,6 +1,7 @@
 def get_logic_class():
     from gi.repository import Gtk, Adw
     from typing import Dict, Any, List
+    from . import _schemas
     from . import _values as values
 
     class ControlCenterLogic:
@@ -14,6 +15,14 @@ def get_logic_class():
             p.category_rows = {}
             p.ui_key_to_plugin_id_map = {}
             p.search_index = {}
+            p.shown = {}
+            p.schemas = p.load_schemas()
+            p.hints = _schemas.hint_tree(p.default_config, p.schemas)
+            p.declared = {
+                (plugin_id, *path): setting
+                for plugin_id, schema in p.schemas.items()
+                for path, setting in schema.settings.items()
+            }
             p.dirty.clear()
             p.banner.set_revealed(False)
 
@@ -24,7 +33,7 @@ def get_logic_class():
 
             if not p.config:
                 status = Adw.StatusPage(
-                    icon_name="dialog-warning-symbolic",
+                    icon_name="tabler-adjustments-symbolic",
                     title="No Configuration Found",
                     description="Make sure config.kdl exists and is valid.",
                 )
@@ -40,19 +49,24 @@ def get_logic_class():
                 "appearance theme style look gtk icon jfshell css",
             )
 
-            for full_config_key in sorted(p.config.keys()):
+            # Plugins with a .kdl file are listed even with nothing in config.kdl
+            for full_config_key in sorted(set(p.config) | set(p.schemas)):
                 if full_config_key.startswith("org.jfshell.plugin."):
                     ui_key = full_config_key.split(".")[-1]
                 else:
                     ui_key = full_config_key
                 if ui_key == values.THEME_KEY:
                     continue
-                data = p.config[full_config_key]
+                data = p.config.get(full_config_key, {})
+                schema = p.schemas.get(full_config_key)
+                if schema:
+                    data = _schemas.page_data(data, schema)
+                p.shown[ui_key] = data
                 p.ui_key_to_plugin_id_map[ui_key] = full_config_key
                 blob = values.build_search_blob(
                     values.category_title(ui_key),
                     data,
-                    lambda *keys: p.helper._get_hint_for_path(p.default_config, *keys),
+                    lambda *keys: p.helper._get_hint_for_path(p.hints, *keys),
                     [full_config_key],
                 )
                 self._add_category(
@@ -93,11 +107,11 @@ def get_logic_class():
         ) -> Adw.PreferencesPage:
             """The page of one plugin: status, its settings, custom fields and reset."""
             p = self.p
-            full_config_key = p.helper._generate_plugin_map(p.default_config).get(
+            full_config_key = p.ui_key_to_plugin_id_map.get(
                 category_name, category_name
             )
             page = Adw.PreferencesPage()
-            description = p.helper._get_hint_for_path(p.default_config, full_config_key)
+            description = p.helper._get_hint_for_path(p.hints, full_config_key)
             if description:
                 page.set_description(description)
 
@@ -141,7 +155,7 @@ def get_logic_class():
                 path: List[str] = [full_config_key, key]
                 group = Adw.PreferencesGroup(
                     title=values.pretty(key),
-                    description=p.helper._get_hint_for_path(p.default_config, *path),
+                    description=p.helper._get_hint_for_path(p.hints, *path),
                 )
                 if isinstance(value, dict):
                     widget_map[key] = {}
@@ -178,7 +192,7 @@ def get_logic_class():
                 description="Settings that are not listed above.",
             )
             add_row = Adw.ActionRow(title="Add Custom Field…")
-            add_row.add_prefix(Gtk.Image.new_from_icon_name("list-add-symbolic"))
+            add_row.add_prefix(Gtk.Image.new_from_icon_name("tabler-plus-symbolic"))
             add_row.set_activatable(True)
             add_row.connect(
                 "activated", self.p._on_add_field_clicked, group, category_name

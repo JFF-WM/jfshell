@@ -2,6 +2,7 @@ import os
 from gi.repository import Gtk, Adw, Gdk  # pyright: ignore
 from typing import Any, Dict
 
+from . import _schemas
 from . import _values as values
 
 
@@ -252,7 +253,7 @@ class ControlCenterHelpers:
         row = Adw.EntryRow(title=f"{path}.{key}" if path else key)
         row.set_text(value)
 
-        remove_button = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER)
+        remove_button = Gtk.Button(icon_name="tabler-trash-symbolic", valign=Gtk.Align.CENTER)
         remove_button.add_css_class("flat")
         remove_button.set_tooltip_text("Remove field")
         row.add_suffix(remove_button)
@@ -389,49 +390,29 @@ class ControlCenterHelpers:
 
     def _apply_widgets(self, category_name):
         """Copies what the controls of a category hold into the config in memory."""
-        full_config_key = category_name
-        plugin_map = self._generate_plugin_map(self.parent.default_config)
-        if category_name in plugin_map:
-            full_config_key = plugin_map[category_name]
-
-        def update_config_from_widgets(config_dict, widget_dict):
-            for key, value in widget_dict.items():
-                if key == "_dynamic_fields":
-                    continue
-                if isinstance(value, dict):
-                    if key in config_dict:
-                        update_config_from_widgets(config_dict[key], value)
-                elif isinstance(value, list):
-                    if key in config_dict and isinstance(config_dict[key], list):
-                        for i, list_item_widgets in enumerate(value):
-                            if i < len(config_dict[key]):
-                                cmd_entry = list_item_widgets.get("cmd_entry")
-                                name_entry = list_item_widgets.get("name_entry")
-                                if cmd_entry:
-                                    config_dict[key][i]["cmd"] = self.read_widget_value(
-                                        cmd_entry
-                                    )
-                                if name_entry:
-                                    config_dict[key][i]["name"] = self.read_widget_value(
-                                        name_entry
-                                    )
-                else:
-                    new_value = self.read_widget_value(value)
-                    if new_value is not None:
-                        config_dict[key] = new_value
-
-        if category_name not in self.parent.widget_map:
+        if category_name not in self.parent.widget_map or not self.parent.config:
             return
-        if not self.parent.config or full_config_key not in self.parent.config:
-            return
+        full_config_key = self.parent.ui_key_to_plugin_id_map.get(
+            category_name, category_name
+        )
+        section = self.parent.config.get(full_config_key)
+        if not isinstance(section, dict):
+            section = {}
         widget_map = self.parent.widget_map[category_name]
-        update_config_from_widgets(self.parent.config[full_config_key], widget_map)
+        _schemas.apply_values(
+            section,
+            widget_map,
+            self.parent.shown.get(category_name, {}),
+            self.read_widget_value,
+        )
         for path_str, key, value_widget in widget_map.get("_dynamic_fields", []):
-            current_level = self.parent.config[full_config_key]
+            current_level = section
             if path_str:
                 for part in path_str.split("."):
                     current_level = current_level.setdefault(part, {})
             current_level[key] = self.read_widget_value(value_widget)
+        if section:
+            self.parent.config[full_config_key] = section
 
     def save_category(self, category_name):
         """Saves one category."""

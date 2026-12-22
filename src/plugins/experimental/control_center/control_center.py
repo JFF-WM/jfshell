@@ -22,6 +22,7 @@ def get_plugin_class():
     from ._helpers import ControlCenterHelpers
     from ._ui import get_ui_class
     from ._logic import get_logic_class
+    from . import _icons, _schemas
 
     class ControlCenter(BasePlugin):
         """
@@ -68,6 +69,11 @@ def get_plugin_class():
             # Categories with edits that are not saved yet
             self.dirty = set()
             self._populating = False
+            # From the .kdl files; filled when the pages are built
+            self.schemas = {}
+            self.hints = {}
+            self.declared = {}
+            self.shown = {}
 
             # CSS Provider stored here for UI access
             self.current_wp_css_provider = None
@@ -94,11 +100,21 @@ def get_plugin_class():
             """Syncs configuration state."""
             self.config = self.config_handler.config_data
 
+        def load_schemas(self):
+            loader = self.plugin_loader
+            return _schemas.discover(
+                [loader.plugins_dir, loader.user_plugins_dir], self.logger
+            )
+
         def do_activate(self):
             """Initializes and presents the Control Center window."""
             self._initialize()
             self._install_css()
             if not self.win:
+                display = Gdk.Display.get_default()
+                Gtk.IconTheme.get_for_display(display).add_search_path(
+                    str(_icons.DIRECTORY)
+                )
                 self.win = self.ui.create_window()
                 self.win.connect("close-request", self.on_close_request)
 
@@ -183,24 +199,6 @@ def get_plugin_class():
             self.win = None
 
         def get_icon_for_category(self, category_name: str) -> str:
-            """Logic for icon resolution."""
-            if category_name == "theme":
-                return "preferences-desktop-appearance-symbolic"
-            norm_name = category_name.replace("_", " ").split()[0].lower()
-            icon_theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())  # pyright: ignore
-
-            icon_name = self._gtk_helper.icon_exist(norm_name)
-            if icon_name:
-                return icon_name
-
-            tmp_cat_name = category_name.split(".")[-1]
-            for name in [
-                tmp_cat_name,
-                f"{norm_name}-symbolic",
-                f"preferences-{norm_name}-symbolic",
-            ]:
-                if icon_theme.has_icon(name):
-                    return name
-            return "preferences-system-symbolic"
+            return _icons.for_category(category_name)
 
     return ControlCenter

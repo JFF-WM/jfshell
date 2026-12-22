@@ -58,7 +58,7 @@ def get_ui_class():
             header = self.adw.HeaderBar()
             header.set_title_widget(self.adw.WindowTitle.new("Settings", ""))
 
-            search_button = self.gtk.ToggleButton(icon_name="edit-find-symbolic")
+            search_button = self.gtk.ToggleButton(icon_name="tabler-search-symbolic")
             search_button.set_tooltip_text("Search (Ctrl+F)")
             header.pack_start(search_button)
 
@@ -124,7 +124,7 @@ def get_ui_class():
 
         def _create_no_results(self):
             status = self.adw.StatusPage(
-                icon_name="system-search-symbolic",
+                icon_name="tabler-search-symbolic",
                 title="No Results",
                 description="Try a different search term.",
             )
@@ -309,7 +309,7 @@ def get_ui_class():
 
         def _default_at(self, path: List[str]) -> Any:
             """The value a setting has in the default config, or None."""
-            node: Any = self.parent.default_config
+            node: Any = self.parent.hints
             try:
                 for key in path:
                     node = node[key]
@@ -340,9 +340,10 @@ def get_ui_class():
 
         def create_setting_row(self, key: str, value: Any, path: List[str]):
             """One setting as a row. Returns ``(row, control)``; control is None if read-only."""
-            hint = self._helpers._get_hint_for_path(self.parent.default_config, *path)
+            hint = self._helpers._get_hint_for_path(self.parent.hints, *path)
             title = values.pretty(key)
             value = values.bool_like(value, self._default_at(path))
+            declared = self.parent.declared.get(tuple(path))
             kind = values.setting_kind(key, value)
 
             if kind == "switch":
@@ -352,8 +353,13 @@ def get_ui_class():
 
             if kind == "spin":
                 is_int = isinstance(value, int)
+                low, high = -1e9, 1e9
+                if declared and declared.min is not None:
+                    low = float(declared.min)
+                if declared and declared.max is not None:
+                    high = float(declared.max)
                 adjustment = self.gtk.Adjustment.new(
-                    float(value), -10000.0, 10000.0, 1.0 if is_int else 0.1, 10.0, 0.0
+                    float(value), low, high, 1.0 if is_int else 0.1, 10.0, 0.0
                 )
                 digits = 0 if is_int else max(1, len(str(value).split(".")[-1]))
                 row = self.adw.SpinRow.new(adjustment, 1.0, digits)
@@ -377,6 +383,9 @@ def get_ui_class():
                 )
                 row.set_text(", ".join(map(str, value)) if is_list else value)
                 row.value_kind = values.list_kind(value) if is_list else "str"  # pyright: ignore
+                # An unset number is an empty entry; what is typed becomes a number.
+                if value == "" and declared and declared.type in ("int", "float"):
+                    row.value_kind = None  # pyright: ignore
                 if hint:
                     row.set_tooltip_text(hint)
                 return row, row
@@ -395,10 +404,10 @@ def get_ui_class():
         ) -> None:
             """A list of items with a name and a command: one expandable row each."""
             name_hint = self._helpers._get_hint_for_path(
-                self.parent.default_config, *current_path, "name"
+                self.parent.hints, *current_path, "name"
             )
             cmd_hint = self._helpers._get_hint_for_path(
-                self.parent.default_config, *current_path, "cmd"
+                self.parent.hints, *current_path, "cmd"
             )
             for i, item_dict in enumerate(data_list):
                 item_key = list(item_dict.keys())[0] if item_dict else f"item_{i + 1}"
@@ -449,7 +458,7 @@ def get_ui_class():
                     continue
                 new_path = current_path + [key]
                 hint = self._helpers._get_hint_for_path(
-                    self.parent.default_config, *new_path
+                    self.parent.hints, *new_path
                 )
                 if isinstance(value, dict):
                     expander = self.adw.ExpanderRow(title=values.pretty(key), subtitle=hint)

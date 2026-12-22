@@ -8,6 +8,7 @@ needs the real thing.
 
 import importlib
 import logging
+import re
 import sys
 import types
 import unittest
@@ -28,6 +29,8 @@ _TOUCHED = (
     "src.plugins.experimental",
     _PKG,
     _PKG + "._values",
+    _PKG + "._icons",
+    _PKG + "._schemas",
     _PKG + "._helpers",
     _PKG + "._ui",
     _PKG + "._logic",
@@ -365,6 +368,8 @@ class WindowTest(unittest.TestCase):
         self.plugin = _module.get_plugin_class()(SimpleNamespace())
         self.plugin.config_handler = self.handler
         self.plugin.default_config = make_default_config()
+        self.schemas = {}
+        self.plugin.load_schemas = lambda: self.schemas
         self.plugin._initialize()
         self.plugin.do_activate()
         self.p = self.plugin
@@ -590,6 +595,62 @@ class WindowTest(unittest.TestCase):
         self.p.on_close_request(win)
         AlertDialog.instances[-1].emit("response", "save")
         self.assertIs(self.p.win, win)
+
+    # --- settings declared in .kdl files
+
+    def _declare(self):
+        def setting(type_, default=None, hint="", min=None, max=None):
+            return SimpleNamespace(
+                type=type_,
+                default=default,
+                hint=hint,
+                min=min,
+                max=max,
+                accepts=lambda value: not (type_ == "int" and isinstance(value, str)),
+            )
+
+        self.schemas["org.jfshell.plugin.notes"] = SimpleNamespace(
+            description="Notes",
+            groups={},
+            settings={
+                ("width",): setting("int", 980, "Width of the dialog", min=400),
+                ("panel", "title"): setting("string", "Notes"),
+                ("latitude",): setting("float"),
+            },
+        )
+        self.p.logic.setup_categories()
+        return self.p.widget_map["notes"]
+
+    def test_a_declared_plugin_is_listed_with_its_defaults(self):
+        w = self._declare()
+        self.assertIn("notes", self.p.category_rows)
+        self.assertEqual(w["width"].value, 980)
+        self.assertEqual(w["panel"]["title"].text, "Notes")
+        self.assertEqual(w["latitude"].text, "")
+        self.assertEqual(self._visible("width of the dialog"), ["notes"])
+
+    def test_saving_adds_only_the_changed_settings(self):
+        w = self._declare()
+        self.p.mark_dirty("notes")
+        self.p.save_dirty()
+        self.assertNotIn("org.jfshell.plugin.notes", self.handler.config_data)
+
+        w["panel"]["title"].set_text("Memos")
+        w["latitude"].set_text("-23.5")
+        self.p.save_dirty()
+        self.assertEqual(
+            self.handler.config_data["org.jfshell.plugin.notes"],
+            {"panel": {"title": "Memos"}, "latitude": -23.5},
+        )
+
+    def test_every_icon_the_window_asks_for_is_bundled(self):
+        icons = sys.modules[_PKG + "._icons"]
+        names = {icons.themed(i) for i in (*icons._CATEGORIES.values(), *icons._WORDS.values())}
+        names.add(icons.for_category("something_new"))
+        for path in _DIR.glob("*.py"):
+            names |= set(re.findall(r'"(tabler-[\w-]+-symbolic)"', path.read_text()))
+        missing = [n for n in names if not (icons.DIRECTORY / "hicolor/scalable/actions" / f"{n}.svg").is_file()]
+        self.assertEqual(missing, [])
 
     # --- plugin status and reset
 

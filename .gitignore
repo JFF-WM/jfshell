@@ -30,6 +30,7 @@
 !*.png
 !*.cfg
 !*.kdl
+!/resources/icons/tabler/**
 
 # Block caches, virtualenvs, and build/dist artifacts
 __pycache__/
