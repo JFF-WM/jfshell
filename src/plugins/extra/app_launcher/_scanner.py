@@ -17,6 +17,7 @@ class AppScanner:
             "/usr/share/applications",
             os.path.expanduser("~/.local/share/applications"),
             os.path.expanduser("~/.local/share/flatpak/exports/share/applications/"),
+            "/var/lib/flatpak/exports/share/applications",
             "/run/host/usr/share/applications",
         ]
 
@@ -86,6 +87,10 @@ class AppScanner:
                         self._get_string(keyfile, "Icon"),
                         self._get_string(keyfile, "Exec"),
                         self._get_list(keyfile, "Keywords"),
+                        self._get_string(keyfile, "GenericName", localized=True)
+                        or self._get_string(keyfile, "Comment", localized=True)
+                        or "",
+                        "/flatpak/" in file_path,
                     )
             except PermissionError:
                 continue
@@ -102,9 +107,13 @@ class AppScanner:
                 pass
         return False
 
-    def _get_string(self, keyfile: GLib.KeyFile, key: str) -> str | None:
+    def _get_string(
+        self, keyfile: GLib.KeyFile, key: str, localized: bool = False
+    ) -> str | None:
         """Safely retrieves a string value from the keyfile."""
         try:
+            if localized:
+                return keyfile.get_locale_string("Desktop Entry", key)
             return keyfile.get_string("Desktop Entry", key)
         except GLib.Error:
             return None
@@ -123,12 +132,18 @@ class AppScanner:
         icon: str | None,
         exec_cmd: str | None,
         keywords: List[str],
+        generic_name: str,
+        is_flatpak: bool,
     ) -> Any:
         """
         Creates a metadata object compatible with the plugin's interaction logic.
         """
+        icon_name = icon
 
         class AppEntry:
+            icon = icon_name
+            flatpak = is_flatpak
+
             def get_name(self):
                 return name
 
@@ -138,10 +153,17 @@ class AppScanner:
             def get_keywords(self):
                 return keywords
 
+            def get_generic_name(self):
+                return generic_name
+
             def get_exec(self):
                 return exec_cmd
 
             def get_icon(self):
-                return Gio.ThemedIcon.new(icon) if icon else None
+                if not icon_name:
+                    return None
+                if icon_name.startswith("/"):
+                    return Gio.FileIcon.new(Gio.File.new_for_path(icon_name))
+                return Gio.ThemedIcon.new(icon_name)
 
         return AppEntry()

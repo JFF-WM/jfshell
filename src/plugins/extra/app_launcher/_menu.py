@@ -1,3 +1,4 @@
+from ._apps import dock_desktop_id
 from ._package_manager import PackageHelper
 
 
@@ -20,82 +21,111 @@ class AppMenuHandler:
         self.logger = plugin.logger
         self.pkg_helper = PackageHelper(self.plugin)
 
-    def on_right_click_popover(self, gesture, n_press, x, y, vbox):
-        """Builds and displays the context menu for a specific app entry.
+    def dock_items(self) -> list:
+        """The launchers of the dock."""
+        config = self.plugin.get_root_setting([self.plugin.dockbar_id], {})
+        apps = config.get("app") or []
+        apps = list(apps.values()) if isinstance(apps, dict) else apps
+        return [item for item in apps if isinstance(item, dict)]
+
+    def open(self, widget, app):
+        """Shows the menu of an app at the widget that was clicked.
 
         Args:
-            gesture: The Gtk gesture controller.
-            n_press: Number of clicks detected.
-            x: X coordinate of the click.
-            y: Y coordinate of the click.
-            vbox: The Gtk.Box containing the app entry data.
+            widget: The tile or row of the app.
+            app: The app, as the scanner gives it.
         """
-        popover = self.plugin.gtk.Popover()
-        popover.add_css_class("app-launcher-context-menu")
+        gtk = self.plugin.gtk
+        app_id, name = app.get_id(), app.get_name()
+        popover = gtk.Popover()
+        popover.add_css_class("launcher-menu")
+        box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
 
-        menu_box = self.plugin.gtk.Box.new(self.plugin.gtk.Orientation.VERTICAL, 5)
-        for margin in ["start", "end", "top", "bottom"]:
-            getattr(menu_box, f"set_margin_{margin}")(10)
+        def add(icon, text, callback, *args):
+            line = gtk.Box(spacing=10)
+            line.append(gtk.Image.new_from_icon_name(icon))
+            line.append(gtk.Label(label=text, xalign=0))
+            button = gtk.Button()
+            button.set_child(line)
+            button.add_css_class("launcher-menu-item")
+            button.connect("clicked", callback, *args, popover)
+            self.plugin.gtk_helper.add_cursor_effect(button)
+            box.append(button)
 
-        mytext = vbox.MYTEXT
-        name, desktop_file, keywords = mytext[:3]
-        is_remote = mytext[3] if len(mytext) > 3 else False
-
-        dock_config = self.plugin.get_root_setting([self.plugin.dockbar_id], {})
-        apps_data = dock_config.get("app", [])
-
-        is_docked = False
-        if isinstance(apps_data, list):
-            is_docked = any(
-                v.get("desktop_file") == desktop_file
-                for v in apps_data
-                if isinstance(v, dict)
+        pinned = app_id in self.plugin.pinned_ids()
+        add(
+            "tabler-pin-symbolic",
+            "Unpin" if pinned else "Pin",
+            self.toggle_pin,
+            app_id,
+        )
+        if pinned:
+            add(
+                "tabler-chevron-left-symbolic", "Move to the start", self.pin_first, app_id
             )
-        elif isinstance(apps_data, dict):
-            is_docked = any(
-                v.get("desktop_file") == desktop_file for v in apps_data.values()
+        if any(dock_desktop_id(item) == app_id for item in self.dock_items()):
+            add(
+                "tabler-layout-bottombar-symbolic",
+                "Remove from the dock",
+                self.remove_from_dockbar,
+                app_id,
             )
-
-        if is_docked:
-            dock_btn = self.plugin.gtk.Button.new_with_label("Remove from dockbar")
-            dock_btn.connect("clicked", self.remove_from_dockbar, desktop_file, popover)
         else:
-            dock_btn = self.plugin.gtk.Button.new_with_label("Add to dockbar")
-            dock_btn.connect(
-                "clicked", self.add_to_dockbar, name, desktop_file, popover
+            add(
+                "tabler-layout-bottombar-symbolic",
+                "Add to the dock",
+                self.add_to_dockbar,
+                name,
+                app_id,
             )
-
-        menu_box.append(dock_btn)
-
-        edit_btn = self.plugin.gtk.Button.new_with_label("Open .desktop File")
-        edit_btn.connect("clicked", self.open_desktop_file, desktop_file, popover)
-        menu_box.append(edit_btn)
-
+        add(
+            "tabler-pencil-symbolic",
+            "Open its .desktop file",
+            self.open_desktop_file,
+            app_id,
+        )
+        if app_id in self.plugin.ignored_ids():
+            add(
+                "tabler-eye-symbolic",
+                "Stop hiding",
+                self.unignore_app,
+                app_id,
+            )
+        else:
+            add("tabler-eye-off-symbolic", "Hide", self.ignore_app, app_id)
         if self.pkg_helper.is_supported():
-            uninst_btn = self.plugin.gtk.Button.new_with_label("Uninstall")
-            uninst_btn.connect(
-                "clicked", self.on_uninstall_clicked, desktop_file, popover
+            add(
+                "tabler-trash-symbolic",
+                "Uninstall",
+                self.on_uninstall_clicked,
+                app_id,
             )
-            menu_box.append(uninst_btn)
 
-        ignored = self.plugin.get_plugin_setting(["behavior", "ignored_apps"], [])
-
-        if desktop_file in ignored:
-            unignore_btn = self.plugin.gtk.Button.new_with_label("Unignore App")
-            unignore_btn.add_css_class("app-launcher-menu-item")
-            unignore_btn.connect("clicked", self.unignore_app, desktop_file, popover)
-            menu_box.append(unignore_btn)
-        else:
-            ignore_btn = self.plugin.gtk.Button.new_with_label("Ignore App")
-            ignore_btn.add_css_class("app-launcher-menu-item")
-            ignore_btn.connect("clicked", self.ignore_app, desktop_file, popover)
-            menu_box.append(ignore_btn)
-
-        popover.set_child(menu_box)
-        popover.set_parent(vbox)
+        popover.set_child(box)
+        popover.set_parent(widget)
         popover.set_has_arrow(False)
+
+        def forget_menu():
+            popover.unparent()
+            self.plugin.show_apps()
+            return False
+
+        # Once the click is handled: the page may drop the tile the menu is on.
+        popover.connect("closed", lambda _p: self.plugin.glib.idle_add(forget_menu))
         popover.popup()
-        gesture.set_state(self.plugin.gtk.EventSequenceState.CLAIMED)
+
+    def toggle_pin(self, _button, app_id, popover):
+        """Pins an app to the first page, or takes it off."""
+        pins = self.plugin.pinned_ids()
+        pins = [p for p in pins if p != app_id] if app_id in pins else pins + [app_id]
+        self.plugin.set_plugin_setting(["pinned"], pins)
+        popover.popdown()
+
+    def pin_first(self, _button, app_id, popover):
+        """Moves a pinned app to the start."""
+        pins = [app_id] + [p for p in self.plugin.pinned_ids() if p != app_id]
+        self.plugin.set_plugin_setting(["pinned"], pins)
+        popover.popdown()
 
     def ignore_app(self, button, desktop_file, popover):
         """Adds the desktop file to the ignored list."""
@@ -104,7 +134,6 @@ class AppMenuHandler:
             ignored.append(desktop_file)
             self.plugin.set_plugin_setting(["behavior", "ignored_apps"], ignored)
         popover.popdown()
-        self.plugin.update_flowbox()
 
     def unignore_app(self, button, desktop_file, popover):
         """Removes the desktop file from the ignored list."""
@@ -113,7 +142,6 @@ class AppMenuHandler:
             ignored.remove(desktop_file)
             self.plugin.set_plugin_setting(["behavior", "ignored_apps"], ignored)
         popover.popdown()
-        self.plugin.update_flowbox()
 
     def on_uninstall_clicked(self, button, desktop_file, popover):
         """Handler for the uninstall menu entry.
@@ -174,7 +202,7 @@ class AppMenuHandler:
         remaining = [
             v
             for v in apps
-            if not (isinstance(v, dict) and v.get("desktop_file") == desktop_file)
+            if not (isinstance(v, dict) and dock_desktop_id(v) == desktop_file)
         ]
         if len(remaining) != len(apps):
             config["app"] = remaining
@@ -186,11 +214,16 @@ class AppMenuHandler:
     def open_desktop_file(self, button, desktop_file, popover):
         """Attempts to open the desktop file in a local text editor."""
         import os
+        import shlex
         import shutil
 
         locations = [
             "/usr/share/applications/",
             self.plugin.os.path.expanduser("~/.local/share/applications/"),
+            self.plugin.os.path.expanduser(
+                "~/.local/share/flatpak/exports/share/applications/"
+            ),
+            "/var/lib/flatpak/exports/share/applications/",
         ]
         target = next(
             (
@@ -202,11 +235,10 @@ class AppMenuHandler:
         )
 
         if target:
-            editors = ["gedit", "code", "nvim", "nano"]
-            for ed in editors:
-                if shutil.which(ed):
-                    cmd = f"{ed} {target}"
-                    if hasattr(self.plugin, "cmd"):
-                        self.plugin.cmd.run(cmd)
-                    popover.popdown()
-                    return
+            for editor in ("gedit", "gnome-text-editor", "kate", "code"):
+                if shutil.which(editor):
+                    self.plugin.cmd.run(shlex.join([editor, target]))
+                    break
+            else:
+                self.plugin.cmd.run(shlex.join(["xdg-open", os.path.dirname(target)]))
+        popover.popdown()

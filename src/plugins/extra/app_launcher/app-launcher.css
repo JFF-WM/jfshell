@@ -21,132 +21,242 @@
   border: 1px solid var(--color-separator-line);
 }
 
-/* Sidebar Area */
-.app-launcher-sidebar-vbox {
-  background-color: var(--color-bg-window);
-  border-left: 1px solid var(--color-separator-line);
-}
-
-.app-launcher-sidebar-button {
-  background-color: transparent;
-  color: var(--theme-fg-label-secondary);
-  padding: 10px 14px;
-  margin-bottom: 4px;
-  border-radius: var(--radius-l);
-}
-
-.app-launcher-sidebar-button:hover {
-  background-color: var(--color-bg-button-flat-hover);
-  color: var(--theme-fg-label-primary);
-}
-
-/* Search bar */
-.app-launcher-searchbar {
-  background-color: var(--color-bg-entry-base);
-  border: 1px solid var(--color-border-entry-base);
-  border-radius: var(--radius-m);
-  margin: 12px;
-  padding: 8px 12px;
-  color: var(--theme-fg-label-primary);
-}
-
 /* ==========================================================================
-   Grid & FlowBox (spacing for search results)
+   Launcher page
+
+   The popover is a CSS child of the panel: the .launcher prefix is what makes the
+   button rules win over the panel's own ".single-panel button".
    ========================================================================== */
 
-.app-launcher-flowbox {
+.launcher {
   padding: 10px;
 }
 
-/* Force fixed width so apps don't separate when few results are found */
-.app-launcher-flowbox > flowboxchild {
-  padding: 10px;
-  border-radius: var(--radius-l);
-  transition: none;
+.launcher entry.launcher-search {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background-color: alpha(currentColor, 0.08);
+  font-size: 1.25em;
+  box-shadow: none;
+  outline: none;
 }
 
-.app-launcher-flowbox > flowboxchild:hover {
-  background-color: var(--color-bg-button-flat-hover);
+.launcher entry.launcher-search:focus-within {
+  border-color: var(--theme-status-accent, #3584e4);
 }
 
-.app-launcher-vbox {
-  padding: 6px;
-  margin: 0;
+.launcher button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
   background: transparent;
+  box-shadow: none;
 }
 
-.app-launcher-popover .app-launcher-icon-from-popover {
-  -gtk-icon-size: 64px;
-  padding: 8px;
-  background-color: var(--theme-bg-view-secondary);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-l);
+.launcher-heading {
+  font-size: 1.1em;
+  font-weight: 700;
 }
 
-.app-launcher-popover .app-launcher-label-from-popover {
-  font-size: 11px;
-  font-weight: var(--font-weight-bold);
-  color: var(--theme-fg-label-primary);
-  margin-top: 8px;
+.launcher-section {
+  margin: 8px 12px 4px 12px;
+  font-size: 0.9em;
+  font-weight: 700;
+  opacity: 0.6;
 }
 
-/* ==========================================================================
-   Full-Width Global Footer
-   ========================================================================== */
-
-.app-launcher-footer-container {
-  border-top: 1px solid var(--color-separator-line);
-  border-bottom-left-radius: var(--radius-xl);
-  border-bottom-right-radius: var(--radius-xl);
+.launcher-note {
+  font-size: 0.9em;
+  opacity: 0.7;
 }
 
-.app-launcher-footer-separator {
-  opacity: 0.2;
+.launcher button.launcher-link {
+  padding: 4px 8px 4px 12px;
+  border-radius: 10px;
 }
 
-.app-launcher-footer-switches-row {
+/* ---- Apps ---------------------------------------------------------------- */
+
+.launcher button.launcher-tile {
+  padding: 12px 6px 8px 6px;
+  border-radius: 18px;
+  transition: background-color 150ms ease;
 }
 
-.app-launcher-footer-label {
-  font-size: 11px;
-  font-weight: var(--font-weight-bold);
-  color: var(--theme-fg-label-secondary);
-  margin-right: 6px;
+.launcher-tile image {
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 
-.app-launcher-footer-item:hover .app-launcher-footer-label {
-  color: var(--theme-fg-label-primary);
+.launcher button.launcher-tile:hover image {
+  transform: scale(1.1);
 }
 
-.app-launcher-footer-item {
-  background-color: var(--color-bg-deep);
-  background-image: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(0, 0, 0, 0) 50%,
-    rgba(0, 0, 0, 0.1) 100%
+.launcher button.launcher-tile:active image {
+  transform: scale(0.94);
+}
+
+.launcher-tile-name {
+  font-size: 0.92em;
+  font-weight: 500;
+}
+
+.launcher button.launcher-tile:hover,
+.launcher button.launcher-tile:focus-visible,
+.launcher button.launcher-link:hover,
+.launcher button.launcher-icon-button:hover,
+.launcher button.launcher-result:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+/* ---- Search results ------------------------------------------------------ */
+
+.launcher button.launcher-result {
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-weight: inherit;
+}
+
+.launcher button.launcher-result.best {
+  padding: 16px;
+  border-radius: 18px;
+  background-color: alpha(currentColor, 0.07);
+}
+
+.launcher button.launcher-result.selected {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
   );
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 6px;
-  transition:
-    transform 0.1s ease,
-    box-shadow 0.1s ease;
-  padding: 5px;
 }
 
-.app-launcher-footer-item:active {
-  transform: translateY(1px);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    inset 0 2px 4px rgba(0, 0, 0, 0.5);
+.launcher-result.selected label {
+  color: #ffffff;
 }
 
-.app-launcher-footer-switch {
-  background-color: var(--theme-fg-label-secondary);
+.launcher-best-name {
+  font-size: 1.4em;
+  font-weight: 700;
+}
+
+.launcher-name {
+  font-weight: 600;
+}
+
+.launcher-key {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.18);
+  font-size: 0.85em;
+}
+
+.launcher-store {
+  padding: 6px 12px;
+}
+
+/* ---- Buttons ------------------------------------------------------------- */
+
+.launcher button.launcher-icon-button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.launcher button.launcher-pill {
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.12);
+}
+
+.launcher button.launcher-pill:hover {
+  background-color: alpha(currentColor, 0.22);
+}
+
+.launcher button.launcher-pill:checked {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+}
+
+.launcher button.launcher-pill.danger {
+  background-color: #d3393f;
+}
+
+.launcher button.launcher-pill.danger:hover {
+  background-color: #e5484d;
+}
+
+.launcher-pill:checked label,
+.launcher-pill.danger label {
+  color: #ffffff;
+}
+
+/* ---- Power --------------------------------------------------------------- */
+
+.launcher button.launcher-power {
+  padding: 28px 8px 22px 8px;
+  border-radius: 20px;
+  background-color: alpha(currentColor, 0.08);
+}
+
+.launcher button.launcher-panel {
+  padding: 14px;
+  border-radius: 16px;
+  background-color: alpha(currentColor, 0.05);
+}
+
+.launcher button.launcher-power:hover,
+.launcher button.launcher-panel:hover {
+  background-color: alpha(currentColor, 0.16);
+}
+
+.launcher-confirm {
+  padding: 12px 12px 12px 18px;
+  border-radius: 16px;
+  background-color: color-mix(in srgb, #e5484d 22%, transparent);
+}
+
+/* ---- Bottom row ---------------------------------------------------------- */
+
+.launcher-footer {
+  padding-top: 10px;
+  border-top: 1px solid alpha(currentColor, 0.12);
+}
+
+.launcher-user {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 17px;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.launcher-user-name {
+  margin-left: 6px;
+  font-weight: 600;
+}
+
+/* ---- Right-click menu ---------------------------------------------------- */
+
+.launcher .launcher-menu button.launcher-menu-item {
+  padding: 8px 14px 8px 10px;
+  border-radius: 10px;
+  font-weight: inherit;
+}
+
+.launcher .launcher-menu button.launcher-menu-item:hover {
+  background-color: alpha(currentColor, 0.12);
 }
 
 /* ==========================================================================

@@ -2,12 +2,12 @@ def get_plugin_metadata(panel):
     """
     Returns the metadata for the App Launcher plugin.
     """
-    about = "A dynamic application launcher with a search bar and a grid view of installed and recently used applications."
+    about = "The application launcher: pinned and recent apps, every app, a search that picks the best match, Flathub, and the settings, lock and power buttons."
     id = "org.jfshell.plugin.app_launcher"
     return {
         "id": id,
         "name": "App Launcher",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "enabled": True,
         "index": 1,
         "priority": 987,
@@ -27,14 +27,14 @@ def get_plugin_class():
     import gi
     import shlex
     import shutil
-    import gc
 
     from src.plugins.core._base import BasePlugin
+    from ._apps import by_name, first_pins, new_hits, recent_apps, search
     from ._database import RecentAppsDatabase
     from ._scanner import AppScanner
     from ._menu import AppMenuHandler
     from ._remote_apps import RemoteApps
-    from ._uninstall_window import FlatpakUninstallWindow
+    from ._view import LauncherView
 
     # WebKit is optional: it only powers the Flathub Store window. Without it
     # the launcher still loads and the Flathub Store button is left out.
@@ -43,6 +43,12 @@ def get_plugin_class():
         from ._browser import FlathubBrowser
     except (ValueError, ImportError):
         FlathubBrowser = None
+
+    SEARCH_DELAY_MS = 350
+    # The shortest text Flathub is asked for
+    STORE_MIN_LETTERS = 3
+    STORE_SHOWN = 3
+    ROWS_AT_HOME = 2
 
     class AppLauncher(BasePlugin):
         """
@@ -71,11 +77,9 @@ def get_plugin_class():
             self.panel_window = self.panel_for_container(self.container)
             # Popovers must open away from the panel edge they are attached to
             self.opens_upward = self.container.startswith("bottom")
-            self.remote_widgets = []
             self.search_timeout_id = None
             self.popover_width = self.setting(["layout", "popover_width"])
             self.popover_height = self.setting(["layout", "popover_height"])
-            self.min_app_grid_height = self.setting(["layout", "min_app_grid_height"])
             self.max_apps_per_row = self.setting(["layout", "max_apps_per_row"])
             self.max_recent_apps_db = self.setting(["behavior", "max_recent_apps_db"])
             # The jff icon is the default when it is installed for the user.
@@ -109,44 +113,6 @@ def get_plugin_class():
             self.reboot_command = self.setting(["commands", "reboot"])
             self.lock_command = self.setting(["commands", "lock_screen"])
             self.jff_settings_command = self.setting(["commands", "jff_settings"])
-            # Customizable System Action Icons. "label" is the text shown when
-            # it differs from the action name.
-            self.system_button_config = {
-                "Settings": {
-                    "label": "Panel Settings",
-                    "icons": self.setting(["buttons", "icons", "settings"]),
-                },
-            }
-            if self._jff_settings_available():
-                # The compositor's settings, told apart from the panel's by
-                # the label and a display icon instead of a gear.
-                self.system_button_config["jff Settings"] = {
-                    "icons": self.setting(["buttons", "icons", "jff_settings"]),
-                }
-            self.system_button_config |= {
-                "Lock": {
-                    "icons": self.setting(["buttons", "icons", "lock"]),
-                },
-                "Logout": {
-                    "icons": self.setting(["buttons", "icons", "logout"]),
-                },
-                "Suspend": {
-                    "icons": self.setting(["buttons", "icons", "suspend"]),
-                },
-                "Reboot": {
-                    "icons": self.setting(["buttons", "icons", "system-reboot-symbolic"]),
-                },
-                "Shutdown": {
-                    "icons": self.setting(["buttons", "icons", "system-shutdown-symbolic"]),
-                },
-                "Restart Panel": {
-                    "icons": self.setting(["buttons", "icons", "restart"]),
-                },
-                "Exit Panel": {
-                    "icons": self.setting(["buttons", "icons", "exit"]),
-                },
-            }
-
             distributor_id = distro.id()
             distributor_logo_fallback_icons = [
                 f"distributor-{distributor_id}",
@@ -160,15 +126,11 @@ def get_plugin_class():
 
             self.scanner = AppScanner()
             self.menu_handler = AppMenuHandler(self)
-            self.remote_apps = RemoteApps(self)
+            self.remote_apps = RemoteApps(self.menu_handler.pkg_helper)
             self.popover_launcher = None
-            self.widgets_dict = {}
-            self.all_apps = None
+            self.view = None
+            self.all_apps = {}
             self.appmenu = self.gtk.Button()
-            self.search_get_child = None
-            self.icons = {}
-            self.search_row = []
-            self.desired_app_order = []
             self.db_path = self.path_handler.get_data_path("db/appmenu/recent_apps.db")
 
             self.recent_db = RecentAppsDatabase(
@@ -182,19 +144,13 @@ def get_plugin_class():
                 self.main_icon, self.fallback_main_icons
             )
             self.appmenu.set_icon_name(icon_name)
-            self.show_ignored = self.setting(["behavior", "show_ignored"])
+            self.show_ignored = bool(self.setting(["behavior", "show_ignored"]))
+            self.only_flatpak = bool(self.setting(["behavior", "only_flatpak"]))
             self.main_widget = (self.appmenu, "append")
-            try:
-                self.settings = self.gio.Settings.new("org.gnome.desktop.interface")
-            except Exception as e:
-                self.logger.error(
-                    f"Appmenu: Failed to initialize GSettings for icon-theme: {e}"
-                )
-                self.settings = None
             self._create_recent_apps_table()
             self.create_menu_popover_launcher()
             # The popover is built on first use (ensure_popover_launcher): scanning
-            # every .desktop file and building the grid cost ~300 ms of startup.
+            # every .desktop file and building the page would slow the startup.
             self.plugins["css_generator"].install_css("app-launcher.css")
 
         def _create_recent_apps_table(self):
@@ -214,9 +170,25 @@ def get_plugin_class():
         def create_popover_launcher(self):
             """Constructs the popover UI."""
             self.popover_launcher = self._create_and_configure_popover()
-            self._setup_scrolled_window_and_flowbox()
-            self._populate_flowbox_with_apps()
-            self._finalize_popover_setup(is_initial_setup=True)
+            buttons = []
+            if FlathubBrowser is not None:
+                buttons.append("store")
+            if self._jff_settings_available():
+                buttons.append("jff_settings")
+            self.view = LauncherView(
+                self.on_action,
+                self.menu_handler.open,
+                self.gtk_helper.add_cursor_effect,
+                columns=max(3, int(self.max_apps_per_row)),
+                height=int(self.popover_height),
+                buttons=buttons,
+                filters={
+                    "show_ignored": self.show_ignored,
+                    "only_flatpak": self.only_flatpak,
+                },
+            )
+            self.view.set_size_request(int(self.popover_width), -1)
+            self.popover_launcher.set_child(self.view)
             return self.popover_launcher
 
         def _create_and_configure_popover(self):
@@ -234,178 +206,10 @@ def get_plugin_class():
             }.get(self.dock_side)
             if side_position is not None:
                 popover.set_position(side_position)
-            show_searchbar_action = self.gio.SimpleAction.new("show_searchbar")
-            show_searchbar_action.connect(
-                "activate", self.on_show_searchbar_action_actived
-            )
-            if hasattr(self, "obj") and self.obj:
-                self.obj.add_action(show_searchbar_action)
             return popover
 
-        def _setup_scrolled_window_and_flowbox(self):
-            """Initializes the search bar, app grid, sidebar, and global footer."""
-            self.main_box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 0)
-            self.main_box.add_css_class("app-launcher-main-box")
-
-            # 1. Content Area (App Grid + Sidebar)
-            self.middle_hbox = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 0)
-            self.middle_hbox.add_css_class("app-launcher-middle-hbox")
-            self.middle_hbox.set_vexpand(True)
-            self.middle_hbox.set_hexpand(True)
-            self.middle_hbox.set_valign(self.gtk.Align.FILL)
-
-            # Sidebar Column
-            self.sidebar_vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 4)
-            self.sidebar_vbox.add_css_class("app-launcher-sidebar-vbox")
-            self.sidebar_vbox.set_valign(self.gtk.Align.FILL)
-            for m in ["start", "end", "top", "bottom"]:
-                getattr(self.sidebar_vbox, f"set_margin_{m}")(10)
-
-            # System Buttons Loop
-            for action_label, config in self.system_button_config.items():
-                btn = self.gtk.Button()
-                btn.add_css_class("app-launcher-sidebar-button")
-                self.gtk_helper.add_cursor_effect(btn)
-
-                btn_content = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 12)
-                icon_name = self.icon_exist(config["icons"][0])
-                img = self.gtk.Image.new_from_icon_name(icon_name)
-                img.set_pixel_size(22)
-                img.add_css_class("app-launcher-system-button-icon")
-
-                lbl = self.gtk.Label.new(config.get("label", action_label))
-                lbl.add_css_class("app-launcher-system-button-label")
-                lbl.set_halign(self.gtk.Align.START)
-
-                btn_content.append(img)
-                btn_content.append(lbl)
-                btn.set_child(btn_content)
-                btn.connect("clicked", self.on_system_action_clicked, action_label)
-                self.sidebar_vbox.append(btn)
-
-                # The Flathub Store follows the settings buttons.
-                last_settings = (
-                    "jff Settings"
-                    if "jff Settings" in self.system_button_config
-                    else "Settings"
-                )
-                if action_label == last_settings and FlathubBrowser is not None:
-                    f_btn = self.gtk.Button()
-                    f_btn.add_css_class("app-launcher-sidebar-button")
-                    self.gtk_helper.add_cursor_effect(f_btn)
-                    f_content = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 12)
-                    f_img = self.gtk.Image.new_from_icon_name(
-                        "system-software-install-symbolic"
-                    )
-                    f_img.set_pixel_size(22)
-                    f_lbl = self.gtk.Label.new("Flathub Store")
-                    f_lbl.add_css_class("app-launcher-system-button-label")
-                    f_lbl.set_halign(self.gtk.Align.START)
-                    f_content.append(f_img)
-                    f_content.append(f_lbl)
-                    f_btn.set_child(f_content)
-                    f_btn.connect("clicked", self.on_flathub_store_clicked)
-                    self.sidebar_vbox.append(f_btn)
-
-            # Center Area (Search Bar + Scrolled Grid)
-            self.center_vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 0)
-            self.center_vbox.set_hexpand(True)
-            self.center_vbox.set_vexpand(True)
-            self.center_vbox.set_valign(self.gtk.Align.FILL)
-            self.center_vbox.add_css_class("app-launcher-center-vbox")
-
-            self.searchbar = self.gtk.SearchEntry.new()
-            self.searchbar.grab_focus()
-            self.searchbar.connect("search_changed", self.on_search_entry_changed)
-            self.searchbar.connect("activate", self.on_keypress)
-            self.searchbar.connect("stop-search", self.on_searchbar_key_release)
-            self.searchbar.set_placeholder_text("Search apps...")
-            self.searchbar.add_css_class("app-launcher-searchbar")
-            self.searchbar.set_hexpand(True)
-            self.searchbar.set_valign(self.gtk.Align.START)
-            self.center_vbox.append(self.searchbar)
-
-            self.scrolled_window = self.gtk.ScrolledWindow()
-            self.scrolled_window.set_policy(
-                self.gtk.PolicyType.NEVER, self.gtk.PolicyType.AUTOMATIC
-            )
-            self.scrolled_window.set_vexpand(True)
-            self.scrolled_window.set_hexpand(True)
-
-            self.flowbox = self.gtk.FlowBox()
-            self.flowbox.set_valign(
-                self.gtk.Align.START
-            )  # Crucial: Keep grid at the top
-            self.flowbox.set_halign(self.gtk.Align.FILL)
-            self.flowbox.set_max_children_per_line(self.max_apps_per_row)
-            self.flowbox.set_min_children_per_line(self.max_apps_per_row)
-            self.flowbox.set_selection_mode(self.gtk.SelectionMode.SINGLE)
-            self.flowbox.connect("child-activated", self.run_app_from_launcher)
-            self.flowbox.add_css_class("app-launcher-flowbox")
-            self.flowbox.set_sort_func(self.app_sort_func, None)
-            self.flowbox.set_filter_func(self.on_filter_invalidate)
-
-            self.scrolled_window.set_child(self.flowbox)
-            self.center_vbox.append(self.scrolled_window)
-
-            # Join Grid and Sidebar
-            self.middle_hbox.append(self.center_vbox)
-            self.middle_hbox.append(self.sidebar_vbox)
-
-            # 2. Full-Width Footer Section
-            self.footer_container = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 0)
-            self.footer_container.add_css_class("app-launcher-footer-container")
-
-            footer_sep = self.gtk.Separator.new(self.gtk.Orientation.HORIZONTAL)
-            footer_sep.add_css_class("app-launcher-footer-separator")
-            self.footer_container.append(footer_sep)
-
-            # Horizontal Switch Layout
-            self.footer_switches_row = self.gtk.Box.new(
-                self.gtk.Orientation.HORIZONTAL, 20
-            )
-            self.footer_switches_row.add_css_class("app-launcher-footer-switches-row")
-            for m in ["start", "end"]:
-                getattr(self.footer_switches_row, f"set_margin_{m}")(20)
-            for m in ["top", "bottom"]:
-                getattr(self.footer_switches_row, f"set_margin_{m}")(10)
-
-            # Show Ignored Toggle
-            ignore_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 8)
-            ignore_box.add_css_class("app-launcher-footer-item")
-            ignore_lbl = self.gtk.Label.new("Show Ignored")
-            ignore_lbl.add_css_class("app-launcher-footer-label")
-            self.ignore_switch = self.gtk.Switch.new()
-            self.ignore_switch.set_active(self.show_ignored)
-            self.ignore_switch.add_css_class("app-launcher-footer-switch")
-            self.ignore_switch.connect("state-set", self.on_ignore_switch_toggled)
-            ignore_box.append(ignore_lbl)
-            ignore_box.append(self.ignore_switch)
-
-            self.sidebar_vbox.append(ignore_box)
-
-            # Only Flatpaks Toggle
-            flatpak_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 8)
-            flatpak_box.add_css_class("app-launcher-footer-item")
-            flatpak_lbl = self.gtk.Label.new("Only Flatpaks")
-            flatpak_lbl.add_css_class("app-launcher-footer-label")
-            self.flatpak_switch = self.gtk.Switch.new()
-            only_fp = self.setting(["behavior", "only_flatpak"])
-            self.flatpak_switch.set_active(only_fp)
-            self.flatpak_switch.add_css_class("app-launcher-footer-switch")
-            self.flatpak_switch.connect("state-set", self.on_flatpak_switch_toggled)
-            flatpak_box.append(flatpak_lbl)
-            flatpak_box.append(self.flatpak_switch)
-            self.sidebar_vbox.append(flatpak_box)
-
-            # Final Stacking
-            self.main_box.append(self.middle_hbox)
-            self.main_box.append(self.footer_container)
-
-            self.popover_launcher.set_child(self.main_box)
-
-        def on_flathub_store_clicked(self, _widget):
-            """Callback for the Flathub Store sidebar button."""
+        def open_store(self):
+            """Opens the Flathub Store window."""
             if FlathubBrowser is None:
                 return
             # Initialize the window instance only when needed
@@ -413,10 +217,6 @@ def get_plugin_class():
                 self._flathub_win = FlathubBrowser(self)
 
             self._flathub_win.present()
-
-            # Close the launcher popover after opening the store
-            if self.popover_launcher:
-                self.popover_launcher.popdown()  # pyright: ignore
 
         def _jff_settings_available(self) -> bool:
             """Whether the program of the jff Settings command is installed."""
@@ -433,323 +233,173 @@ def get_plugin_class():
                 if i["app-id"] == "org.jfshell" and i["title"] == title
             ]
 
-        def on_system_action_clicked(self, button, action):
-            """Executes requested system action and closes popover."""
-            if action == "Exit Panel":
-                self.subprocess.Popen(self.exit_panel_command.split())
-            if action == "Restart Panel":
-                root_path = self.path_handler.get_root_path()
-                run_script = os.path.join(root_path, "run.py")
+        # ---- What the user does ------------------------------------------
 
-                restart_cmd = f"nohup python {run_script} > /dev/null 2>&1 &"
+        def on_action(self, action, value):
+            """Everything the page asks for goes through here."""
+            if action == "search":
+                self.on_search(value)
+                return
+            if action == "filter":
+                self.on_filter(*value)
+                return
+            if self.popover_launcher:
+                self.popover_launcher.popdown()
+            if action == "open":
+                self.open_app(value)
+            elif action == "install":
+                self.install_remote_app(value)
+            elif action != "close":
+                self.run_system_action(action)
 
-                if os.path.exists("/.flatpak-info"):
-                    cmd_list = [
-                        "flatpak-spawn",
-                        "--host",
-                        "bash",
-                        "-c",
-                        f"({restart_cmd}) & disown",
-                    ]
-                else:
-                    cmd_list = ["bash", "-c", f"({restart_cmd}) & disown"]
-
-                try:
-                    # Execute as a single joined string
-                    self.run_cmd(shlex.join(cmd_list))
-                except Exception as e:
-                    self.logger.error(f"AppLauncher: Panel Restart failed: {e}")
-            elif action == "Logout":
-                self.subprocess.Popen(self.logout_command.split())
-            elif action == "Shutdown":
-                self.subprocess.Popen(self.shutdown_command.split())
-            elif action == "Suspend":
-                self.subprocess.Popen(self.suspend_command.split())
-            elif action == "Reboot":
-                self.subprocess.Popen(self.reboot_command.split())
-            elif action == "Lock":
-                self.subprocess.Popen(self.lock_command.split())
-            elif action == "Settings":
+        def run_system_action(self, action):
+            """The settings, lock and power buttons."""
+            commands = {
+                "lock": self.lock_command,
+                "suspend": self.suspend_command,
+                "logout": self.logout_command,
+                "reboot": self.reboot_command,
+                "shutdown": self.shutdown_command,
+                "exit_panel": self.exit_panel_command,
+            }
+            if action == "store":
+                self.open_store()
+            elif action == "settings":
                 control_center = self.plugins.get("control_center")
                 if control_center:
                     control_center.do_activate()
-            elif action == "jff Settings":
-                try:
-                    self.subprocess.Popen(
-                        shlex.split(self.jff_settings_command), start_new_session=True
-                    )
-                except (OSError, ValueError) as e:
-                    self.logger.error(f"AppLauncher: jff Settings failed: {e}")
+            elif action == "restart_panel":
+                self.restart_panel()
+            elif action == "jff_settings":
+                self.start(self.jff_settings_command, detached=True)
+            else:
+                self.start(commands[action])
 
-            if self.popover_launcher:
-                self.popover_launcher.popdown()
-
-        def on_ignore_switch_toggled(self, switch, state):
-            """Updates visibility preference for ignored applications."""
-            self.show_ignored = state
-            self.set_plugin_setting(["behavior", "show_ignored"], state)
-            self.update_flowbox()
-            return False
-
-        def _populate_flowbox_with_apps(self):
-            """Discovers and adds desktop applications to the launcher grid."""
-            self.all_apps = self.scanner.scan()
-            for app_id, app_info in self.all_apps.items():
-                if app_id not in self.icons:
-                    self._add_app_to_flowbox(app_info, app_id)
-            self.update_flowbox()
-
-        def on_flatpak_switch_toggled(self, _switch, state):
-            """Callback for the sidebar Flatpak toggle."""
-            self.set_plugin_setting(["behavior", "only_flatpak"], state)
-            self.update_flowbox()
-            return False
-
-        def get_installed_flatpak_ids(self):
-            """Returns a set of all currently installed Flatpak application IDs."""
+        def start(self, command, detached=False):
             try:
-                result = self.subprocess.run(
-                    ["flatpak", "list", "--columns=application"],
-                    capture_output=True,
-                    text=True,
-                    check=True,
+                self.subprocess.Popen(
+                    shlex.split(command), start_new_session=detached
                 )
-                # Split lines and filter out empty ones and the header
-                return {
-                    line.strip()
-                    for line in result.stdout.split("\n")
-                    if line.strip() and line.strip() != "Application"
-                }
-            except (self.subprocess.CalledProcessError, FileNotFoundError):
-                return set()
+            except (OSError, ValueError) as e:
+                self.logger.error(f"AppLauncher: {command!r} failed: {e}")
 
-        def update_flowbox(self):
-            """Synchronizes grid UI with installed apps and usage history."""
-            if self.popover_launcher is None:
-                return  # grid not built yet; it is filled when the popover is
-            self.all_apps = self.scanner.scan()
-            only_flatpak = self.setting(["behavior", "only_flatpak"])
-
-            if only_flatpak:
-                flatpak_ids = self.get_installed_flatpak_ids()
-                current_installed_apps = {}
-                for app_id, app in self.all_apps.items():
-                    clean_id = app_id.removesuffix(".desktop")
-
-                    if clean_id in flatpak_ids:
-                        current_installed_apps[app_id] = app
-            else:
-                current_installed_apps = self.all_apps
-
-            recent_app_ids = self.get_recent_apps()
-
-            # Mass removal of remote widgets
-            if self.remote_widgets:
-                for widget in list(self.remote_widgets):
-                    if widget.get_parent() == self.flowbox:
-                        self.flowbox.remove(widget)
-                self.remote_widgets.clear()
-
-            # Handle uninstalled or filtered-out apps
-            apps_to_remove = set(self.icons.keys()) - set(current_installed_apps.keys())
-            if apps_to_remove:
-                for app_id in apps_to_remove:
-                    widget_data = self.icons.pop(app_id, None)
-                    if widget_data:
-                        vbox = widget_data["vbox"]
-                        flowbox_child = vbox.get_parent()
-                        if flowbox_child and flowbox_child.get_parent() == self.flowbox:
-                            self.flowbox.remove(flowbox_child)
-                gc.collect()
-
-            for app_id, app in current_installed_apps.items():
-                if app_id not in self.icons:
-                    self._add_app_to_flowbox(app, app_id)
-
-            # Sorting logic remains same...
-            desired_app_id_order = []
-            recent_ids_set = set(recent_app_ids)
-            for app_id in recent_app_ids:
-                if app_id in current_installed_apps and app_id in self.icons:
-                    desired_app_id_order.append(app_id)
-
-            non_recent_apps = sorted(
-                [
-                    app_id
-                    for app_id in current_installed_apps
-                    if app_id not in recent_ids_set and app_id in self.icons
-                ],
-                key=lambda app_id: current_installed_apps[app_id].get_name().lower(),
-            )
-            desired_app_id_order.extend(non_recent_apps)
-            self.desired_app_order = desired_app_id_order
-
-            self.flowbox.invalidate_sort()
-            self.flowbox.invalidate_filter()
-
-        def _finalize_popover_setup(self, is_initial_setup=False):
-            """Applies final layout sizing to the popover."""
-            min_size, natural_size = self.flowbox.get_preferred_size()
-            width = natural_size.width if natural_size else 0
-            self.scrolled_window.set_size_request(
-                self.popover_width, self.popover_height
-            )
-            self.scrolled_window.set_min_content_width(width)
-            self.scrolled_window.set_min_content_height(self.min_app_grid_height)
-            if self.popover_launcher:
-                # create_popover already parented it to the button, parenting a
-                # popover twice is a Gtk-CRITICAL.
-                if self.popover_launcher.get_parent() is not self.appmenu:  # pyright: ignore
-                    self.popover_launcher.set_parent(self.appmenu)  # pyright: ignore
-                if not is_initial_setup:
-                    self.popover_launcher.popup()  # pyright: ignore
-
-        def on_keypress(self, *_):
-            """Launches the searched application using gtk-launch for desktop ID integration."""
-            if not self.search_get_child:
-                return
-
-            desktop_id = f"{self.search_get_child}.desktop"
-
+        def restart_panel(self):
+            """Starts the panel again from its own run.py."""
+            run_script = os.path.join(self.path_handler.get_root_path(), "run.py")
+            restart_cmd = f"nohup python {run_script} > /dev/null 2>&1 &"
+            cmd_list = ["bash", "-c", f"({restart_cmd}) & disown"]
             if os.path.exists("/.flatpak-info"):
-                final_cmd = [
-                    "flatpak-spawn",
-                    "--host",
-                    "--env=GDK_BACKEND=wayland",
-                    f"--env=WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY', 'wayland-0')}",
-                    "gtk-launch",
-                    desktop_id,
-                ]
-            else:
-                final_cmd = ["gtk-launch", desktop_id]
-
+                cmd_list = ["flatpak-spawn", "--host"] + cmd_list
             try:
-                full_cmd_string = shlex.join(final_cmd)
-
-                self.run_cmd(full_cmd_string)
-                self.add_recent_app(desktop_id)
+                self.run_cmd(shlex.join(cmd_list))
             except Exception as e:
-                self.logger.error(
-                    f"AppLauncher: Search launch failed via gtk-launch: {e}"
-                )
+                self.logger.error(f"AppLauncher: Panel Restart failed: {e}")
 
-            if self.popover_launcher:
-                self.popover_launcher.popdown()  # pyright: ignore
-
-        def _add_app_to_flowbox(self, app, app_id):
-            """Creates visual entry for an application and adds to grid."""
-            keywords = (
-                " ".join(app.get_keywords()) if hasattr(app, "get_keywords") else ""
-            )
-            display_name = app.get_name() if app.get_name() else app_id
-            cmd = app_id
-            if display_name.count(" ") > 2:
-                truncated_display_name = " ".join(display_name.split()[:3])
-            else:
-                truncated_display_name = display_name
-            icon = app.get_icon()
-            if icon is None:
-                icon = self.gio.ThemedIcon.new_with_default_fallbacks(
-                    "application-x-executable-symbolic"
-                )
-            if app_id not in self.icons:
-                vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 5)
-                vbox.set_halign(self.gtk.Align.CENTER)
-                vbox.set_valign(self.gtk.Align.CENTER)
-                vbox.add_css_class("app-launcher-vbox")
-                vbox.MYTEXT = (display_name, cmd, keywords, False)  # pyright: ignore
-                image = self.gtk.Image.new_from_gicon(icon)
-                image.set_halign(self.gtk.Align.CENTER)
-                image.add_css_class("app-launcher-icon-from-popover")
-                self.gtk_helper.add_cursor_effect(image)
-                label = self.gtk.Label.new(truncated_display_name)
-                label.set_max_width_chars(20)
-                label.set_ellipsize(self.pango.EllipsizeMode.END)
-                label.set_halign(self.gtk.Align.CENTER)
-                label.add_css_class("app-launcher-label-from-popover")
-                self.icons[app_id] = {"icon": image, "label": label, "vbox": vbox}
-                vbox.append(image)
-                vbox.append(label)
-                gesture = self.gtk.GestureClick.new()
-                gesture.set_button(self.gdk.BUTTON_SECONDARY)
-                gesture.connect(
-                    "pressed", self.menu_handler.on_right_click_popover, vbox
-                )
-                vbox.add_controller(gesture)
-                self.flowbox.append(vbox)
-
-        def app_sort_func(self, child1, child2, user_data=None):
-            """Orders applications based on the desired sort order."""
-            v1, v2 = child1.get_child(), child2.get_child()
-            if (
-                not v1
-                or not v2
-                or not hasattr(v1, "MYTEXT")
-                or not hasattr(v2, "MYTEXT")
-            ):
-                return 0
-
-            data1, data2 = v1.MYTEXT, v2.MYTEXT
-            app_id_1, app_id_2 = data1[1], data2[1]
-            is_rem_1 = data1[3] if len(data1) > 3 else False
-            is_rem_2 = data2[3] if len(data2) > 3 else False
-
-            if is_rem_1 != is_rem_2:
-                return 1 if is_rem_1 else -1
-
-            try:
-                index1 = self.desired_app_order.index(app_id_1)
-            except ValueError:
-                index1 = 999
-            try:
-                index2 = self.desired_app_order.index(app_id_2)
-            except ValueError:
-                index2 = 999
-            return (index1 > index2) - (index1 < index2)
-
-        def add_recent_app(self, app_id: str):
-            """Proxies the application ID to the database manager."""
-            self.recent_db.add_app(app_id)
-
-        def get_recent_apps(self):
-            """Retrieves recent application IDs from the database manager."""
-            return self.recent_db.fetch_recent()
-
-        def run_app_from_launcher(self, x, y):
-            """Executes the selected application using gtk-launch for desktop ID integration."""
-            selected = x.get_selected_children()
-            if not selected:
-                return
-            vbox = selected[0].get_child()
-            if not hasattr(vbox, "MYTEXT"):
-                return
-
-            data = vbox.MYTEXT
-            desktop_id = data[1]
-
-            # Construct command using gtk-launch and the desktop entry ID
+        def open_app(self, app):
+            """Starts an app with gtk-launch, which knows its .desktop file."""
+            command = ["gtk-launch", app.get_id()]
             if os.path.exists("/.flatpak-info"):
-                final_cmd_list = [
+                display = os.environ.get("WAYLAND_DISPLAY", "wayland-0")
+                command = [
                     "flatpak-spawn",
                     "--host",
                     "--env=GDK_BACKEND=wayland",
-                    f"--env=WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY', 'wayland-0')}",
-                    "gtk-launch",
-                    desktop_id,
-                ]
-            else:
-                final_cmd_list = ["gtk-launch", desktop_id]
-
+                    f"--env=WAYLAND_DISPLAY={display}",
+                ] + command
             try:
-                full_cmd_string = shlex.join(final_cmd_list)
-                self.run_cmd(full_cmd_string)
-                self.add_recent_app(desktop_id)
+                self.run_cmd(shlex.join(command))
+                self.recent_db.add_app(app.get_id())
             except Exception as e:
                 self.logger.error(f"AppLauncher: Launch failed via gtk-launch: {e}")
 
-            if self.popover_launcher:
-                self.popover_launcher.popdown()  # pyright: ignore
-            self.update_flowbox()
+        def on_filter(self, name, on):
+            """A filter of the page with every app."""
+            setattr(self, name, on)
+            self.set_plugin_setting(["behavior", name], on)
+            self.show_apps()
+
+        # ---- Apps --------------------------------------------------------
+
+        def ignored_ids(self):
+            """The hidden apps."""
+            return list(self.get_plugin_setting(["behavior", "ignored_apps"], []) or [])
+
+        def pinned_ids(self):
+            """The pinned apps; the ones of the dock until the user pins one."""
+            pins = self.get_plugin_setting(["pinned"], None)
+            if pins is None:
+                limit = self.view_columns * ROWS_AT_HOME
+                return first_pins(self.menu_handler.dock_items(), self.all_apps, limit)
+            return [pin for pin in pins if pin in self.all_apps]
+
+        @property
+        def view_columns(self):
+            return max(3, int(self.max_apps_per_row))
+
+        def visible_apps(self):
+            """The apps that are not hidden nor filtered out, by their id."""
+            ignored = set() if self.show_ignored else set(self.ignored_ids())
+            return {
+                app_id: app
+                for app_id, app in self.all_apps.items()
+                if app_id not in ignored and (app.flatpak or not self.only_flatpak)
+            }
+
+        def show_apps(self):
+            """Puts the apps on the page, or the search results while one is typed."""
+            if self.view is None:
+                return
+            apps = self.visible_apps()
+            pinned = [i for i in self.pinned_ids() if i in apps]
+            self.view.show_apps(
+                [apps[app_id] for app_id in pinned],
+                recent_apps(
+                    self.recent_db.fetch_recent(),
+                    apps,
+                    pinned,
+                    self.view_columns * ROWS_AT_HOME,
+                ),
+                by_name(apps.values()),
+            )
+            if self.view.text:
+                self.show_matches(self.view.text)
+
+        def show_matches(self, text):
+            times = self.recent_db.fetch_times()
+            recent = sorted(times, key=times.get, reverse=True)
+            found = search(text, self.visible_apps().values(), recent)
+            self.view.show_results(found, times)
+
+        # ---- Search ------------------------------------------------------
+
+        def on_search(self, text):
+            """The text changed: this computer at once, Flathub after a pause."""
+            if self.search_timeout_id:
+                self.glib.source_remove(self.search_timeout_id)
+                self.search_timeout_id = None
+            if not text:
+                return
+            self.show_matches(text)
+            if len(text) >= STORE_MIN_LETTERS:
+                self.search_timeout_id = self.glib.timeout_add(
+                    SEARCH_DELAY_MS, self._ask_store, text
+                )
+
+        def _ask_store(self, text):
+            self.search_timeout_id = None
+            self.run_in_thread(self._search_store, text)
+            return False
+
+        def _search_store(self, text):
+            """Thread: Flathub's answer."""
+            hits = self.remote_apps.search(text)
+            self.schedule_in_gtk_thread(self._show_store, text, hits)
+
+        def _show_store(self, text, hits):
+            if text == self.view.text:  # else the user typed on
+                self.view.show_store(new_hits(hits, self.all_apps, STORE_SHOWN))
+
+        # ---- The popover -------------------------------------------------
 
         def ensure_popover_launcher(self):
             """Builds the popover the first time it is needed."""
@@ -759,123 +409,41 @@ def get_plugin_class():
 
         def open_popover_launcher(self, *_):
             """Toggles the visibility of the launcher popover."""
-            if self.popover_launcher is None:
-                # First click. The build already filled the grid, so skip the
-                # extra update_flowbox() pass the normal path does.
-                self.ensure_popover_launcher()
-                self.flowbox.unselect_all()
-                self.popover_launcher.popup()  # pyright: ignore
-                self.searchbar.set_text("")
-                return
-            if self.popover_launcher:
-                if self.popover_launcher.is_visible():  # pyright: ignore
-                    self.popover_launcher.popdown()  # pyright: ignore
-                else:
-                    self.update_flowbox()
-                    self.flowbox.unselect_all()
-                    self.popover_launcher.popup()  # pyright: ignore
-                    self.searchbar.set_text("")
+            popover = self.ensure_popover_launcher()
+            if popover.is_visible():
+                popover.popdown()
+            else:
+                popover.popup()
 
-        def popover_is_open(self, *_):
-            """Handles UI logic when the popover opens."""
-            self.update_flowbox()
+        def popover_is_open(self, popover, *_):
+            """The popover was shown (it also says when it was hidden)."""
+            if not popover.get_visible():
+                return
             self.set_keyboard_on_demand(panel=self.panel_window)
-            vadjustment = self.scrolled_window.get_vadjustment()
-            vadjustment.set_value(0)
+            self.all_apps = self.scanner.scan()
+            self.show_apps()
+            self.view.start()
 
         def popover_is_closed(self, *_):
             """Handles UI logic when the popover closes."""
-            self.set_keyboard_on_demand(False, panel=self.panel_window)
-            for widget in list(self.remote_widgets):
-                if widget.get_parent():
-                    self.flowbox.remove(widget)
-            self.remote_widgets.clear()
-            self.flowbox.invalidate_filter()
-
-        def on_searchbar_key_release(self, widget, event):
-            """Closes popover on Escape key press."""
-            if event.keyval == self.gdk.KEY_Escape:
-                if self.popover_launcher:
-                    self.popover_launcher.popdown()  # pyright: ignore
-                return True
-            return False
-
-        def on_show_searchbar_action_actived(self, action, parameter):
-            """Activates the search mode."""
-            self.searchbar.set_search_mode(True)  # pyright: ignore
-
-        def on_search_entry_changed(self, searchentry):
-            """Updates grid filter and schedules a remote search."""
-            searchentry.grab_focus()
+            # The panel keeps taking keys, as it was created. If it stopped here, the
+            # next click would not give it the keyboard, and jff closes the popover
+            # of a panel that takes keys while the keyboard is somewhere else.
+            if self.panel_window is not None:
+                self.panel_window.set_focus(None)
             if self.search_timeout_id:
                 self.glib.source_remove(self.search_timeout_id)
                 self.search_timeout_id = None
 
-            for widget in list(self.remote_widgets):
-                if widget.get_parent():
-                    self.flowbox.remove(widget)
-            self.remote_widgets.clear()
-
-            self.flowbox.invalidate_filter()
-            query = searchentry.get_text().strip().lower()
-            if len(query) >= 3:
-                self.search_timeout_id = self.glib.timeout_add(
-                    350, self.remote_apps._trigger_remote_search, query
-                )
-
-        def manage_local_app(self, app_id, app_info):
-            """Opens the Uninstall Window for local Flatpaks."""
-            hit_data = {
-                "name": app_info.get_name(),
-                "_local_icon": None,  # AppScanner info usually handles icon differently
-            }
-
-            FlatpakUninstallWindow(self, hit_data, app_id)
-
-            def configure_uninstall_view():
-                id_found = self.view_id_found(title="Flatpak Uninstaller")
-                if id_found:
-                    self.compositor_helper.center_view_on_output(id_found[0], 800, 710)
-
-            self.glib.timeout_add(150, configure_uninstall_view)
-
         def install_remote_app(self, hit: dict):
-            """Triggers installation and closes the launcher popover."""
+            """Opens the installer of a Flathub app."""
             self.menu_handler.pkg_helper.install_flatpak(hit)
-            if self.popover_launcher:
-                self.popover_launcher.popdown()  # pyright: ignore
 
             def configure_view_later():
                 id_found = self.view_id_found(title="Flatpak Installer")
                 if id_found:
-                    id = id_found[0]
-                    self.compositor_helper.center_view_on_output(id, 800, 710)
+                    self.compositor_helper.center_view_on_output(id_found[0], 800, 710)
 
             self.glib.timeout_add(100, configure_view_later)
-
-        def on_filter_invalidate(self, row):
-            """Filters based on search query and the ignore list."""
-            text_to_search = self.searchbar.get_text().strip().lower()
-            child = row.get_child()
-
-            if not child or not hasattr(child, "MYTEXT"):
-                return False
-
-            data = child.MYTEXT
-            display_name, desktop_id, keywords = data[0], data[1], data[2]
-            is_remote = data[3] if len(data) > 3 else False
-
-            if is_remote:
-                return True
-
-            ignored_list = self.get_plugin_setting(["behavior", "ignored_apps"], [])
-            if not self.show_ignored and desktop_id in ignored_list:
-                return False
-
-            combined_text = f"{display_name} {desktop_id} {keywords}".lower()
-            if text_to_search in combined_text:
-                self.search_get_child = desktop_id.split(".desktop")[0]
-                return True
-            return False
 
     return AppLauncher

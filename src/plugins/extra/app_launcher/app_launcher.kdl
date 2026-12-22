@@ -5,23 +5,18 @@ org.jfshell.plugin.app_launcher {
         layout {
             popover_width {
                 type "int"
-                default 600
-                hint "The fixed width (in pixels) of the main launcher popover window."
+                default 640
+                hint "Width of the launcher, in pixels."
             }
             popover_height {
                 type "int"
-                default 420
-                hint "The fixed height (in pixels) of the main launcher popover window."
-            }
-            min_app_grid_height {
-                type "int"
-                default 500
-                hint "The minimum height (in pixels) reserved for the application grid (FlowBox) inside the popover."
+                default 480
+                hint "Height of the launcher between the search box and the bottom row, in pixels."
             }
             max_apps_per_row {
                 type "int"
                 default 5
-                hint "The maximum number of application icons to display horizontally per row in the grid layout."
+                hint "Apps in a row."
             }
         }
         behavior {
@@ -79,56 +74,7 @@ org.jfshell.plugin.app_launcher {
             jff_settings {
                 type "string"
                 default "jff-settings"
-                hint "Command of the jff Settings button (the jff compositor's control center). The button is hidden when the program is not installed."
-            }
-        }
-        buttons {
-            icons {
-                settings {
-                    type "list"
-                    (list)default "settings-configure-symbolic" "systemsettings-symbolic" "settings"
-                    hint "Icons tried for the settings button."
-                }
-                jff_settings {
-                    type "list"
-                    (list)default "preferences-desktop-display-symbolic" "video-display-symbolic" "display-symbolic"
-                    hint "Icons tried for the jff_settings button."
-                }
-                lock {
-                    type "list"
-                    (list)default "system-lock-screen-symbolic" "lock-symbolic"
-                    hint "Icons tried for the lock button."
-                }
-                logout {
-                    type "list"
-                    (list)default "system-log-out-symbolic" "gnome-logout-symbolic"
-                    hint "Icons tried for the logout button."
-                }
-                suspend {
-                    type "list"
-                    (list)default "system-suspend-hibernate-symbolic" "system-suspend-symbolic"
-                    hint "Icons tried for the suspend button."
-                }
-                system-reboot-symbolic {
-                    type "list"
-                    (list)default "system-reboot-symbolic" "reboot"
-                    hint "Icons tried for the system-reboot-symbolic button."
-                }
-                system-shutdown-symbolic {
-                    type "list"
-                    (list)default "system-shutdown-symbolic" "system-shutdown-panel" "gnome-shutdown-symbolic" "system-shutdown-symbolic" "switch-off-symbolic" "preferences-system-power-symbolic"
-                    hint "Icons tried for the system-shutdown-symbolic button."
-                }
-                restart {
-                    type "list"
-                    (list)default "view-refresh-symbolic" "system-reboot-symbolic"
-                    hint "Icons tried for the restart button."
-                }
-                exit {
-                    type "list"
-                    (list)default "application-exit-symbolic" "application-exit" "exit"
-                    hint "Icons tried for the exit button."
-                }
+                hint "Command of the jff settings button (the jff compositor's control center). The button is hidden when the program is not installed."
             }
         }
         fallback_main_icons {

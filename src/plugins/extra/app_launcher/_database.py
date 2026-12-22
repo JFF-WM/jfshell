@@ -1,5 +1,5 @@
 import sqlite3
-from typing import List, Any
+from typing import Any, Dict, List
 
 class RecentAppsDatabase:
     """
@@ -81,6 +81,13 @@ class RecentAppsDatabase:
             f"SELECT app_name FROM recent_apps ORDER BY last_opened_at DESC LIMIT {self.max_recent}"
         )
         return [row[0] for row in self.cursor.fetchall()]
+
+    def fetch_times(self) -> Dict[str, float]:
+        """
+        When each app was opened last, by its identifier.
+        """
+        self.cursor.execute("SELECT app_name, last_opened_at FROM recent_apps")
+        return dict(self.cursor.fetchall())
 
     def disconnect(self) -> None:
         """
