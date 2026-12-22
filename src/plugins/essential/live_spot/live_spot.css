@@ -1,0 +1,121 @@
+/* The live spot, at the left of the single panel. Overridable from custom.css. */
+
+.live-spot button {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  transition: background-color 180ms ease;
+}
+
+.live-spot .live-spot-main {
+  padding: 2px 10px 2px 6px;
+  border-radius: 10px;
+}
+
+.live-spot button:hover {
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 9%, transparent);
+}
+
+.live-spot button:focus-visible {
+  outline: 2px solid var(--theme-status-accent, #3584e4);
+  outline-offset: -2px;
+}
+
+.live-spot-tile {
+  border-radius: 8px;
+  color: var(--main-text, #ffffff);
+}
+
+.live-spot-tile.red,
+.live-spot-tile.amber,
+.live-spot-tile.green,
+.live-spot-tile.blue,
+.live-spot-tile.purple,
+.live-spot-tile.grey {
+  color: #ffffff;
+}
+
+.live-spot-tile.red {
+  background-color: #b3322f;
+}
+
+.live-spot-tile.amber {
+  background-color: #8f6512;
+}
+
+.live-spot-tile.green {
+  background-color: #23794b;
+}
+
+.live-spot-tile.blue {
+  background-color: #2b62b5;
+}
+
+.live-spot-tile.purple {
+  background-color: #6a4bb0;
+}
+
+.live-spot-tile.grey {
+  background-color: #5e5e68;
+}
+
+.live-spot-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.live-spot-detail {
+  font-size: 11px;
+  font-feature-settings: "tnum";
+  color: color-mix(in srgb, var(--main-text, #ffffff) 68%, transparent);
+}
+
+.live-spot-title.ticks {
+  font-feature-settings: "tnum";
+}
+
+.live-spot-progress trough,
+.live-spot-progress trough progress {
+  min-height: 2px;
+  min-width: 0;
+  border: none;
+  border-radius: 1px;
+}
+
+.live-spot-progress trough {
+  background: color-mix(in srgb, var(--main-text, #ffffff) 18%, transparent);
+}
+
+.live-spot-progress trough progress {
+  background: color-mix(in srgb, var(--main-text, #ffffff) 80%, transparent);
+}
+
+.live-spot .live-spot-action {
+  padding: 5px;
+  border-radius: 8px;
+}
+
+.live-spot .live-spot-action.words {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 12%, transparent);
+}
+
+.live-spot .live-spot-action.words:hover {
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 20%, transparent);
+}
+
+.live-spot-dot {
+  min-width: 4px;
+  min-height: 4px;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 32%, transparent);
+}
+
+.live-spot-dot.shown {
+  background-color: var(--main-text, #ffffff);
+}

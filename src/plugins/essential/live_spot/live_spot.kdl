@@ -1,0 +1,41 @@
+// Settings of live_spot: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.live_spot {
+    description "The one thing that matters now, at the left of the single panel: a recording, a reminder, the microphone, a phone cast, media or an update, and the weather when nothing goes on. Turn it off to have the title of the window there."
+    settings {
+        reminder_minutes {
+            type "int"
+            default 30
+            min 1
+            max 1440
+            hint "How many minutes before its time a reminder of a note shows up."
+        }
+        show_media {
+            type "bool"
+            default true
+            hint "Show what is playing, with its buttons."
+        }
+        show_microphone {
+            type "bool"
+            default true
+            hint "Show which app uses the microphone, with a button to mute it."
+        }
+        ignored_microphone_apps {
+            type "list"
+            (list)default
+            hint "Names of apps that may use the microphone without being shown."
+        }
+        show_weather {
+            type "bool"
+            default true
+            hint "Show the weather while nothing else goes on."
+        }
+        max_chars {
+            type "int"
+            default 30
+            min 10
+            max 80
+            hint "Longest text shown, in characters; a longer one ends in '…'."
+        }
+    }
+}

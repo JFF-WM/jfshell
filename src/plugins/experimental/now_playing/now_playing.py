@@ -183,6 +183,12 @@ def get_plugin_class():
             else:
                 self.run_in_async_task(self._control(action, player))
 
+        name_of = staticmethod(player_name)
+
+        def control(self, action: str, player: str) -> None:
+            """``play_pause``, ``previous`` or ``next``, from elsewhere in the panel."""
+            self.run_in_async_task(self._control(action, player))
+
         async def _control(self, action: str, player: str) -> None:
             """
             Sends a command and shows the result without waiting for the next poll.

@@ -786,6 +786,27 @@ def get_plugin_class():
                     self.logger.error(f"Error in periodic weather update: {e}")
                     await self.asyncio.sleep(300)
 
+        def summary(self) -> Optional[Dict[str, Any]]:
+            """The weather in a few words, for elsewhere in the panel. None until
+            there is a forecast."""
+            forecast = self.forecast
+            if forecast is None or forecast.temperature is None:
+                return None
+            unit = self.weather_settings.temperature_unit
+            span = ""
+            if forecast.low is not None and forecast.high is not None:
+                low = format_temperature(forecast.low, unit)
+                span = f"{low} to {format_temperature(forecast.high, unit)}"
+            rain = forecast.rain_soon
+            return {
+                "temperature": format_temperature(forecast.temperature, unit),
+                "symbol": forecast.symbol,
+                "label": symbol_label(forecast.symbol),
+                "rain_from": rain[0][0].replace(tzinfo=None) if rain else None,
+                "range": span,
+                "place": self.weather_settings.place_label,
+            }
+
         def on_stop(self):
             """Cleanup method to cancel the periodic task when the plugin is stopped."""
             if self.update_task and not self.update_task.done():

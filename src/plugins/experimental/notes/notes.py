@@ -42,7 +42,7 @@ def get_plugin_class():
     from ._notes_capture import CaptureError, capture_area
     from ._notes_format import join_content, new_stamp, split_content
     from ._notes_images import EXTENSIONS, ImageStore
-    from ._notes_manager import NotesManager, after_reminder
+    from ._notes_manager import NotesManager, after_reminder, done_early, later_than
     from ._notes_quick import QuickNote
     from ._notes_window import NO_REMINDER, NotesWindow, image_size_ok, title_of
 
@@ -740,6 +740,26 @@ def get_plugin_class():
                 self.update_note(note_id, snooze_at=int(time.time()) + SNOOZE_SECONDS)
             elif key == "done":
                 self._finish(note_id)
+
+        # For the live spot of the panel
+
+        note_title = staticmethod(title_of)
+        when = staticmethod(dates.describe)
+
+        def finish_early(self, note_id, when):
+            """Done before its time came."""
+            note = next((n for n in self.notes if n.id == note_id), None)
+            if note is None:
+                return
+            if note.repeat or note.remind_remaining > 1:
+                self.update_note(note_id, **done_early(note, when))
+            else:
+                self._finish(note_id)
+
+        def postpone(self, note_id, when):
+            note = next((n for n in self.notes if n.id == note_id), None)
+            if note is not None:
+                self.update_note(note_id, **later_than(note, when, SNOOZE_SECONDS))
 
         def _finish(self, note_id):
             """Done: ends a reminder that has no next day, and ticks the item

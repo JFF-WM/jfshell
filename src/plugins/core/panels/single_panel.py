@@ -19,6 +19,7 @@ def get_plugin_class():
 
     # What a popover adds around its content, both sides together (px).
     POPOVER_PADDING = 20
+    SELF_SIZED = ("dock-taskbar", "live-spot")
 
     class SinglePanelPlugin(BasePlugin):
         """
@@ -157,8 +158,8 @@ def get_plugin_class():
             gtk = self.gtk
             if isinstance(widget, gtk.Popover):
                 return
-            if widget.has_css_class("dock-taskbar"):
-                return  # the dock sizes its own icons from the panel height
+            if any(widget.has_css_class(name) for name in SELF_SIZED):
+                return  # these size their own icons from the panel height
 
             if isinstance(widget, gtk.Image):
                 self._size_image(widget, m["icon_size"])

@@ -93,6 +93,17 @@ def after_reminder(note: Note, now: int) -> dict:
     }
 
 
+def done_early(note: Note, when: int) -> dict:
+    """The fields to store when the reminder that is due at ``when`` was dealt
+    with before it: it moves on as if it had been heard."""
+    return after_reminder(note, when)
+
+
+def later_than(note: Note, when: int, seconds: int) -> dict:
+    """The fields to store to be reminded ``seconds`` after ``when`` instead."""
+    return {**after_reminder(note, when), "snooze_at": when + seconds}
+
+
 class NotesManager:
     """All database access for notes; every call opens its own connection."""
 

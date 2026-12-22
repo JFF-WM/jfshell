@@ -409,6 +409,10 @@ class IPC:
         return bool(jff_msg(f"close {int(window_id)}").get("ok"))
 
     @handle_ipc_error
+    def stop_phone_cast(self) -> bool:
+        return bool(jff_msg("phone-cast-stop all").get("ok"))
+
+    @handle_ipc_error
     def list_containers(self) -> List[Dict[str, Any]]:
         """The tiling containers on the shown workspace, their windows in tab order."""
         r = jff_msg("containers")

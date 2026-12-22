@@ -7,6 +7,12 @@ def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.window_title"
     default_container = "top-panel-left"
     container, id = panel.config_handler.get_plugin_container(default_container, id)
+    from src.core.panel_mode import is_single_mode
+
+    if is_single_mode(panel) and not _live_spot_is_off(panel):
+        # The live spot has that place. Not stored, so turning it off, or going back
+        # to the classic mode, gives the title its container back.
+        container = "background"
 
     return {
         "id": id,
@@ -21,6 +27,11 @@ def get_plugin_metadata(panel):
         "deps": ["css_generator", "overview", "event_manager"],
         "description": about,
     }
+
+
+def _live_spot_is_off(panel) -> bool:
+    disabled = panel.config_handler.get_root_setting(["plugins", "disabled"], []) or []
+    return "live_spot" in disabled
 
 
 def get_plugin_class():
@@ -79,6 +90,10 @@ def get_plugin_class():
 
         # ---------------------------------------------------------- lifecycle
         def on_start(self) -> None:
+            if is_single_mode(self._panel_instance) and not _live_spot_is_off(
+                self._panel_instance
+            ):
+                return
             label = self.gtk.Label()
             label.add_css_class("window-title-text")
             label.set_valign(self.gtk.Align.CENTER)

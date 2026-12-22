@@ -87,6 +87,8 @@ def get_plugin_class():
         def on_start(self):
             """Create the systray button and register the settings."""
             self.recording = False
+            # What is being recorded, in words
+            self.recording_title = ""
             self.stop_event = None
             self.pause_event = threading.Event()
             self.recorder = None
@@ -649,6 +651,7 @@ def get_plugin_class():
             self.stop_event = threading.Event()
             self.pause_event = threading.Event()
             self.recording = True
+            self.recording_title = title
             self.discarding = False
             self.set_icon(ICON_RECORDING)
             self.btn.add_css_class("recording")

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from src.plugins.experimental.dbus.notification._activate import waits_for_answer
 from src.plugins.experimental.notes._notes_calendar import reminder_days
 from src.plugins.experimental.notes._notes_dates import find_date
-from src.plugins.experimental.notes._notes_manager import Note
+from src.plugins.experimental.notes._notes_manager import Note, done_early, later_than
 from src.plugins.experimental.notes._notes_quick import without_date
 
 NOW = datetime(2026, 12, 22, 10, 30).timestamp()
@@ -36,3 +36,16 @@ def test_only_urgent_ones_without_a_timeout_wait():
     assert not waits_for_answer({**urgent, "expire_timeout": -1})
     assert not waits_for_answer({"hints": {"urgency": 1}, "expire_timeout": 0})
     assert not waits_for_answer({"hints": None, "expire_timeout": 0})
+
+
+def test_a_reminder_can_be_dealt_with_before_its_time():
+    at = int(datetime(2026, 12, 25, 15).timestamp())
+    once = Note(1, "a", "", at, 0, 1, 0)
+    assert done_early(once, at)["remind_remaining"] == 0
+    weekly = once._replace(repeat="weekly")
+    assert done_early(weekly, at)["remind_at"] == at + 7 * 86400
+    # Later: heard once more, and not at the first time.
+    later = later_than(once, at, 600)
+    assert (later["snooze_at"], later["remind_at"]) == (at + 600, 0)
+    snoozed = once._replace(remind_at=0, remind_remaining=0, snooze_at=at)
+    assert done_early(snoozed, at) == {"snooze_at": 0}

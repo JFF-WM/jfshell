@@ -30,6 +30,7 @@ _CATEGORIES = {
     "hide_panels": "eye-off",
     "home": "home",
     "jfremote": "device-mobile",
+    "live_spot": "bulb",
     "monitor_devices": "device-desktop-analytics",
     "mullvad": "shield-lock",
     "network_icon": "network",

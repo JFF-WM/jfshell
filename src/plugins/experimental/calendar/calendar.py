@@ -28,6 +28,7 @@ def get_plugin_class():
     from pathlib import Path
 
     from src.plugins.core._base import BasePlugin
+    from src.shared.popover_beside import popup_beside
     from ._calendar_holidays import (
         clean_country,
         format_days_until,
@@ -479,10 +480,11 @@ def get_plugin_class():
             page["button"].set_active(True)
             self.activate_page(page_id)
 
-        def open_page(self, page_id) -> None:
+        def open_page(self, page_id, beside=None) -> None:
             """
             Open the popover on a page, for plugins with their own panel button.
             When the popover is already open on that page it closes instead.
+            With ``beside`` it opens at that widget and not at the clock.
             """
             if self.popover_calendar is None or page_id not in self.pages:
                 return
@@ -493,7 +495,10 @@ def get_plugin_class():
                     self.show_page(page_id)
                 return
             self.pending_page = page_id
-            self.popover_calendar.popup()
+            if beside is not None:
+                popup_beside(self.popover_calendar, beside)
+            else:
+                self.popover_calendar.popup()
 
         def on_sidebar_toggled(self, button, page_id) -> None:
             """A sidebar button changed: only the button that became active acts."""
