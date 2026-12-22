@@ -613,7 +613,7 @@ class IPC:
         Never raises: a bad argument or an unreachable jff comes back as
         ``{"ok": False, "error": ...}`` like a refusal from jff. A backlight
         reply carries ``percent``; a DDC/CI reply carries ``"pending": True``,
-        the chosen ``output`` and no level (jff shows the result as a toast).
+        the chosen ``output`` and no level.
         """
         try:
             reply = jff_msg(self.brightness_command(action, percent, monitor))

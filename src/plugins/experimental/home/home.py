@@ -438,7 +438,7 @@ def get_plugin_class():
             The monitor list is fetched every time (hotplug). Until the backend
             is known, monitors are probed with ``get`` one by one until one
             answers; a DDC answer ends the probing, since every further DDC
-            read would only make jff show a toast. A backlight is read on
+            read takes seconds and brings no level. A backlight is read on
             every opening, as its reply is quick and exact.
             """
             if not self.show_brightness or self._brightness_busy:

@@ -1,8 +1,7 @@
 """Pure helpers of the brightness row of the Home page (jff ``brightness`` IPC).
 
 jff answers in one of two shapes: a panel backlight reply with the real
-``percent``, or a DDC/CI reply with ``"pending": true`` and no level, whose
-result jff shows as its own toast.
+``percent``, or a DDC/CI reply with ``"pending": true`` and no level.
 """
 
 import re
