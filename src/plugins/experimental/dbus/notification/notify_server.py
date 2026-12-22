@@ -26,6 +26,7 @@ def get_plugin_class():
     from ._notify_server_db import Database
     from ._notify_server_ui import get_plugin_class as get_ui_class
     from ._activate import oldest_over_limit
+    from ._image import IMAGE_PATH_KEYS
 
     def run_server_in_background(panel_instance):
         server = NotificationDaemon(panel_instance)
@@ -148,6 +149,9 @@ def get_plugin_class():
                 db_icon = app_icon
                 if isinstance(image_path, str) and image_path.endswith(".png"):
                     db_icon = image_path
+                    # The picture sent with the notification wins over a file.
+                    for key in IMAGE_PATH_KEYS:
+                        clean_hints.pop(key, None)
 
                 notification_db = {
                     "id": notification_id,

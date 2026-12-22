@@ -4,6 +4,11 @@
   -gtk-icon-size: 20px;
 }
 
+.notification-preview {
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.08);
+}
+
 .notification-icon {
   -gtk-icon-size: 32px;
 }

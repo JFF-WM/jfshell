@@ -177,8 +177,11 @@ def get_plugin_class():
             click_gesture.connect("released", self.on_notification_click, notification)
             vbox.add_controller(click_gesture)
 
-            icon = self.notify_utils.load_icon(notification)
-            if icon:
+            preview = self.notify_utils.load_preview(notification, 240, 135)
+            if preview:
+                vbox.append(preview)
+            else:
+                icon = self.notify_utils.load_icon(notification)
                 icon.set_pixel_size(48)
                 vbox.append(icon)
 

@@ -267,7 +267,10 @@ def get_plugin_class():
                         notification, widget
                     ),
                 )
-            icon = self.notify_utils.load_icon(notification)
+            preview = self.notify_utils.load_preview(notification, 88, 56)
+            icon = None if preview else self.notify_utils.load_icon(notification)
+            if preview:
+                self.update_widget_safely(left_box.append, preview)
             if icon and icon.get_name():
                 icon.set_pixel_size(self.notification_icon_size)
                 icon.set_halign(self.gtk.Align.START)

@@ -5,15 +5,23 @@ from io import BytesIO
 from typing import Optional, Dict, Any
 
 from PIL import Image
-from gi.repository import Gtk, GdkPixbuf
+from gi.repository import Gdk, Gtk, GdkPixbuf
 from src.plugins.core._base import BasePlugin
+from ._image import hinted_image
 
 CUSTOM_ICON = {"notify-send": "cs-notifications-symbolic"}
+FALLBACK_ICON = "preferences-system-notifications-symbolic"
+# Pictures at least this wide or tall are shown as a preview, not as an icon.
+PREVIEW_MIN_PIXELS = 320
+PREVIEW_PIXELS = 480
+PREVIEWS_KEPT = 40
 
 
 class NotifyUtils(BasePlugin):
     def __init__(self, panel_instance):
         super().__init__(panel_instance)
+        # (path, modification time) -> texture, the oldest first
+        self._previews = {}
 
     def is_valid_path(self, path: str) -> bool:
         return os.path.exists(path)
@@ -99,6 +107,67 @@ class NotifyUtils(BasePlugin):
             self.logger.error(f"Error creating thumbnail: {e}")
             return None
 
+    def load_preview(
+        self, notification: Dict[str, Any], width: int, height: int
+    ) -> Optional[Gtk.Widget]:
+        """A preview of the picture a notification points to, such as a screenshot.
+
+        None without one, or when it is small enough to be an icon. The file is
+        read in a thread: a screenshot of several monitors takes a while.
+        """
+        hints = notification.get("hints") or {}
+        path = hinted_image(hints)
+        if "/" not in path or "image-data" in hints:
+            return None
+        info = GdkPixbuf.Pixbuf.get_file_info(path)
+        if info[0] is None or max(info[1], info[2]) < PREVIEW_MIN_PIXELS:
+            return None
+        picture = Gtk.Picture()
+        picture.set_content_fit(Gtk.ContentFit.COVER)
+        picture.set_can_shrink(True)
+        picture.set_size_request(width, height)
+        # Without a frame of its own the picture would ask for its full size.
+        frame = Gtk.ScrolledWindow()
+        frame.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.EXTERNAL)
+        frame.set_size_request(width, height)
+        frame.set_halign(Gtk.Align.CENTER)
+        frame.set_valign(Gtk.Align.START)
+        frame.set_overflow(Gtk.Overflow.HIDDEN)
+        frame.set_can_target(False)
+        frame.add_css_class("notification-preview")
+        frame.set_child(picture)
+        key = (path, os.path.getmtime(path))
+        if key in self._previews:
+            picture.set_paintable(self._previews[key])
+        else:
+            self.run_in_thread(self._read_preview, key, picture)
+        return frame
+
+    def _read_preview(self, key: tuple, picture: Gtk.Picture) -> None:
+        """Thread: reads the file and hands a small copy to the GTK thread."""
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                key[0], PREVIEW_PIXELS, PREVIEW_PIXELS, True
+            )
+        except Exception as e:
+            self.logger.error(f"Could not read the picture {key[0]}: {e}")
+            return
+        self.schedule_in_gtk_thread(self._show_preview, key, picture, pixbuf)
+
+    def _show_preview(self, key: tuple, picture: Gtk.Picture, pixbuf) -> None:
+        texture = Gdk.Texture.new_for_pixbuf(pixbuf)
+        self._previews[key] = texture
+        if len(self._previews) > PREVIEWS_KEPT:
+            del self._previews[next(iter(self._previews))]
+        picture.set_paintable(texture)
+
+    def _themed_icon(self, name: str) -> Gtk.Image:
+        """The icon ``name``, or a bell when the theme does not have it."""
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        return Gtk.Image.new_from_icon_name(
+            name if theme.has_icon(name) else FALLBACK_ICON
+        )
+
     def load_icon(self, notification: Dict[str, Any]) -> Gtk.Image:
         try:
             hints = notification.get("hints", {})
@@ -128,18 +197,20 @@ class NotifyUtils(BasePlugin):
                     if pixbuf:
                         return Gtk.Image.new_from_pixbuf(pixbuf)
 
+            app_icon = hinted_image(hints) or app_icon
+
             # Handle standard icon names or file:// paths
             if app_icon:
                 clean_path = app_icon.replace("file://", "")
                 if self.is_valid_path(clean_path):
                     return Gtk.Image.new_from_file(clean_path)
-                return Gtk.Image.new_from_icon_name(app_icon)
+                return self._themed_icon(app_icon)
 
             # Fallback
             icon_name = CUSTOM_ICON.get(
                 app_name.lower(), app_name.lower().replace(" ", "-")
             )
-            return Gtk.Image.new_from_icon_name(icon_name)
+            return self._themed_icon(icon_name)
 
         except Exception:
             return Gtk.Image.new_from_icon_name("message-new-symbolic")
