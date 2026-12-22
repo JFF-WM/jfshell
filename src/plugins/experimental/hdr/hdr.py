@@ -1,14 +1,14 @@
 def get_plugin_metadata(_):
     about = (
-        "Adds an HDR page to the clock popover: turn HDR on or off per monitor "
-        "and adjust SDR white, peak, contrast, black level, saturation, white "
-        "balance, tone mapping and gamut mapping while jff runs."
+        "Adds an HDR page to the clock popover: turn HDR on or off per monitor, "
+        "pick a ready-made mode or your own, and fine tune brightness, contrast, "
+        "shadows and color while jff runs."
     )
 
     return {
         "id": "org.jfshell.plugin.hdr",
         "name": "HDR",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "enabled": True,
         "priority": 98,
         "deps": ["calendar", "css_generator"],
@@ -17,14 +17,18 @@ def get_plugin_metadata(_):
 
 
 def get_plugin_class():
+    import threading
+
     from src.core.compositor.ipc import jff_msg
     from src.plugins.core._base import BasePlugin
-    from ._client import HdrClient, describe
+    from ._client import HdrClient
+    from ._looks import MINE, MODES, changes, from_old_settings, look_of, updated
     from ._page import HdrPage
 
     PAGE_ID = "hdr"
-    SETTINGS_KEY = ["settings"]
+    MONITORS_KEY = ["monitors"]
     RESTORE_KEY = ["restore_on_start"]
+    OLD_SETTINGS_KEY = ["settings"]
 
     class HdrPlugin(BasePlugin):
         """Plugin that adds an HDR control page to the calendar popover's sidebar."""
@@ -34,21 +38,27 @@ def get_plugin_class():
 
         def on_start(self):
             """Read the settings, build the page and add it to the popover."""
-            self.monitor = None
-            self.last_state = None
+            self.selected = ""
+            self.states = {}
             self.refresh_id = 0
+            # Raised by every change: an answer read before it is old
             self.epoch = 0
             self.page = None
             self.calendar = None
-            self._pending_restore = {}
-            self._restore_done = False
+            # Commands go to jff one at a time and in order
+            self.lock = threading.Lock()
             self.client = HdrClient(jff_msg)
 
             icon = self.setting(["icon"])
-            peak_max = self.setting(["peak_max"])
-            max_height = self.setting(["max_height"])
-            self.refresh_seconds = self.setting(["refresh_seconds"])
+            peak_max = min(max(int(self.setting(["peak_max"])), 100), 10000)
+            self.refresh_seconds = max(int(self.setting(["refresh_seconds"])), 1)
             self.restore_on_start = bool(self.get_plugin_setting(RESTORE_KEY, True))
+            # Name of a monitor -> its "enabled", "look" and "mine"
+            self.saved = dict(self.get_plugin_setting(MONITORS_KEY, {}) or {})
+            # Older versions kept one set of settings for every monitor
+            self.old_mine = from_old_settings(
+                self.get_plugin_setting(OLD_SETTINGS_KEY, {})
+            )
 
             if "calendar" not in self.plugins:
                 self.logger.error("Calendar plugin is not loaded. Cannot add HDR page.")
@@ -56,29 +66,11 @@ def get_plugin_class():
 
             self.calendar = self.plugins["calendar"]
             self.page = HdrPage(
-                self.gtk,
-                self.glib,
-                on_enabled=self.on_enabled,
-                on_change=self.on_change,
-                on_reset=self.on_reset,
-                on_copy=self.on_copy,
-                on_monitor=self.on_monitor,
-                on_restore_toggled=self.on_restore_toggled,
-                peak_max=min(max(int(peak_max), 100), 10000),
-                max_height=int(max_height),
+                self.on_action,
+                self.gtk_helper.add_cursor_effect,
+                peak_max,
+                self.restore_on_start,
             )
-
-            # Apply the persisted restore switch value BEFORE the switch is
-            # connected (done in _page.build), so no spurious callback fires.
-            self.page.set_restore_on_start(self.restore_on_start)
-
-            # Preload the last-known page values into the widgets (visual only).
-            saved = self.get_plugin_setting(SETTINGS_KEY, {}) or {}
-            if saved:
-                self.page.set_settings(saved)
-                if self.restore_on_start:
-                    self._pending_restore = dict(saved)
-
             self.calendar.add_page(
                 PAGE_ID,
                 [
@@ -87,34 +79,13 @@ def get_plugin_class():
                     "video-display-symbolic",
                 ],
                 "HDR",
-                self.page.root,
+                self.page,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,
             )
             self.plugins["css_generator"].install_css("hdr.css")
-
-            # Kick off a refresh now, so restore-to-jff runs on startup
-            # instead of only when the user opens the HDR tab.
-            if self._pending_restore:
-                self.refresh()
-
-        def _save_page_settings(self):
-            if self.page is None:
-                return
-            try:
-                self.set_plugin_setting(SETTINGS_KEY, self.page.get_settings())
-            except Exception as e:
-                self.logger.error(f"Failed to save HDR settings: {e}")
-
-        def on_restore_toggled(self, value):
-            """The user flipped the restore-on-start switch."""
-            self.restore_on_start = bool(value)
-            try:
-                self.set_plugin_setting(RESTORE_KEY, self.restore_on_start)
-            except Exception as e:
-                self.logger.error(f"Failed to save restore_on_start: {e}")
-            if not self.restore_on_start:
-                self._pending_restore = {}
+            if self.restore_on_start and self.saved:
+                self.run_in_thread(self.restore)
 
         def on_disable(self):
             self.stop_polling()
@@ -123,15 +94,18 @@ def get_plugin_class():
             if self.calendar:
                 self.calendar.remove_page(PAGE_ID)
 
+        # ---- Reading -----------------------------------------------------
+
         def on_page_show(self):
             self.refresh()
             self.stop_polling()
             self.refresh_id = self.glib.timeout_add_seconds(
-                max(int(self.refresh_seconds), 1), self.on_tick
+                self.refresh_seconds, self.on_tick
             )
 
         def on_page_hide(self):
             self.stop_polling()
+            self.page.close_tuning()
 
         def stop_polling(self):
             if self.refresh_id:
@@ -142,163 +116,138 @@ def get_plugin_class():
             self.refresh()
             return True
 
-        def refresh(self, error=None):
-            self.run_in_thread(self.fetch_state, self.monitor, self.epoch, error)
+        def refresh(self):
+            self.run_in_thread(self.read, self.epoch)
 
-        def fetch_state(self, wanted, epoch, error):
+        def read(self, epoch, changed="", error=""):
+            """Thread: the state of every monitor. ``changed`` is the one the user
+            has just changed, so its settings are kept."""
             try:
-                outputs = self.client.monitors()
-                names = [str(o.get("name", "")) for o in outputs]
-                if not names:
+                states = self.client.states()
+                if not states:
                     raise RuntimeError("jff reports no monitors")
-                name = wanted if wanted in names else names[0]
-                output = outputs[names.index(name)]
-                state = self.client.state(name, output)
             except Exception as e:
-                self.schedule_in_gtk_thread(self.apply_failure, str(e), epoch)
+                self.schedule_in_gtk_thread(self.show_failure, epoch, str(e))
                 return
-            self.schedule_in_gtk_thread(self.apply_state, names, state, epoch, error)
+            self.schedule_in_gtk_thread(self.show, epoch, states, changed, error)
 
-        def apply_state(self, names, state, epoch, error):
-            if epoch != self.epoch or self.page.timers:
-                return
-            self.monitor = state.name
-            self.last_state = state
-            self.page.enable_controls()
-            self.page.set_monitors(names, state.name)
-            self.page.set_state(state, describe(state))
-            if error:
-                self.page.set_error(error)
-
-            # One-shot: after the first successful read, push saved values to
-            # jff, but only if the restore switch is on.
-            if self._pending_restore and not self._restore_done:
-                self._restore_done = True
-                pending = self._pending_restore
-                self._pending_restore = {}
-                if self.restore_on_start:
-                    self._reapply_saved(pending)
-
-        def apply_failure(self, message, epoch):
-            if epoch != self.epoch:
-                return
-            self.page.set_unavailable(message)
-
-        def run_command(self, action, *args):
-            if not self.monitor:
-                return
-            self.epoch += 1
-            self.run_in_thread(self.execute, action, args, self.epoch)
-
-        def execute(self, action, args, epoch):
-            error = None
-            try:
-                action(*args)
-            except Exception as e:
-                error = str(e)
-            self.schedule_in_gtk_thread(self.after_command, error, epoch)
-
-        def after_command(self, error, epoch):
+        def show_failure(self, epoch, error):
             if epoch == self.epoch:
-                self.refresh(error)
+                self.page.show_unavailable(error)
 
-        def _reapply_saved(self, saved):
-            """Push saved settings to jff after a restart, when jff lost them."""
-            if not self.monitor:
+        def show(self, epoch, states, changed, error):
+            """GTK thread: the page follows what jff really has."""
+            if epoch != self.epoch or self.page.is_moving:
                 return
+            self.states = {state.name: state for state in states}
+            if self.selected not in self.states:
+                on = [state.name for state in states if state.requested]
+                self.selected = (on or list(self.states))[0]
+            if changed in self.states and not error:
+                self.save(changed)
+            self.page.show_states(states, self.selected, self.mine_of(self.selected))
+            if error:
+                self.page.show_message(error, bad=True)
+
+        # ---- Keeping -----------------------------------------------------
+
+        def mine_of(self, name):
+            return self.saved.get(name, {}).get(MINE) or self.old_mine
+
+        def save(self, name):
+            entry = updated({MINE: self.mine_of(name)}, self.states[name])
+            if entry == self.saved.get(name):
+                return
+            self.saved[name] = entry
             try:
-                if saved.get("enabled") is True:
-                    self.run_command(self.client.set_enabled, self.monitor, True)
-                if "sdr_white" in saved:
-                    self.run_command(
-                        self.client.set_sdr_white,
-                        self.monitor,
-                        int(saved["sdr_white"]),
-                    )
-                if "peak" in saved:
-                    self.run_command(
-                        self.client.set_value,
-                        self.monitor,
-                        "peak",
-                        float(saved["peak"]),
-                    )
-                for key in ("contrast", "black_level", "saturation"):
-                    if key in saved:
-                        self.run_command(
-                            self.client.set_value,
-                            self.monitor,
-                            key,
-                            float(saved[key]),
-                        )
-                wb = saved.get("white_balance")
-                if wb and len(wb) == 3:
-                    self.run_command(
-                        self.client.set_value,
-                        self.monitor,
-                        "white-balance",
-                        *[float(v) for v in wb],
-                    )
-                if "tone_map" in saved:
-                    self.run_command(
-                        self.client.set_value,
-                        self.monitor,
-                        "tone-map",
-                        saved["tone_map"],
-                    )
-                if "gamut_map" in saved:
-                    self.run_command(
-                        self.client.set_value,
-                        self.monitor,
-                        "gamut-map",
-                        saved["gamut_map"],
-                    )
+                self.set_plugin_setting(MONITORS_KEY, self.saved)
             except Exception as e:
-                self.logger.error(f"Failed to reapply HDR settings: {e}")
+                self.logger.error(f"Failed to save HDR settings: {e}")
 
-        def on_enabled(self, enabled):
-            self._save_page_settings()
-            self.run_command(self.client.set_enabled, self.monitor, bool(enabled))
+        def restore(self):
+            """Thread: gives each monitor what was kept for it. Nothing is sent for
+            what jff already has, as after a restart of the panel alone."""
+            with self.lock:
+                try:
+                    states = self.client.states()
+                except Exception as e:
+                    self.logger.error(f"HDR settings not restored: {e}")
+                    return
+                for state in states:
+                    entry = self.saved.get(state.name)
+                    if not entry:
+                        continue
+                    for key, value in changes(look_of(state), entry.get("look", {})):
+                        self.try_to(self.client.set, state.name, key, value)
+                    enabled = entry.get("enabled")
+                    if isinstance(enabled, bool) and enabled != state.requested:
+                        self.try_to(self.client.set_enabled, state.name, enabled)
 
-        def on_change(self, key, values):
-            self._save_page_settings()
-            if key == "sdr_white":
-                self.run_command(self.client.set_sdr_white, self.monitor, values[0])
-            elif key == "white-balance":
-                self.run_command(
-                    self.client.set_value,
-                    self.monitor,
-                    key,
-                    *[float(v) for v in values],
-                )
-            elif key in ("contrast", "black-level", "saturation"):
-                self.run_command(
-                    self.client.set_value, self.monitor, key, float(values[0])
-                )
-            else:
-                self.run_command(self.client.set_value, self.monitor, key, values[0])
+        def try_to(self, command, *args):
+            try:
+                command(*args)
+            except Exception as e:
+                self.logger.error(f"HDR settings of {args[0]} not restored: {e}")
 
-        def on_reset(self):
-            self.run_command(self.client.reset, self.monitor)
+        # ---- Changing ----------------------------------------------------
 
-        def on_monitor(self, name):
-            self.monitor = name
+        def on_action(self, action, monitor, value):
+            """GTK thread: what the user does on the page."""
+            if action == "restore":
+                self.restore_on_start = value
+                self.set_plugin_setting(RESTORE_KEY, value)
+            elif action == "copy":
+                self.copy(self.states.get(monitor))
+            elif action == "select":
+                self.selected = monitor
+                self.epoch += 1
+                self.refresh()
+            elif action == "enable":
+                self.selected = monitor
+                self.run_command(monitor, self.client.set_enabled, monitor, value)
+            elif action == "set":
+                self.run_command(monitor, self.client.set, monitor, *value)
+            elif action == "reset":
+                self.run_command(monitor, self.client.reset, monitor)
+            elif action == "mode":
+                self.choose_mode(monitor, value)
+
+        def choose_mode(self, monitor, key):
+            look = next((mode.look for mode in MODES if mode.key == key), None)
+            if look is None:
+                look = self.mine_of(monitor)
+                if not look:
+                    self.page.open_tuning()  # there is none yet: make it there
+                    return
+            wanted = changes(look_of(self.states[monitor]), look)
+            self.run_command(monitor, self.apply, monitor, wanted)
+
+        def apply(self, monitor, wanted):
+            for key, value in wanted:
+                self.client.set(monitor, key, value)
+
+        def run_command(self, monitor, command, *args):
             self.epoch += 1
-            self.refresh()
+            self.run_in_thread(self.execute, self.epoch, monitor, command, args)
 
-        def on_copy(self):
-            state = self.last_state
+        def execute(self, epoch, monitor, command, args):
+            """Thread: one change, then the state it left behind."""
+            error = ""
+            with self.lock:
+                try:
+                    command(*args)
+                except Exception as e:
+                    error = str(e)
+            self.read(epoch, monitor, error)
+
+        def copy(self, state):
             if state is None or not state.kdl:
-                self.page.set_note("Nothing differs from the config file.")
+                self.page.show_note("Nothing differs from the config file.")
                 return
             display = self.gdk.Display.get_default()
-            clipboard = display.get_clipboard() if display else None
-            if clipboard is None:
-                self.page.set_error("No clipboard to copy to.")
-                return
-            try:
-                clipboard.set(state.kdl)
-            except Exception:
-                clipboard.set_content(self.gdk.ContentProvider.new_for_value(state.kdl))
-            self.page.set_note("Copied the changed lines for the output block.")
+            display.get_clipboard().set(state.kdl)
+            self.page.show_note(
+                f'Copied. Paste it in output "{state.name}" of the jff config file.'
+            )
 
     return HdrPlugin

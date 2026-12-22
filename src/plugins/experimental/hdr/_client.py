@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 DEFAULT_TONE_MAP = "knee"
 DEFAULT_GAMUT_MAP = "compress"
+DEFAULT_SDR_WHITE = 203
 DEFAULT_CONTRAST = 1.0
 DEFAULT_BLACK_LEVEL = 0.0
 DEFAULT_SATURATION = 1.0
@@ -28,8 +29,10 @@ class HdrState:
     active: bool = False
     reason: Optional[str] = None
     eotf: Optional[str] = None
+    # The one in use, and the one set in place of the monitor's own
     peak: Optional[int] = None
-    sdr_white: int = 203
+    peak_set: Optional[int] = None
+    sdr_white: int = DEFAULT_SDR_WHITE
     bits: Optional[int] = None
     scanout_active: bool = False
     scanout_reason: Optional[str] = None
@@ -71,9 +74,8 @@ def parse_state(output: Dict[str, Any], settings_reply: Dict[str, Any]) -> HdrSt
     settings = settings_reply.get("settings") or {}
     scanout = hdr.get("scanout") or {}
     light = hdr.get("content_light") or {}
-    peak = settings.get("peak")
-    if peak is None:
-        peak = hdr.get("peak")
+    peak_set = settings.get("peak")
+    peak = hdr.get("peak") if peak_set is None else peak_set
     changed = settings_reply.get("changed")
     return HdrState(
         name=str(output.get("name", "")),
@@ -82,7 +84,8 @@ def parse_state(output: Dict[str, Any], settings_reply: Dict[str, Any]) -> HdrSt
         reason=hdr.get("reason"),
         eotf=hdr.get("eotf"),
         peak=int(peak) if isinstance(peak, (int, float)) else None,
-        sdr_white=int(_number(hdr.get("sdr_white"), 203)),
+        peak_set=int(peak_set) if isinstance(peak_set, (int, float)) else None,
+        sdr_white=int(_number(hdr.get("sdr_white"), DEFAULT_SDR_WHITE)),
         bits=hdr.get("bits"),
         scanout_active=bool(scanout.get("active", False)),
         scanout_reason=scanout.get("reason"),
@@ -97,22 +100,6 @@ def parse_state(output: Dict[str, Any], settings_reply: Dict[str, Any]) -> HdrSt
         changed=list(changed) if isinstance(changed, list) else [],
         kdl=settings_reply.get("kdl"),
     )
-
-
-def describe(state: HdrState) -> str:
-    """One line for the status row: what the monitor does, or why it does not."""
-    if state.active:
-        parts = ["Active"]
-        if state.eotf:
-            parts.append(state.eotf)
-        if state.peak:
-            parts.append(f"peak {state.peak} nits")
-        if state.bits:
-            parts.append(f"{state.bits} bit")
-        return " · ".join(parts)
-    if state.requested:
-        return state.reason or "Requested, not active"
-    return "Off"
 
 
 class HdrClient:
@@ -153,14 +140,28 @@ class HdrClient:
         """Turn HDR on or off for a monitor."""
         self._request(f"hdr {'on' if enabled else 'off'} {self._monitor(name)}")
 
-    def set_sdr_white(self, name: str, nits: int) -> None:
-        """SDR white of a monitor in cd/m²."""
-        self._request(f"sdr-white {int(nits)} {self._monitor(name)}")
+    def states(self) -> List[HdrState]:
+        """The HDR state of every monitor."""
+        return [self.state(str(o.get("name", "")), o) for o in self.monitors()]
 
-    def set_value(self, name: str, key: str, *values: Any) -> None:
-        """One ``hdr-set`` setting, a float is sent with two decimals."""
-        words = [f"{v:.2f}" if isinstance(v, float) else str(v) for v in values]
-        self._request(f"hdr-set {self._monitor(name)} {key} {' '.join(words)}")
+    def set(self, name: str, key: str, value: Any) -> None:
+        """One setting, by its name in ``HdrState``. None goes back to the default."""
+        name = self._monitor(name)
+        if key == "sdr_white":
+            nits = DEFAULT_SDR_WHITE if value is None else int(value)
+            self._request(f"sdr-white {nits} {name}")
+            return
+        if value is None:
+            text = "default"
+        elif key == "peak":
+            text = str(int(value))  # jff takes no decimals here
+        elif isinstance(value, (list, tuple)):
+            text = " ".join(f"{float(part):.2f}" for part in value)
+        elif isinstance(value, (int, float)):
+            text = f"{float(value):.2f}"
+        else:
+            text = str(value)
+        self._request(f"hdr-set {name} {key.replace('_', '-')} {text}")
 
     def reset(self, name: str) -> None:
         """Give the monitor the HDR settings of the config file."""

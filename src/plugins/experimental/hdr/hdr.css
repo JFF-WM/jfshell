@@ -1,77 +1,165 @@
+/* HDR page of the clock popover. The cards (.calendar-card and the accent one,
+   .calendar-today) come from calendar.css.
+
+   The popover is a CSS child of the panel: the .hdr-page prefix is what makes the
+   button rules win over the panel's own ".single-panel button". */
+
 .hdr-page {
-  min-width: 340px;
+  min-width: 360px;
+  padding: 10px;
 }
 
 .hdr-title {
+  font-size: 1.25em;
   font-weight: 700;
-  font-size: 1.05em;
-  color: var(--theme-status-accent, #3daee9);
 }
 
-.hdr-header-button {
-  min-width: 32px;
-  min-height: 32px;
+.hdr-name {
+  font-weight: 600;
+}
+
+.hdr-note,
+.hdr-value {
+  font-size: 0.9em;
+  opacity: 0.75;
+  font-feature-settings: "tnum";
+}
+
+.hdr-message {
+  margin: 0 4px;
+  opacity: 0.75;
+}
+
+.hdr-message.bad {
+  opacity: 1;
+  color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.hdr-page button {
+  min-height: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hdr-page button.hdr-icon-button {
+  min-width: 30px;
+  min-height: 30px;
   padding: 0;
-  border-radius: var(--radius-s, 8px);
-  background-color: var(--color-bg-popover, rgba(255, 255, 255, 0.06));
-  box-shadow: none;
+  border-radius: 8px;
 }
 
-.hdr-header-button:hover {
-  background-color: color-mix(in srgb, var(--theme-status-accent, #3daee9) 25%, transparent);
+.hdr-page button.hdr-icon-button:hover {
+  background-color: alpha(currentColor, 0.12);
 }
 
-.hdr-monitor-pill {
-  padding: 2px 12px;
-  border-radius: 999px;
-  min-height: 26px;
-  background-color: var(--color-bg-popover, rgba(255, 255, 255, 0.06));
-  box-shadow: none;
+/* ---- Monitors ------------------------------------------------------------ */
+
+.hdr-monitor {
+  padding: 8px 12px 8px 8px;
+  border: 2px solid transparent;
 }
 
-.hdr-monitor-pill:checked {
-  background-color: var(--theme-status-accent, #3daee9);
+.hdr-monitor.selected {
+  border-color: var(--theme-status-accent, #3584e4);
+}
+
+.hdr-page button.hdr-select {
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-weight: inherit;
+}
+
+.hdr-monitor-name {
+  font-weight: 700;
+}
+
+.hdr-page switch:checked {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+/* ---- Modes --------------------------------------------------------------- */
+
+.hdr-page button.hdr-mode {
+  padding: 10px 4px;
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.08);
+}
+
+.hdr-page button.hdr-mode:hover {
+  background-color: alpha(currentColor, 0.16);
+}
+
+.hdr-page button.hdr-mode.on,
+.hdr-page button.hdr-choice.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+}
+
+.hdr-mode.on label,
+.hdr-mode.on image,
+.hdr-choice.on label {
   color: #ffffff;
 }
 
-.hdr-card {
-  padding: 10px 12px;
-  border-radius: var(--radius-s, 8px);
-  background-color: var(--color-bg-popover, rgba(255, 255, 255, 0.06));
-}
-
-.hdr-card-title {
+.hdr-mode.on label,
+.hdr-choice.on label {
   font-weight: 700;
 }
 
-.hdr-status {
-  font-size: 0.9em;
-  opacity: 0.75;
-}
+/* ---- Settings ------------------------------------------------------------ */
 
-.hdr-status.hdr-error {
-  color: var(--theme-status-error, #e5534b);
-  opacity: 1;
-}
-
-.hdr-section {
-  margin-top: 4px;
-  font-weight: 700;
-  font-size: 0.9em;
-  opacity: 0.7;
-}
-
-.hdr-row-value {
-  font-size: 0.9em;
-  opacity: 0.75;
+.hdr-page scale.hdr-scale {
+  margin: 0 -10px;
+  padding: 8px 10px;
 }
 
 .hdr-scale highlight {
-  background-color: var(--theme-status-accent, #3daee9);
+  background-color: var(--theme-status-accent, #3584e4);
 }
 
-.hdr-info {
+.hdr-choices {
+  padding: 3px;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.hdr-page button.hdr-choice {
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+.hdr-page button.hdr-pill {
+  min-height: 26px;
   margin-top: 4px;
-  font-size: 0.85em;
-  opacity: 0.65;
+  padding: 0 12px;
+  border-radius: 9px;
+  background-color: alpha(currentColor, 0.12);
+}
+
+.hdr-page button.hdr-pill:hover {
+  background-color: alpha(currentColor, 0.22);
+}
+
+.hdr-page button.hdr-line {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 93%,
+    var(--main-text, #ffffff)
+  );
+  font-weight: inherit;
+}
+
+.hdr-page button.hdr-line:hover {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 85%,
+    var(--main-text, #ffffff)
+  );
 }

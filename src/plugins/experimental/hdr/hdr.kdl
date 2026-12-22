@@ -11,12 +11,7 @@ org.jfshell.plugin.hdr {
         peak_max {
             type "int"
             default 4000
-            hint "Upper end of the peak brightness slider, in nits (100 to 10000)."
-        }
-        max_height {
-            type "int"
-            default 420
-            hint "Height in pixels the settings list grows to before it scrolls."
+            hint "Upper end of the highlights slider, in nits (100 to 10000)."
         }
         refresh_seconds {
             type "int"

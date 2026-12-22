@@ -1,463 +1,503 @@
-"""The HDR page of the clock popover: widgets only, the plugin does the talking.
+"""The HDR page: the monitors, the modes and the fine tuning."""
 
-Everything GTK comes in through the constructor (``gtk`` and ``glib``), so the
-module has no top-level imports of its own.
-"""
+from typing import Any, Callable, Dict, List, Mapping, Optional
+
+from gi.repository import GLib, Gtk, Pango  # pyright: ignore
+
+from ._client import HdrState
+from ._looks import MINE, MODES, look_of, mode_of, status_text
 
 SLIDER_DELAY_MS = 180
+LIST_HEIGHT = 380
 
-# key, label, min, max, step, unit ("" shows a plain number), digits
-SLIDERS = (
-    ("sdr_white", "SDR white", 10.0, 1000.0, 1.0, "nits", 0),
-    ("peak", "Peak brightness", 100.0, 4000.0, 10.0, "nits", 0),
-    ("contrast", "Contrast", 0.5, 2.0, 0.05, "", 2),
-    ("black_level", "Black level", -5.0, 5.0, 0.1, "nits", 1),
-    ("saturation", "Saturation", 0.0, 2.0, 0.05, "", 2),
-    ("wb_r", "Red gain", 0.5, 1.5, 0.01, "", 2),
-    ("wb_g", "Green gain", 0.5, 1.5, 0.01, "", 2),
-    ("wb_b", "Blue gain", 0.5, 1.5, 0.01, "", 2),
-)
+# setting: name, explanation, lowest, highest, step, decimals, unit
+SLIDERS = {
+    "sdr_white": (
+        "Desktop brightness",
+        "How bright normal windows look",
+        (10, 1000, 1, 0, " nits"),
+    ),
+    "peak": (
+        "Highlights",
+        "The brightest parts of HDR videos and games",
+        (100, 4000, 10, 0, " nits"),
+    ),
+    "contrast": (
+        "Contrast",
+        "Higher makes dark parts darker and highlights brighter",
+        (0.5, 2.0, 0.05, 2, ""),
+    ),
+    "black_level": (
+        "Shadows",
+        "Higher shows more in the dark parts, lower makes them blacker",
+        (-5.0, 5.0, 0.1, 1, " nits"),
+    ),
+    "saturation": (
+        "Color strength",
+        "0 is grey, 1 is normal",
+        (0.0, 2.0, 0.05, 2, ""),
+    ),
+    "red": ("Red light", "", (0.5, 1.5, 0.01, 2, "")),
+    "green": ("Green light", "", (0.5, 1.5, 0.01, 2, "")),
+    "blue": ("Blue light", "", (0.5, 1.5, 0.01, 2, "")),
+}
+GAINS = ("red", "green", "blue")
+TUNING = ("contrast", "black_level", "saturation") + GAINS
+# setting: name, then value, text and explanation of each choice
+CHOICES = {
+    "tone_map": (
+        "Highlights too bright for the screen",
+        (
+            ("knee", "Punchy", "Keeps the rest untouched (knee)"),
+            ("bt2390", "Smooth", "Keeps more detail in them (BT.2390)"),
+        ),
+    ),
+    "gamut_map": (
+        "Colors the screen can't show",
+        (
+            ("compress", "Right tone", "Slightly paler, the same tone (compress)"),
+            ("clip", "Full strength", "Stronger, the tone may shift (clip)"),
+        ),
+    ),
+}
 
-SECTIONS = (
-    ("Brightness", ("sdr_white", "peak", "contrast", "black_level")),
-    ("Color", ("saturation", "wb_r", "wb_g", "wb_b")),
-)
 
-# Choices of the two dropdowns: config value and the text shown.
-TONE_MAPS = (("knee", "Knee"), ("bt2390", "BT.2390"))
-GAMUT_MAPS = (("compress", "Compress"), ("clip", "Clip"))
+def _label(text: str = "", css: str = "", wrap: bool = False) -> Gtk.Label:
+    label = Gtk.Label(label=text, xalign=0)
+    if css:
+        label.add_css_class(css)
+    if wrap:
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_max_width_chars(40)
+    else:
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+    return label
 
 
-class HdrPage:
-    """Widgets of the HDR page."""
+def _box(vertical: bool = False, spacing: int = 0) -> Gtk.Box:
+    orientation = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+    return Gtk.Box(orientation=orientation, spacing=spacing)
+
+
+def _mark(widget: Gtk.Widget, css: str, on: bool) -> None:
+    (widget.add_css_class if on else widget.remove_css_class)(css)
+
+
+class HdrPage(Gtk.Stack):
+    """
+    Args:
+        on_action: Called as ``on_action(name, monitor, value)``: ``enable`` (bool),
+            ``select``, ``mode`` (its key), ``set`` (setting and value), ``reset``,
+            ``copy`` and ``restore`` (bool, no monitor).
+        add_cursor: Gives a widget the pointer cursor.
+        peak_max: Upper end of the highlights slider, in nits.
+        restore: Whether the settings come back when the panel starts.
+    """
 
     def __init__(
         self,
-        gtk,
-        glib,
-        on_enabled,
-        on_change,
-        on_reset,
-        on_copy,
-        on_monitor,
-        on_restore_toggled=None,
-        peak_max=4000,
-        max_height=420,
+        on_action: Callable[[str, str, Any], None],
+        add_cursor: Callable[[Gtk.Widget], None],
+        peak_max: int,
+        restore: bool,
     ):
-        self.gtk = gtk
-        self.glib = glib
-        self.on_enabled = on_enabled
-        self.on_change = on_change
-        self.on_reset = on_reset
-        self.on_copy = on_copy
-        self.on_monitor = on_monitor
-        self.on_restore_toggled = on_restore_toggled
-        self.updating = False
-        self.rows = {}
-        self.timers = {}
-        self.pills = {}
-        self.pill_names = ()
-        self.pill_group = None
-        self.dropdowns = {}
-        self.build(peak_max, max_height)
+        super().__init__()
+        self.add_css_class("hdr-page")
+        self.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.set_transition_duration(150)
+        self._on_action = on_action
+        self._add_cursor = add_cursor
+        self._peak_max = peak_max
+        self._monitor = ""
+        self._updating = False
+        self._timers: Dict[str, int] = {}
+        self._cards: Dict[str, dict] = {}
+        self._rows: Dict[str, dict] = {}
+        self._choices: Dict[str, dict] = {}
+        self._modes: Dict[str, Gtk.Button] = {}
+        self.add_named(self._build_main(), "main")
+        self.add_named(self._build_tuning(restore), "tuning")
 
-    def build(self, peak_max, max_height):
-        """Create the widget tree."""
-        gtk = self.gtk
-        self.root = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
-        self.root.add_css_class("hdr-page")
-        self.root.set_margin_top(10)
-        self.root.set_margin_bottom(10)
-        self.root.set_margin_start(10)
-        self.root.set_margin_end(10)
-        self.root.set_size_request(340, -1)
+    @property
+    def is_moving(self) -> bool:
+        """A slider was moved and its value is not sent yet."""
+        return bool(self._timers)
 
-        header = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        title = gtk.Label(label="HDR")
-        title.add_css_class("hdr-title")
-        title.set_halign(gtk.Align.START)
-        title.set_hexpand(True)
-        header.append(title)
-        header.append(
-            self.header_button("edit-undo-symbolic", "Reset to config", self.on_reset)
-        )
-        header.append(
-            self.header_button(
-                "edit-copy-symbolic", "Copy settings as config", self.on_copy
-            )
-        )
-        self.root.append(header)
+    # ---- Building --------------------------------------------------------
 
-        # Restore-on-start switch row
-        restore_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        restore_row.add_css_class("hdr-restore-row")
-        restore_label = gtk.Label(label="Restore settings on start")
-        restore_label.add_css_class("hdr-restore-label")
-        restore_label.set_halign(gtk.Align.START)
-        restore_label.set_hexpand(True)
-        restore_row.append(restore_label)
-        self.restore_switch = gtk.Switch()
-        self.restore_switch.set_valign(gtk.Align.CENTER)
-        # Do NOT connect until after the initial set_restore_on_start call.
-        restore_row.append(self.restore_switch)
-        self.root.append(restore_row)
-
-        self.monitor_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        self.monitor_row.add_css_class("hdr-monitors")
-        self.monitor_row.set_visible(False)
-        self.root.append(self.monitor_row)
-
-        card = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=10)
-        card.add_css_class("hdr-card")
-        texts = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
-        texts.set_hexpand(True)
-        card_title = gtk.Label(label="High dynamic range")
-        card_title.add_css_class("hdr-card-title")
-        card_title.set_halign(gtk.Align.START)
-        self.status = gtk.Label(label="Looking for monitors...")
-        self.status.add_css_class("hdr-status")
-        self.status.set_xalign(0)
-        self.status.set_wrap(True)
-        self.status.set_max_width_chars(34)
-        texts.append(card_title)
-        texts.append(self.status)
-        card.append(texts)
-        self.switch = gtk.Switch()
-        self.switch.set_valign(gtk.Align.CENTER)
-        self.switch.connect("notify::active", self.on_switch)
-        card.append(self.switch)
-        self.root.append(card)
-
-        self.stack = gtk.Stack()
-        self.stack.set_transition_type(gtk.StackTransitionType.CROSSFADE)
-        self.stack.set_hexpand(True)
-        self.body = self.stack
-        for heading, keys in SECTIONS:
-            page = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
-            for key in keys:
-                page.append(self.slider_row(key, peak_max))
-            self.stack.add_titled(page, heading.lower(), heading)
-
-        mapping = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
-        mapping.append(self.choice_row("tone-map", "Tone mapping", TONE_MAPS))
-        mapping.append(self.choice_row("gamut-map", "Gamut mapping", GAMUT_MAPS))
-        self.info = gtk.Label(label="")
-        self.info.add_css_class("hdr-info")
-        self.info.set_xalign(0)
-        self.info.set_wrap(True)
-        self.info.set_max_width_chars(40)
-        mapping.append(self.info)
-        self.stack.add_titled(mapping, "mapping", "Mapping")
-
-        switcher = gtk.StackSwitcher()
-        switcher.set_stack(self.stack)
-        switcher.set_halign(gtk.Align.CENTER)
-        switcher.add_css_class("hdr-tabs")
-        self.root.append(switcher)
-        self.root.append(self.stack)
-
-        # Connect the restore switch now that the tree exists and the
-        # initial set_restore_on_start() has been applied by the plugin.
-        self.restore_switch.connect("notify::active", self.on_restore_switch)
-
-    # ---- Settings API ----
-
-    def get_settings(self):
-        """Return the current settings as a dict, for the plugin to persist."""
-        return {
-            "enabled": self.switch.get_active(),
-            "sdr_white": self.rows["sdr_white"]["scale"].get_value(),
-            "peak": self.rows["peak"]["scale"].get_value(),
-            "contrast": self.rows["contrast"]["scale"].get_value(),
-            "black_level": self.rows["black_level"]["scale"].get_value(),
-            "saturation": self.rows["saturation"]["scale"].get_value(),
-            "white_balance": (
-                self.rows["wb_r"]["scale"].get_value(),
-                self.rows["wb_g"]["scale"].get_value(),
-                self.rows["wb_b"]["scale"].get_value(),
-            ),
-            "tone_map": self._dropdown_value("tone-map"),
-            "gamut_map": self._dropdown_value("gamut-map"),
-        }
-
-    def set_settings(self, settings):
-        """Restore settings previously returned by get_settings()."""
-        if not settings:
-            return
-        self.updating = True
-        try:
-            if "enabled" in settings and isinstance(settings["enabled"], bool):
-                self.switch.set_active(settings["enabled"])
-            for key in (
-                "sdr_white",
-                "peak",
-                "contrast",
-                "black_level",
-                "saturation",
-                "wb_r",
-                "wb_g",
-                "wb_b",
-            ):
-                if key in settings:
-                    self._apply_slider(key, settings[key])
-            wb = settings.get("white_balance")
-            if wb and len(wb) == 3:
-                self._apply_slider("wb_r", wb[0])
-                self._apply_slider("wb_g", wb[1])
-                self._apply_slider("wb_b", wb[2])
-            for key in ("tone-map", "gamut-map"):
-                value = settings.get(key)
-                if value is None:
-                    continue
-                dropdown, options = self.dropdowns[key]
-                if value in options:
-                    dropdown.set_selected(options.index(value))
-            self.body.set_sensitive(self.switch.get_active())
-        finally:
-            self.updating = False
-
-    def set_restore_on_start(self, value):
-        """Set the restore switch without firing its callback."""
-        self.updating = True
-        try:
-            self.restore_switch.set_active(bool(value))
-        finally:
-            self.updating = False
-
-    def _apply_slider(self, key, value):
-        row = self.rows.get(key)
-        if row is None:
-            return
-        try:
-            value = float(value)
-        except (TypeError, ValueError):
-            return
-        value = min(max(value, row["low"]), row["high"])
-        row["scale"].set_value(value)
-        row["value"].set_label(self.format_value(key, value))
-
-    def _dropdown_value(self, key):
-        dropdown, options = self.dropdowns[key]
-        index = dropdown.get_selected()
-        if 0 <= index < len(options):
-            return options[index]
-        return options[0]
-
-    # ---- Widgets ----
-
-    def header_button(self, icon, tooltip, callback):
-        button = self.gtk.Button.new_from_icon_name(icon)
-        button.add_css_class("hdr-header-button")
-        button.set_tooltip_text(tooltip)
-        button.connect("clicked", lambda _b: callback())
+    def _button(
+        self, child, css: str, on_click: Callable[[], None], tooltip: str = ""
+    ) -> Gtk.Button:
+        button = Gtk.Button()
+        if isinstance(child, str) and child.endswith("-symbolic"):
+            child = Gtk.Image.new_from_icon_name(child)
+        if isinstance(child, str):
+            button.set_label(child)
+        else:
+            button.set_child(child)
+        button.add_css_class(css)
+        if tooltip:
+            button.set_tooltip_text(tooltip)
+        button.connect("clicked", lambda *_: on_click())
+        self._add_cursor(button)
         return button
 
-    def slider_row(self, key, peak_max):
-        gtk = self.gtk
-        spec = next(s for s in SLIDERS if s[0] == key)
-        _key, name, low, high, step, unit, digits = spec
+    def _do(self, action: str) -> Callable[[], None]:
+        return lambda: self._on_action(action, self._monitor, None)
+
+    def _build_main(self) -> Gtk.Box:
+        page = _box(vertical=True, spacing=10)
+        header = _box(spacing=6)
+        title = _label("HDR", "hdr-title")
+        title.set_hexpand(True)
+        header.append(title)
+        self.reset = self._button(
+            "tabler-arrow-back-up-symbolic",
+            "hdr-icon-button",
+            self._do("reset"),
+            "Back to the settings of the jff config file",
+        )
+        header.append(self.reset)
+        page.append(header)
+
+        self.monitors = Gtk.Grid(row_spacing=8, column_spacing=8)
+        self.monitors.set_column_homogeneous(True)
+        page.append(self.monitors)
+        self.message = _label("Looking for monitors…", "hdr-message", wrap=True)
+        page.append(self.message)
+
+        self.controls = _box(vertical=True, spacing=10)
+        modes = _box(spacing=8)
+        modes.set_homogeneous(True)
+        for key, name, icon, note, _look in MODES:
+            modes.append(self._build_mode(key, name, icon, note))
+        modes.append(
+            self._build_mode(
+                MINE, "Mine", "tabler-adjustments-symbolic", "Your own settings"
+            )
+        )
+        self.controls.append(modes)
+        self.mode_note = _label("", "hdr-note", wrap=True)
+        self.controls.append(self.mode_note)
+        card = _box(vertical=True, spacing=12)
+        card.add_css_class("calendar-card")
+        card.append(self._build_slider("sdr_white"))
+        peak = self._build_slider("peak")
+        self.own_peak = self._button(
+            "Use the monitor's",
+            "hdr-pill",
+            lambda: self._on_action("set", self._monitor, ("peak", None)),
+            "Go back to the brightness the monitor says it can reach",
+        )
+        self.own_peak.set_halign(Gtk.Align.START)
+        peak.append(self.own_peak)
+        self.peak_row = peak
+        card.append(peak)
+        self.controls.append(card)
+
+        line = _box(spacing=10)
+        line.append(Gtk.Image.new_from_icon_name("tabler-adjustments-symbolic"))
+        text = _label("Fine tuning")
+        text.set_hexpand(True)
+        line.append(text)
+        line.append(_label("Contrast, shadows, color", "hdr-note"))
+        line.append(Gtk.Image.new_from_icon_name("tabler-chevron-right-symbolic"))
+        self.controls.append(
+            self._button(line, "hdr-line", lambda: self.set_visible_child_name("tuning"))
+        )
+        self.controls.set_visible(False)
+        page.append(self.controls)
+        return page
+
+    def _build_mode(self, key: str, name: str, icon: str, note: str) -> Gtk.Button:
+        content = _box(vertical=True, spacing=4)
+        content.append(Gtk.Image(icon_name=icon, pixel_size=22))
+        content.append(Gtk.Label(label=name))
+        button = self._button(
+            content,
+            "hdr-mode",
+            lambda: self._on_action("mode", self._monitor, key),
+            note,
+        )
+        self._modes[key] = button
+        return button
+
+    def _build_slider(self, key: str) -> Gtk.Box:
+        name, note, (low, high, step, decimals, unit) = SLIDERS[key]
         if key == "peak":
-            high = float(peak_max)
-        box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
-        box.add_css_class("hdr-row")
-        top = gtk.Box(orientation=gtk.Orientation.HORIZONTAL)
-        label = gtk.Label(label=name)
-        label.add_css_class("hdr-row-label")
-        label.set_halign(gtk.Align.START)
+            high = self._peak_max
+        row = _box(vertical=True, spacing=2)
+        top = _box()
+        label = _label(name, "hdr-name")
         label.set_hexpand(True)
-        value = gtk.Label(label="")
-        value.add_css_class("hdr-row-value")
-        value.set_halign(gtk.Align.END)
+        value = _label("", "hdr-value")
         top.append(label)
         top.append(value)
-        scale = gtk.Scale.new_with_range(gtk.Orientation.HORIZONTAL, low, high, step)
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, step)
         scale.set_draw_value(False)
-        scale.set_hexpand(True)
         scale.add_css_class("hdr-scale")
-        scale.connect("value-changed", self.on_scale, key)
-        box.append(top)
-        box.append(scale)
-        self.rows[key] = {
+        scale.connect("value-changed", self._on_moved, key)
+        row.append(top)
+        row.append(scale)
+        if note:
+            row.append(_label(note, "hdr-note", wrap=True))
+        self._rows[key] = {
             "scale": scale,
             "value": value,
+            "decimals": decimals,
             "unit": unit,
-            "digits": digits,
-            "low": low,
-            "high": high,
         }
-        return box
+        return row
 
-    def choice_row(self, key, name, choices):
-        gtk = self.gtk
-        box = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        box.add_css_class("hdr-row")
-        label = gtk.Label(label=name)
-        label.add_css_class("hdr-row-label")
-        label.set_halign(gtk.Align.START)
-        label.set_hexpand(True)
-        dropdown = gtk.DropDown.new_from_strings([text for _v, text in choices])
-        dropdown.add_css_class("hdr-dropdown")
-        dropdown.connect("notify::selected", self.on_dropdown, key)
-        box.append(label)
-        box.append(dropdown)
-        self.dropdowns[key] = (dropdown, [value for value, _t in choices])
-        return box
-
-    def format_value(self, key, value):
-        row = self.rows[key]
-        text = f"{value:.{row['digits']}f}"
-        return f"{text} {row['unit']}" if row["unit"] else text
-
-    # ---- Callbacks ----
-
-    def on_restore_switch(self, switch, _param):
-        """The restore-on-start switch was flipped by the user."""
-        if self.updating:
-            return
-        if self.on_restore_toggled:
-            self.on_restore_toggled(switch.get_active())
-
-    def on_switch(self, switch, _param):
-        if not self.updating:
-            self.on_enabled(switch.get_active())
-
-    def on_scale(self, scale, key):
-        row = self.rows[key]
-        row["value"].set_label(self.format_value(key, scale.get_value()))
-        if self.updating:
-            return
-        pending = self.timers.pop(key, None)
-        if pending:
-            self.glib.source_remove(pending)
-        self.timers[key] = self.glib.timeout_add(SLIDER_DELAY_MS, self.fire, key)
-
-    def fire(self, key):
-        self.timers.pop(key, None)
-        if key in ("wb_r", "wb_g", "wb_b"):
-            gains = tuple(
-                self.rows[k]["scale"].get_value() for k in ("wb_r", "wb_g", "wb_b")
+    def _build_choice(self, key: str) -> Gtk.Box:
+        name, options = CHOICES[key]
+        row = _box(vertical=True, spacing=6)
+        row.append(_label(name, "hdr-name"))
+        line = _box()
+        line.add_css_class("hdr-choices")
+        line.set_homogeneous(True)
+        self._choices[key] = {}
+        for value, text, note in options:
+            button = self._button(
+                text,
+                "hdr-choice",
+                lambda value=value: self._on_action("set", self._monitor, (key, value)),
+                note,
             )
-            self.on_change("white-balance", gains)
+            line.append(button)
+            self._choices[key][value] = button
+        row.append(line)
+        return row
+
+    def _build_tuning(self, restore: bool) -> Gtk.Box:
+        page = _box(vertical=True, spacing=10)
+        header = _box(spacing=8)
+        header.append(
+            self._button(
+                "tabler-chevron-left-symbolic",
+                "hdr-icon-button",
+                lambda: self.set_visible_child_name("main"),
+                "Back",
+            )
+        )
+        self.tuning_title = _label("Fine tuning", "hdr-title")
+        self.tuning_title.set_hexpand(True)
+        header.append(self.tuning_title)
+        header.append(
+            self._button(
+                "tabler-copy-symbolic",
+                "hdr-icon-button",
+                self._do("copy"),
+                "Copy as lines for the jff config file",
+            )
+        )
+        page.append(header)
+        self.tuning_note = _label("", "hdr-note", wrap=True)
+        self.tuning_note.set_visible(False)
+        page.append(self.tuning_note)
+
+        rows = _box(vertical=True, spacing=10)
+        card = _box(vertical=True, spacing=12)
+        card.add_css_class("calendar-card")
+        for key in TUNING:
+            card.append(self._build_slider(key))
+        rows.append(card)
+        card = _box(vertical=True, spacing=12)
+        card.add_css_class("calendar-card")
+        for key in CHOICES:
+            card.append(self._build_choice(key))
+        rows.append(card)
+        card = _box(spacing=10)
+        card.add_css_class("calendar-card")
+        text = _label("Restore when the panel starts", "hdr-name")
+        text.set_hexpand(True)
+        card.append(text)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER, active=restore)
+        switch.connect(
+            "notify::active",
+            lambda s, _p: self._on_action("restore", "", s.get_active()),
+        )
+        card.append(switch)
+        rows.append(card)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_propagate_natural_height(True)
+        scroller.set_max_content_height(LIST_HEIGHT)
+        scroller.set_vexpand(True)
+        scroller.set_child(rows)
+        page.append(scroller)
+        return page
+
+    def _build_card(self, name: str) -> dict:
+        text = _label(name, "hdr-monitor-name")
+        state = _label("", "hdr-note")
+        texts = _box(vertical=True)
+        texts.append(text)
+        texts.append(state)
+        select = self._button(
+            texts, "hdr-select", lambda: self._on_action("select", name, None)
+        )
+        select.set_hexpand(True)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        switch.connect("notify::active", self._on_switch, name)
+        card = _box(spacing=8)
+        card.add_css_class("calendar-card")
+        card.add_css_class("hdr-monitor")
+        card.append(select)
+        card.append(switch)
+        return {"card": card, "select": select, "state": state, "switch": switch}
+
+    # ---- The user --------------------------------------------------------
+
+    def _on_switch(self, switch: Gtk.Switch, _param, name: str) -> None:
+        if not self._updating:
+            self._on_action("enable", name, switch.get_active())
+
+    def _on_moved(self, scale: Gtk.Scale, key: str) -> None:
+        self._show_value(key)
+        if self._updating:
+            return
+        # The three gains are one setting.
+        setting = "white_balance" if key in GAINS else key
+        if setting in self._timers:
+            GLib.source_remove(self._timers[setting])
+        self._timers[setting] = GLib.timeout_add(SLIDER_DELAY_MS, self._send, setting)
+
+    def _send(self, setting: str) -> bool:
+        del self._timers[setting]
+
+        def value(key: str):
+            row = self._rows[key]
+            number = round(row["scale"].get_value(), row["decimals"] or None)
+            return number
+
+        wanted: Any
+        if setting == "white_balance":
+            wanted = [value(key) for key in GAINS]
         else:
-            value = self.rows[key]["scale"].get_value()
-            if self.rows[key]["digits"] == 0:
-                value = int(round(value))
-            self.on_change("black-level" if key == "black_level" else key, (value,))
+            wanted = value(setting)
+        self._on_action("set", self._monitor, (setting, wanted))
         return False
 
-    def on_dropdown(self, dropdown, _param, key):
-        if self.updating:
-            return
-        _widget, values = self.dropdowns[key]
-        index = dropdown.get_selected()
-        if 0 <= index < len(values):
-            self.on_change(key, (values[index],))
+    def cancel_timers(self) -> None:
+        for source in self._timers.values():
+            GLib.source_remove(source)
+        self._timers.clear()
 
-    def cancel_timers(self):
-        for pending in self.timers.values():
-            self.glib.source_remove(pending)
-        self.timers.clear()
+    # ---- State -----------------------------------------------------------
 
-    # ---- View state ----
+    def _show_value(self, key: str) -> None:
+        row = self._rows[key]
+        number = row["scale"].get_value()
+        row["value"].set_label(f"{number:.{row['decimals']}f}{row['unit']}")
 
-    def set_monitors(self, names, selected):
-        names = tuple(names)
-        if names != self.pill_names:
-            child = self.monitor_row.get_first_child()
-            while child is not None:
-                following = child.get_next_sibling()
-                self.monitor_row.remove(child)
-                child = following
-            self.pills = {}
-            self.pill_group = None
-            for name in names:
-                button = self.gtk.ToggleButton(label=name)
-                button.add_css_class("hdr-monitor-pill")
-                if self.pill_group is None:
-                    self.pill_group = button
-                else:
-                    button.set_group(self.pill_group)
-                button.connect("toggled", self.on_pill, name)
-                self.monitor_row.append(button)
-                self.pills[name] = button
-            self.pill_names = names
-        self.monitor_row.set_visible(len(names) > 1)
-        self.updating = True
+    def _place(self, key: str, number: Optional[float]) -> None:
+        if number is not None:
+            self._rows[key]["scale"].set_value(number)
+            self._show_value(key)
+
+    def show_states(self, states: List[HdrState], selected: str, mine: Mapping) -> None:
+        """
+        Args:
+            states: The monitors, in the order of jff.
+            selected: The one the controls belong to.
+            mine: Its own mode, empty when there is none yet.
+        """
+        self._updating = True
         try:
-            if selected in self.pills:
-                self.pills[selected].set_active(True)
+            names = [state.name for state in states]
+            if list(self._cards) != names:
+                self._rebuild_cards(names)
+            current = next(state for state in states if state.name == selected)
+            self._monitor = selected
+            for state in states:
+                self._show_card(state, state.name == selected and len(states) > 1)
+            self._show_controls(current, bool(mine))
         finally:
-            self.updating = False
+            self._updating = False
 
-    def on_pill(self, button, name):
-        if button.get_active() and not self.updating:
-            self.on_monitor(name)
-
-    def set_state(self, state, text):
-        self.updating = True
-        try:
-            self.switch.set_active(state.requested)
-            self.status.remove_css_class("hdr-error")
-            self.status.set_label(text)
-            self.body.set_sensitive(state.requested)
-            values = {
-                "sdr_white": state.sdr_white,
-                "peak": state.peak,
-                "contrast": state.contrast,
-                "black_level": state.black_level,
-                "saturation": state.saturation,
-                "wb_r": state.white_balance[0],
-                "wb_g": state.white_balance[1],
-                "wb_b": state.white_balance[2],
-            }
-            for key, value in values.items():
-                row = self.rows[key]
-                if value is None:
-                    value = row["low"]
-                value = min(max(float(value), row["low"]), row["high"])
-                row["scale"].set_value(value)
-                row["value"].set_label(self.format_value(key, value))
-            for key, current in (
-                ("tone-map", state.tone_map),
-                ("gamut-map", state.gamut_map),
-            ):
-                dropdown, options = self.dropdowns[key]
-                if current in options:
-                    dropdown.set_selected(options.index(current))
-            self.info.set_label(self.info_text(state))
-        finally:
-            self.updating = False
-
-    def info_text(self, state):
-        lines = []
-        if state.max_cll or state.max_fall:
-            lines.append(
-                f"Window light: MaxCLL {state.max_cll or '-'} · MaxFALL {state.max_fall or '-'} nits"
+    def _rebuild_cards(self, names: List[str]) -> None:
+        for card in self._cards.values():
+            self.monitors.remove(card["card"])
+        self._cards = {name: self._build_card(name) for name in names}
+        for index, card in enumerate(self._cards.values()):
+            alone = index % 2 == 0 and index == len(names) - 1
+            self.monitors.attach(
+                card["card"], index % 2, index // 2, 2 if alone else 1, 1
             )
-        if state.active:
-            if state.scanout_active:
-                lines.append("Direct scanout: on")
-            elif state.scanout_reason:
-                lines.append(f"Direct scanout: off, {state.scanout_reason}")
-        return "\n".join(lines)
 
-    def set_error(self, message):
-        self.status.add_css_class("hdr-error")
-        self.status.set_label(message)
+    def _show_card(self, state: HdrState, selected: bool) -> None:
+        card = self._cards[state.name]
+        card["state"].set_label(status_text(state))
+        card["switch"].set_active(state.requested)
+        card["switch"].set_tooltip_text(
+            "Turn HDR off" if state.requested else "Turn HDR on"
+        )
+        _mark(card["card"], "calendar-today", state.active)
+        _mark(card["card"], "selected", selected)
 
-    def set_note(self, message):
-        self.status.remove_css_class("hdr-error")
-        self.status.set_label(message)
+    def _show_controls(self, state: HdrState, has_mine: bool) -> None:
+        self.controls.set_visible(state.requested)
+        self.reset.set_visible(bool(state.changed))
+        if not state.requested:
+            self.set_visible_child_name("main")
+            self.show_message(f"HDR is off on {state.name}. Turn it on to choose a look.")
+            return
+        failed = not state.active
+        self.show_message(
+            f"The monitor is not showing HDR: {state.reason or 'jff gives no reason'}"
+            if failed
+            else "",
+            bad=failed,
+        )
+        look = look_of(state)
+        current = mode_of(look)
+        for key, button in self._modes.items():
+            _mark(button, "on", key == current)
+        note = next((mode.note for mode in MODES if mode.key == current), "")
+        if current == MINE:
+            note = "Your own settings"
+        self.mode_note.set_label(note)
+        self._modes[MINE].set_tooltip_text(
+            "Your own settings" if has_mine or current == MINE else "Make your own"
+        )
 
-    def set_unavailable(self, message):
-        self.updating = True
-        try:
-            self.switch.set_active(False)
-        finally:
-            self.updating = False
-        self.switch.set_sensitive(False)
-        self.body.set_sensitive(False)
-        self.set_error(message)
+        for key in ("sdr_white", "contrast", "black_level", "saturation"):
+            self._place(key, look[key])
+        for key, gain in zip(GAINS, state.white_balance):
+            self._place(key, gain)
+        # Without a peak nothing is known to show, so nothing can be sent by mistake.
+        self.peak_row.set_visible(state.peak is not None)
+        self._place("peak", state.peak)
+        self.own_peak.set_visible(state.peak_set is not None)
+        for key, buttons in self._choices.items():
+            for value, button in buttons.items():
+                _mark(button, "on", value == look[key])
+        self.tuning_title.set_label(f"Fine tuning · {state.name}")
 
-    def enable_controls(self):
-        self.switch.set_sensitive(True)
+    def show_message(self, text: str, bad: bool = False) -> None:
+        """A line under the monitors, "" for none."""
+        self.message.set_label(text)
+        self.message.set_visible(bool(text))
+        _mark(self.message, "bad", bad)
+
+    def show_note(self, text: str) -> None:
+        """A line on the fine tuning page."""
+        self.tuning_note.set_label(text)
+        self.tuning_note.set_visible(bool(text))
+
+    def show_unavailable(self, text: str) -> None:
+        """jff could not be asked."""
+        self.controls.set_visible(False)
+        self.reset.set_visible(False)
+        self.set_visible_child_name("main")
+        self.show_message(text, bad=True)
+
+    def open_tuning(self) -> None:
+        self.set_visible_child_name("tuning")
+
+    def close_tuning(self) -> None:
+        self.show_note("")
+        self.set_visible_child_name("main")
