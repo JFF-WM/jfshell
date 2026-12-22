@@ -1,17 +1,176 @@
-/* Calendar */
+/* Calendar page. The colours follow the theme: its panel colour, accent and text.
 
-.calendar-widget {
-  background-color: transparent;
-  border-radius: var(--radius-l);
-  padding: 6px;
-  color: var(--theme-fg-label-primary);
+   The popover is a CSS child of the panel: the .calendar-page prefix is what makes
+   these rules win over the panel's own ".single-panel button". */
+
+.calendar-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 93%,
+    var(--main-text, #ffffff)
+  );
 }
 
-.calendar-widget:selected {
-  background-color: var(--theme-bg-selected-primary);
-  color: var(--theme-fg-text-selected);
+.calendar-today {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 42%,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a))
+  );
 }
 
+.calendar-today-weekday,
+.calendar-today-month {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.calendar-today-weekday {
+  opacity: 0.8;
+}
+
+.calendar-today-day {
+  margin: -6px 0 -4px -3px;
+  font-size: 64px;
+  font-weight: 800;
+}
+
+.calendar-today-left,
+.calendar-holiday-when {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.calendar-year {
+  margin: 6px 0 12px 0;
+}
+
+.calendar-year > trough,
+.calendar-year > trough > progress {
+  min-width: 0;
+  min-height: 4px;
+  border: none;
+  border-radius: 2px;
+}
+
+.calendar-year > trough {
+  background-color: alpha(currentColor, 0.2);
+}
+
+.calendar-year > trough > progress {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 45%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.calendar-holiday-name,
+.calendar-day.holiday label {
+  color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.calendar-holiday-name {
+  font-weight: 600;
+}
+
+/* Month */
+.calendar-page button.calendar-month-title,
+.calendar-page button.calendar-month-arrow,
+.calendar-page button.calendar-day {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.calendar-page button.calendar-month-title {
+  padding: 0 6px;
+  margin-left: -6px;
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.calendar-page button.calendar-month-arrow {
+  min-width: 30px;
+}
+
+.calendar-weekday {
+  padding: 4px 0;
+  font-size: 0.8em;
+  opacity: 0.55;
+}
+
+.calendar-day label {
+  margin-top: 5px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+}
+
+.calendar-day.other {
+  opacity: 0.32;
+}
+
+.calendar-dot {
+  min-width: 4px;
+  min-height: 4px;
+  margin-bottom: 3px;
+  border-radius: 2px;
+}
+
+.calendar-day.noted .calendar-dot {
+  background-color: alpha(currentColor, 0.65);
+}
+
+.calendar-day.holiday .calendar-dot {
+  background-color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.calendar-page button.calendar-month-title:hover,
+.calendar-page button.calendar-month-arrow:hover,
+.calendar-page button.calendar-day:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.calendar-page button.calendar-day.selected {
+  box-shadow: inset 0 0 0 1px alpha(currentColor, 0.45);
+}
+
+.calendar-page button.calendar-day.today,
+.calendar-page button.calendar-day.today:hover {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.calendar-day.today label {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.calendar-day.today.noted .calendar-dot,
+.calendar-day.today.holiday .calendar-dot {
+  background-color: #ffffff;
+}
+
+.calendar-day-line {
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+/* World clocks */
+.calendar-clock-city {
+  font-size: 0.9em;
+  opacity: 0.65;
+}
+
+.calendar-clock-time {
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
 
 /* Popover shell (the code passes the class "calender-popover" - typo kept
    so existing user overrides keep working) */

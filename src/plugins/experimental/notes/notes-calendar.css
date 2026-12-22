@@ -1,20 +1,25 @@
-/* Notes list shown below the calendar of the clock popover. */
+/* Notes list below the month of the clock popover; the card is .calendar-card. */
 
 .calendar-notes {
-  padding-top: 4px;
-}
-
-.calendar-notes-title {
-  font-weight: bold;
-  opacity: 0.8;
+  padding: 6px;
 }
 
 .calendar-notes-list {
   background: transparent;
 }
 
+.calendar-notes-list > row {
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+
+.calendar-notes-list > row:hover {
+  background-color: alpha(currentColor, 0.08);
+}
+
 .calendar-note-row {
-  padding: 4px 6px;
+  padding: 6px 8px;
 }
 
 .calendar-note-title {
@@ -23,5 +28,5 @@
 
 .calendar-note-info {
   font-size: 0.85em;
-  opacity: 0.65;
+  opacity: 0.6;
 }

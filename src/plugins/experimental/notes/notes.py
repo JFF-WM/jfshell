@@ -30,6 +30,7 @@ def get_plugin_class():
     from src.plugins.core._base import BasePlugin
     from src.shared.backdrop import create_backdrop
     from ._notes_format import (
+        created_day,
         first_line,
         format_age,
         format_created,
@@ -984,21 +985,18 @@ def get_plugin_class():
             self._calendar_attach_id = None
             self._calendar_grid = grid
             self._calendar_popover = popover
-            self._calendar_notes_box = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL, spacing=6
-            )
+            self._calendar_notes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self._calendar_notes_box.add_css_class("calendar-card")
             self._calendar_notes_box.add_css_class("calendar-notes")
-            self._calendar_notes_box.set_size_request(340, -1)
+            self._calendar_notes_box.set_hexpand(True)
             self._calendar_notes_box.set_visible(False)
-            heading = Gtk.Label(label="Notes", xalign=0)
-            heading.add_css_class("calendar-notes-title")
-            self._calendar_notes_box.append(heading)
-            self._calendar_notes_scroll = Gtk.ScrolledWindow()
+            self._calendar_notes_scroll = Gtk.ScrolledWindow(vexpand=True)
             self._calendar_notes_scroll.set_policy(
                 Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
             )
             self._calendar_notes_scroll.set_propagate_natural_height(True)
-            self._calendar_notes_scroll.set_max_content_height(160)
+            self._calendar_notes_scroll.set_min_content_height(130)
+            self._calendar_notes_scroll.set_max_content_height(150)
             self._calendar_notes_box.append(self._calendar_notes_scroll)
             grid.attach(self._calendar_notes_box, 0, 1, 1, 1)
             self._calendar_popover_handler = popover.connect(
@@ -1024,42 +1022,60 @@ def get_plugin_class():
                 self.refresh_notes()
 
         def _update_calendar_notes(self, notes) -> None:
-            """Rebuild the calendar list: one row per note, newest change first."""
+            """Rebuild the calendar list: one row per note, newest change first.
+
+            The month gets a dot on the days the notes were created.
+            """
             if self._calendar_notes_scroll is None:
                 return
             listbox = Gtk.ListBox()
             listbox.set_selection_mode(Gtk.SelectionMode.NONE)
             listbox.add_css_class("calendar-notes-list")
+            listbox.connect("row-activated", self._on_calendar_note_activated)
             shown = 0
+            days = {}
             for note in notes:
                 if note.content.strip():
                     listbox.append(self._build_calendar_row(note))
                     shown += 1
+                    day = created_day(split_content(note.content)[0])
+                    if day:
+                        days[day] = days.get(day, 0) + 1
             self._calendar_notes_scroll.set_child(listbox)
             self._calendar_notes_box.set_visible(shown > 0)
+            calendar = self.plugins.get("calendar")
+            if hasattr(calendar, "set_note_days"):
+                calendar.set_note_days(days, has_list=shown > 0)
+
+        def _on_calendar_note_activated(self, _listbox, row) -> None:
+            """Opens a note of the calendar in the notes window."""
+            if self._calendar_popover is not None:
+                self._calendar_popover.popdown()
+            self.open_dialog()
+            # The list loads after this, and selects this note.
+            self._selected_id = row.note_id
 
         def _build_calendar_row(self, note) -> Gtk.ListBoxRow:
-            """Title with the created and edited times, without the description."""
+            """Title and time of the last edit; the tooltip has the creation time."""
             stamp, title = split_content(note.content)
-            info = []
-            if stamp:
-                info.append(f"Created {format_created(stamp)}")
-            info.append(f"Edited {format_age(note.updated).lower()}")
 
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             box.add_css_class("calendar-note-row")
             title_label = Gtk.Label(label=title or "Untitled", xalign=0)
             title_label.set_ellipsize(Pango.EllipsizeMode.END)
-            title_label.set_max_width_chars(40)
+            title_label.set_max_width_chars(20)
             title_label.add_css_class("calendar-note-title")
-            info_label = Gtk.Label(label=" \u2022 ".join(info), xalign=0)
-            info_label.set_ellipsize(Pango.EllipsizeMode.END)
-            info_label.set_max_width_chars(40)
+            info_label = Gtk.Label(
+                label=f"Edited {format_age(note.updated).lower()}", xalign=0
+            )
             info_label.add_css_class("calendar-note-info")
             box.append(title_label)
             box.append(info_label)
             row = Gtk.ListBoxRow(child=box)
-            row.set_activatable(False)
+            row.note_id = note.id
+            row.set_cursor_from_name("pointer")
+            if stamp:
+                row.set_tooltip_text(f"Created {format_created(stamp)}")
             return row
 
         def _build_row(self, note):
