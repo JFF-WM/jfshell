@@ -168,6 +168,30 @@ def single_edge_strip_height(config_handler) -> int:
     return max(metrics["panel_height"] - SINGLE_PANEL_BORDER, 1)
 
 
+# Room between a popover and the single panel below it, and the sides of the screen.
+POPOVER_GAP = 8
+
+
+def popover_placement(
+    anchor: tuple, popover_width: int, panel_width: int
+) -> tuple[str, int, int]:
+    """Where a popover of the single panel goes: ``(alignment, x, y)`` offsets.
+
+    ``anchor`` is what it opens from, as ``(x, y, width)`` in the panel. The popover
+    sits above the panel, whatever the place of the anchor in it, and is centered
+    on the anchor ("center") unless it would touch a side of the screen ("start"
+    or "end").
+    """
+    x, y, width = anchor
+    left = x + width / 2 - popover_width / 2
+    up = -round(y + POPOVER_GAP)
+    if left + popover_width > panel_width - POPOVER_GAP:
+        return "end", round(panel_width - POPOVER_GAP - x - width), up
+    if left < POPOVER_GAP:
+        return "start", round(POPOVER_GAP - x), up
+    return "center", 0, up
+
+
 # Border of a dock button, both sides together (px).
 DOCK_BUTTON_BORDER = 2
 DOCK_MIN_ICON = 16

@@ -206,3 +206,18 @@
   background-image: none;
   background-color: color-mix(in srgb, var(--main-text, #ffffff) 22%, transparent);
 }
+
+/* The clock popover in the tone of the panel, so its cards stand out on it. */
+.quiet .calender-popover.background > contents {
+  border-color: color-mix(in srgb, var(--main-text, #ffffff) 12%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-bg-panel) 55%,
+    var(--panel-shade, #07090a)
+  );
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.quiet .clock-sidebar {
+  background-color: transparent;
+}

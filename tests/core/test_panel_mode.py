@@ -5,6 +5,7 @@ from src.core.panel_mode import (
     get_panel_mode,
     is_single_mode,
     normalize_panel_mode,
+    popover_placement,
     other_panel_mode,
     set_panel_mode,
     is_quiet_style,
@@ -178,3 +179,14 @@ def test_quiet_gives_the_dock_air_and_the_tray_weight():
         single_tray_metrics(metrics, quiet=True)["icon_size"]
         > single_tray_metrics(metrics)["icon_size"]
     )
+
+
+def test_a_popover_sits_above_the_panel_wherever_it_opens_from():
+    assert popover_placement((900, 0, 40), 500, 1920) == ("center", 0, -8)
+    assert popover_placement((900, 9, 40), 500, 1920) == ("center", 0, -17)
+
+
+def test_a_popover_keeps_off_the_sides_of_the_screen():
+    # 8px from the right edge: the clock ends 12px before it
+    assert popover_placement((1850, 5, 58), 560, 1920) == ("end", 4, -13)
+    assert popover_placement((10, 5, 30), 560, 1920) == ("start", -2, -13)

@@ -14,7 +14,11 @@ def get_plugin_metadata(panel_instance):
 
 
 def get_plugin_class():
+    from src.core.panel_mode import popover_placement
     from src.plugins.core._base import BasePlugin
+
+    # What a popover adds around its content, both sides together (px).
+    POPOVER_PADDING = 20
 
     class SinglePanelPlugin(BasePlugin):
         """
@@ -46,10 +50,45 @@ def get_plugin_class():
 
             def popup_up(popover):
                 popover.set_position(up)
+                self._place_popover(popover)
                 return orig(popover)
 
             Popover._jf_orig_popup = orig
             Popover.popup = popup_up
+
+        def _place_popover(self, popover):
+            """Keeps a popover of the panel above it and off the sides of the screen.
+
+            Those opened from another window, or from a popover, are left alone.
+            """
+            parent = popover.get_parent()
+            window = parent.get_native() if parent is not None else None
+            if window is None or not window.has_css_class("single-panel"):
+                return
+            found, bounds = parent.compute_bounds(window)
+            if not found:
+                return
+            x, y, width = bounds.get_x(), bounds.get_y(), bounds.get_width()
+            pointing, spot = popover.get_pointing_to()
+            if pointing:
+                x, y, width = x + spot.x, y + spot.y, spot.width
+            # A popover that is not open measures 0, its content does not.
+            child = popover.get_child()
+            natural = POPOVER_PADDING
+            if child is not None:
+                natural += child.measure(self.gtk.Orientation.HORIZONTAL, -1)[1]
+            side, offset_x, offset_y = popover_placement(
+                (x, y, width), natural, window.get_width()
+            )
+            align = {
+                "start": self.gtk.Align.START,
+                "center": self.gtk.Align.FILL,
+                "end": self.gtk.Align.END,
+            }[side]
+            if popover.get_halign() != align:
+                popover.set_halign(align)
+            if popover.get_offset() != (offset_x, offset_y):
+                popover.set_offset(offset_x, offset_y)
 
         def _restore_popover_popup(self):
             Popover = self.gtk.Popover
@@ -134,6 +173,10 @@ def get_plugin_class():
             if isinstance(widget, gtk.MenuButton):
                 if widget.get_direction() != gtk.ArrowType.UP:
                     widget.set_direction(gtk.ArrowType.UP)
+                # A menu button opens its popover without calling popup().
+                popover = widget.get_popover()
+                if popover is not None and not popover.get_visible():
+                    self._place_popover(popover)
             child = widget.get_first_child()
             while child is not None:
                 self._normalize_widget(child, in_button, m)
