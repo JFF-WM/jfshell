@@ -1,125 +1,140 @@
-/* Now playing */
+/* Media page of the clock popover. The cards (.calendar-card and the accent one,
+   .calendar-today) come from calendar.css; the colours of the cover are added by
+   the page.
 
-.player-trigger {
-  border-radius: var(--radius-m);
+   The popover is a CSS child of the panel: the .media-page prefix is what makes
+   the button rules win over the panel's own ".single-panel button". */
+
+.media-page {
+  min-width: 360px;
+  padding: 10px;
 }
 
-.player-popover.background > contents {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-window-float);
+.media-title {
+  font-size: 1.1em;
+  font-weight: 700;
 }
 
-.player-popover.background > arrow {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
+.media-row-title {
+  font-weight: 600;
 }
 
-.player-popover-content {
-  padding: 12px;
+.media-note {
+  font-size: 0.9em;
+  opacity: 0.8;
+  font-feature-settings: "tnum";
+}
+
+.media-section {
+  margin: 2px 4px 0 4px;
+  font-size: 0.85em;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.media-cover {
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.media-page button.media-cover-button,
+.media-page button.media-row {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
   background: transparent;
-}
-
-.player-row {
-  padding: 6px;
-  border-radius: var(--radius-l);
-}
-
-.player-art {
-  border-radius: var(--radius-l);
-  min-width: 120px;
-  min-height: 120px;
-}
-
-.player-art-btn,
-.player-close-btn {
-  background-color: transparent;
-  background-image: none;
-  border-radius: var(--radius-m);
   box-shadow: none;
 }
 
-.player-art-btn:hover,
-.player-close-btn:hover {
-  background-color: var(--color-bg-button-flat-hover);
-}
-
-.player-title {
-  font-weight: var(--font-weight-bold);
-  color: var(--theme-fg-label-primary);
-}
-
-.player-artist {
-  color: var(--theme-fg-label-secondary);
-  font-size: 11px;
-}
-
-.player-controls {
-  background: transparent;
-}
-
-.player-controls button {
-  -gtk-icon-size: 20px;
-  border-radius: var(--radius-m);
-}
-
-
-/* Artwork: clip to rounded corners, no button padding around it */
-.player-art-btn {
-  padding: 0;
-  border-radius: var(--radius-l);
-  box-shadow: 0 4px 12px var(--shadow-dark);
-}
-
-.player-art-btn:hover {
-  background-color: transparent;
-  box-shadow: 0 6px 16px var(--shadow-dark), 0 0 0 1px var(--theme-status-accent);
-}
-
-.player-title,
-.player-artist {
-  margin: 0 8px;
-}
-
-.player-title {
-  font-size: 14px;
-  margin-top: 10px;
-}
-
-.player-popover-content {
-  min-width: 220px;
-}
-
-/* Transport controls: round buttons, filled play button */
-.player-control-btn {
+.media-page button.media-icon-button,
+.media-page button.media-control {
   min-width: 34px;
   min-height: 34px;
   padding: 0;
-  border-radius: 999px;
-  background-color: transparent;
-  background-image: none;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
   box-shadow: none;
-  -gtk-icon-size: 18px;
 }
 
-.player-control-btn:hover {
-  background-color: var(--color-bg-button-flat-hover);
+.media-page button.media-icon-button:hover,
+.media-page button.media-control:hover {
+  background-color: alpha(currentColor, 0.14);
 }
 
-.player-play-btn {
-  min-width: 42px;
-  min-height: 42px;
-  background-color: var(--theme-bg-selected-primary);
-  box-shadow: 0 2px 8px var(--shadow-dark);
-  -gtk-icon-size: 22px;
+.media-page button.media-control:disabled {
+  opacity: 0.35;
 }
 
-.player-play-btn image {
-  color: var(--theme-fg-text-selected);
+.media-control image,
+.media-play image {
+  -gtk-icon-size: 20px;
 }
 
-.player-play-btn:hover {
-  background-color: var(--theme-bg-selected-primary);
-  box-shadow: 0 0 0 2px var(--theme-status-accent), 0 4px 12px var(--shadow-dark);
+.media-page button.media-play {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 23px;
+  background-image: none;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 74%,
+    #0c2a55
+  );
+  box-shadow: none;
+}
+
+.media-play image {
+  color: #ffffff;
+}
+
+.media-page button.media-play:hover {
+  opacity: 0.88;
+}
+
+.media-page scale.media-scale {
+  margin: 0 -10px;
+  padding: 8px 10px;
+}
+
+.media-scale trough {
+  min-height: 5px;
+  border-radius: 3px;
+  background-color: alpha(currentColor, 0.25);
+}
+
+.media-scale highlight {
+  min-height: 5px;
+  border-radius: 3px;
+}
+
+.media-scale.fixed slider {
+  opacity: 0;
+}
+
+.media-page .media-line {
+  min-height: 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 14px;
+  background-image: none;
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 93%,
+    var(--main-text, #ffffff)
+  );
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+.media-page .media-line:hover {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a)) 85%,
+    var(--main-text, #ffffff)
+  );
 }

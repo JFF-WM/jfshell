@@ -7,10 +7,5 @@ org.jfshell.plugin.now_playing {
             default 480
             hint "Height in pixels the media page grows to before it scrolls."
         }
-        art_size {
-            type "int"
-            default 200
-            hint "Size in pixels of the album art on the media page."
-        }
     }
 }

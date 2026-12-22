@@ -21,6 +21,7 @@ class DbusHelpers:
         <property name="CanPlay" type="b" access="read"/>
         <property name="CanPause" type="b" access="read"/>
         <property name="CanControl" type="b" access="read"/>
+        <property name="CanSeek" type="b" access="read"/>
         <property name="Position" type="x" access="read"/>
       </interface>
     </node>
@@ -111,6 +112,11 @@ class DbusHelpers:
                 # Optional in MPRIS and missing on some players.
                 position = None
 
+            try:
+                can_seek = bool(await iface.get_can_seek())
+            except Exception:
+                can_seek = False
+
             def v(key, default=None):
                 if key in raw_meta:
                     val = raw_meta[key].value
@@ -129,6 +135,8 @@ class DbusHelpers:
                 "status": status,
                 "can_next": can_next,
                 "can_prev": can_prev,
+                "can_seek": can_seek,
+                "track": v("mpris:trackid", ""),
                 "player": player_name,
             }
         except Exception:
@@ -137,6 +145,37 @@ class DbusHelpers:
             for k in keys:
                 del self._proxy_cache[k]
             return None
+
+    async def seek_to(self, player_name: str, track: str, position: int, now: int):
+        """
+        Jumps to a position of the current track.
+
+        Args:
+            player_name: Bus name of the player.
+            track: The ``mpris:trackid`` of the track.
+            position: Where to go, in microseconds.
+            now: Where it is, for the players that give no usable track id.
+        """
+        from dbus_fast import Message, MessageType
+
+        if str(track).startswith("/") and not str(track).endswith("/NoTrack"):
+            member, signature, body = "SetPosition", "ox", [str(track), int(position)]
+        else:
+            member, signature, body = "Seek", "x", [int(position - now)]
+        try:
+            reply = await self.bus.call(
+                Message(
+                    destination=player_name,
+                    path="/org/mpris/MediaPlayer2",
+                    interface="org.mpris.MediaPlayer2.Player",
+                    member=member,
+                    signature=signature,
+                    body=body,
+                )
+            )
+            return reply.message_type != MessageType.ERROR
+        except Exception:
+            return False
 
     async def player_action(self, player_name: str, action: str):
         """Executes playback methods safely."""
@@ -153,6 +192,8 @@ class DbusHelpers:
                 await iface.call_previous()
             elif action == "play_pause":
                 await iface.call_play_pause()
+            elif action == "pause":
+                await iface.call_pause()
             return True
         except Exception:
             return False
