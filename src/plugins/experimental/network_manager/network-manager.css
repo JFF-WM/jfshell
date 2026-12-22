@@ -1,61 +1,137 @@
-/* Network page of the clock popover.
-   Colors come from the active theme. Each rule with color-mix() has a plain
-   rgba() line before it, which is what older GTK versions fall back to. */
+/* Network page of the clock popover. The cards (.calendar-card and the accent one,
+   .calendar-today) come from calendar.css.
+
+   The popover is a CSS child of the panel: the .nm-page prefix is what makes the
+   button rules win over the panel's own ".single-panel button". */
 
 .nm-page {
   min-width: 360px;
   padding: 10px;
 }
 
-/* ---- Cards ------------------------------------------------------------- */
-
-.nm-card {
-  padding: 14px 14px 12px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border: 1px solid color-mix(in srgb, var(--main-text) 10%, transparent);
-  background-color: rgba(255, 255, 255, 0.04);
-  background-color: color-mix(in srgb, var(--main-text) 4%, transparent);
-}
-
-.nm-card-title {
-  font-size: 15px;
+.nm-title {
+  font-size: 1.1em;
   font-weight: 700;
 }
 
-.nm-dim {
-  opacity: 0.6;
+.nm-note {
+  font-size: 0.88em;
+  opacity: 0.75;
 }
 
-/* ---- Current connection ------------------------------------------------ */
+/* ---- Path to the internet ---------------------------------------------- */
 
-.nm-current-name {
+.nm-path {
+  transition: background-color 250ms ease;
+}
+
+.nm-path.fault {
+  background-color: color-mix(
+    in srgb,
+    #e5484d 30%,
+    color-mix(in srgb, var(--color-bg-panel) 55%, var(--panel-shade, #07090a))
+  );
+}
+
+.nm-stop {
+  min-width: 78px;
+}
+
+.nm-stop-name {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.nm-stop-value {
+  font-size: 0.88em;
+  opacity: 0.8;
+  font-feature-settings: "tnum";
+}
+
+.nm-stop.wait {
+  opacity: 0.5;
+}
+
+.nm-stop-value.bad,
+.nm-stop-value.warn {
+  font-weight: 700;
+  opacity: 1;
+}
+
+.nm-stop.bad {
+  color: color-mix(in srgb, #ed4a4a 60%, var(--main-text, #ffffff));
+}
+
+.nm-stop.warn {
+  color: color-mix(in srgb, #ee9a3a 72%, var(--main-text, #ffffff));
+}
+
+.nm-link {
+  min-width: 28px;
+  min-height: 3px;
+  margin: 0 -14px;
+  border-radius: 2px;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 45%,
+    var(--main-text, #ffffff)
+  );
+}
+
+.fault .nm-link {
+  background-color: alpha(currentColor, 0.6);
+}
+
+.nm-link.wait {
+  background-color: alpha(currentColor, 0.2);
+}
+
+.nm-link.warn {
+  background-color: #ee9a3a;
+}
+
+.nm-link.bad {
+  background-color: #ed4a4a;
+}
+
+.nm-download {
   font-weight: 700;
 }
 
-.nm-disconnect {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: 9px;
+.nm-download,
+.nm-path .nm-note {
+  font-feature-settings: "tnum";
+}
+
+.nm-page button.nm-pill {
+  min-height: 28px;
+  padding: 0 14px;
   border: none;
-  box-shadow: none;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.14);
   background-image: none;
-  background-color: #e8538f;
-  transition: background-color 150ms ease;
+  box-shadow: none;
 }
 
-.nm-disconnect image {
-  color: #2a0f1a;
+.nm-page button.nm-pill:hover {
+  background-color: alpha(currentColor, 0.24);
 }
 
-.nm-disconnect:hover {
-  background-color: #ef6fa3;
+.nm-page button.nm-pill.danger {
+  background-color: #d3393f;
+}
+
+.nm-page button.nm-pill.danger:hover {
+  background-color: #e5484d;
+}
+
+.nm-pill.danger label {
+  color: #ffffff;
 }
 
 /* ---- Wi-Fi header buttons --------------------------------------------- */
 
-.nm-icon-button {
+.nm-page button.nm-icon-button {
   min-width: 28px;
   min-height: 28px;
   padding: 0;
@@ -68,89 +144,90 @@
   transition: background-color 150ms ease, opacity 150ms ease;
 }
 
-.nm-icon-button:hover {
+.nm-page button.nm-icon-button:hover {
   opacity: 1;
   background-color: rgba(255, 255, 255, 0.08);
   background-color: color-mix(in srgb, var(--main-text) 10%, transparent);
 }
 
-.nm-icon-button:disabled {
+.nm-page button.nm-icon-button:disabled {
   opacity: 0.4;
 }
 
-.nm-card switch:checked {
+.nm-wifi switch:checked {
   background-color: var(--theme-status-accent, #3584e4);
 }
 
 /* ---- List -------------------------------------------------------------- */
 
-.nm-scroll {
-  margin: 0 -4px;
-}
-
-.nm-scroll > viewport > box {
-  padding: 0 4px;
-}
-
 .nm-section-title {
-  margin: 10px 4px 2px 4px;
-  font-size: 11px;
+  margin: 6px 8px 2px 8px;
+  font-size: 0.8em;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .nm-row {
-  min-height: 46px;
-  border-radius: 11px;
-  background-color: rgba(0, 0, 0, 0.22);
-  background-color: color-mix(in srgb, var(--primary-bg) 55%, transparent);
-  transition: background-color 150ms ease;
+  min-height: 38px;
+  border-radius: 10px;
 }
 
 .nm-row-active {
-  background-color: rgba(255, 255, 255, 0.06);
-  background-color: color-mix(in srgb, var(--main-text) 7%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 28%,
+    transparent
+  );
 }
 
-.nm-row-dim .nm-ssid,
-.nm-row-dim .nm-signal {
+.nm-row-dim .nm-ssid {
   opacity: 0.5;
 }
 
 .nm-row-content {
-  padding: 0 4px 0 12px;
-  min-height: 46px;
+  padding: 0 8px;
 }
 
-.nm-row-button {
+.nm-page button.nm-row-button {
+  min-height: 38px;
   padding: 0;
-  min-height: 46px;
   border: none;
-  border-radius: 11px;
+  border-radius: 10px;
+  background: transparent;
   box-shadow: none;
-  background-image: none;
-  background-color: transparent;
-  transition: background-color 150ms ease;
 }
 
-.nm-row-button:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  background-color: color-mix(in srgb, var(--main-text) 8%, transparent);
+.nm-page button.nm-row-button:hover {
+  background-color: alpha(currentColor, 0.08);
 }
 
-.nm-row-button:disabled {
+.nm-page button.nm-row-button:disabled {
   opacity: 0.55;
+}
+
+.nm-ssid {
+  font-weight: 500;
 }
 
 .nm-ssid-active {
   font-weight: 700;
 }
 
-.nm-signal {
-  min-width: 38px;
-  opacity: 0.75;
-  font-feature-settings: "tnum";
+.nm-row-content image {
+  opacity: 0.6;
+}
+
+.nm-bar {
+  border-radius: 1px;
+  background-color: alpha(currentColor, 0.22);
+}
+
+.nm-bar.lit {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 75%,
+    var(--main-text, #ffffff)
+  );
 }
 
 .nm-row-trailing {
@@ -177,6 +254,6 @@
 /* ---- Empty / off state -------------------------------------------------- */
 
 .nm-message {
-  min-height: 180px;
+  min-height: 110px;
   opacity: 0.7;
 }

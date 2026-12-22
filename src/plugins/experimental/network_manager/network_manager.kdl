@@ -13,5 +13,10 @@ org.jfshell.plugin.network_manager {
             default 300
             hint "Time in (Seconds) to scan for Wi-Fi networks."
         }
+        test_address {
+            type "string"
+            default "1.1.1.1"
+            hint "Server used to test the internet while the Network page is open. jfshell only opens a connection to its port 443 and closes it."
+        }
     }
 }

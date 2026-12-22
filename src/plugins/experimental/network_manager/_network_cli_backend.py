@@ -12,6 +12,7 @@ from ._network_parse import (
     parse_wifi_radio,
     pick_active_device,
     property_value,
+    property_values,
     with_ssid,
 )
 
@@ -494,6 +495,15 @@ class NetworkCLI:
             self.logger.error(f"CLI: Failed to disconnect {device}: {stderr}")
         return code == 0
 
+    async def connect_device_async(self, device: str) -> bool:
+        """Connects a device again, e.g. a cable after ``disconnect_device_async``."""
+        code, _, stderr = await self.cmd.run_async(
+            ["nmcli", "--wait", "20", "device", "connect", device]
+        )
+        if code != 0:
+            self.logger.error(f"CLI: Failed to connect {device}: {stderr}")
+        return code == 0
+
     async def forget_connection_async(self, uuid: str) -> bool:
         """
         Asynchronously deletes a stored connection profile.
@@ -566,6 +576,8 @@ class NetworkCLI:
                 signal=signal,
                 band=band,
                 security=security,
+                dns_servers=property_values(props, "IP4.DNS")
+                + property_values(props, "IP6.DNS"),
             )
         except Exception as e:
             self.logger.error(f"CLI: Error reading active connection: {e}")

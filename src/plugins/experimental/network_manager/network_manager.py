@@ -17,6 +17,20 @@ def get_plugin_class():
     from typing import Dict, List, Optional
     from gi.repository import Pango
     from src.plugins.core._base import BasePlugin
+    from ._checks import (
+        BAD,
+        CONNECT,
+        OK,
+        RETRY,
+        WAIT,
+        WARN,
+        check,
+        diagnose,
+        format_rate,
+        read_cables,
+        read_traffic,
+        usable,
+    )
     from ._network_cli_backend import NetworkCLI
     from ._network_parse import (
         ActiveConnection,
@@ -25,7 +39,7 @@ def get_plugin_class():
         WifiNetwork,
         details_text,
         group_entries,
-        signal_icon,
+        signal_bars,
         status_tooltip,
     )
 
@@ -37,6 +51,9 @@ def get_plugin_class():
     ICON_WIFI_WEAK = "network-wireless-signal-weak-symbolic"
     PAGE_ID = "network"
     TRAILING_SLOT_WIDTH = 28
+    TRAFFIC_SECONDS = 2
+    CHECK_SECONDS = 6
+    CONFIRM_SECONDS = 8
 
     class NetworkManager(BasePlugin):
         def __init__(self, panel_instance):
@@ -81,10 +98,6 @@ def get_plugin_class():
             self.icon_trash = self.gtk_helper.icon_exist(
                 "user-trash-symbolic", ["edit-delete-symbolic"]
             )
-            self.icon_disconnect = self.gtk_helper.icon_exist(
-                "network-wireless-offline-symbolic",
-                ["network-wireless-disconnected-symbolic", "process-stop-symbolic"],
-            )
             self.icon_settings = self.gtk_helper.icon_exist(
                 "emblem-system-symbolic",
                 ["preferences-system-symbolic", "gnome-control-center-symbolic"],
@@ -107,11 +120,17 @@ def get_plugin_class():
             self.refresh_lock = self.asyncio.Lock()
             self._syncing_switch = False
             self._focus_widget = None
+            # Path to the internet: tested only while the page is shown.
+            self.results = None
+            self.results_device = ""
+            self.cables = []
+            self.checking = False
+            self.watch_id = 0
+            self.confirm_source = 0
             # View: built once, updated in place.
-            self.current_card = None
-            self.current_name = None
-            self.current_detail = None
-            self.disconnect_button = None
+            self.path_card = None
+            self.path_stops = []
+            self.path_links = []
             self.wifi_switch = None
             self.refresh_button = None
             self.refresh_stack = None
@@ -120,6 +139,7 @@ def get_plugin_class():
             self.list_box = None
             self.message_icon = None
             self.message_label = None
+            self.test_address = str(self.setting(["test_address"]))
             self.init_ui()
             self.global_loop.create_task(self.periodic_check_async())
             self.ssids_to_auto_connect = self.setting(["auto_connect_ssids"])
@@ -161,10 +181,10 @@ def get_plugin_class():
             The layout is built once; refreshes update the widgets in place.
             """
             self.page_root = self.gtk.Box(
-                orientation=self.gtk.Orientation.VERTICAL, spacing=12
+                orientation=self.gtk.Orientation.VERTICAL, spacing=10
             )
             self.page_root.add_css_class("nm-page")
-            self.page_root.append(self._build_current_card())
+            self.page_root.append(self._build_path_card())
             self.page_root.append(self._build_wifi_card())
             self.calendar.add_page(
                 PAGE_ID,
@@ -176,54 +196,107 @@ def get_plugin_class():
             )
             self.global_loop.create_task(self.update_icon_async())
 
-        def _build_current_card(self):
-            """The "Current connection" card: name, details and a disconnect button."""
-            card = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=8)
-            card.add_css_class("nm-card")
-            title = self.gtk.Label(label="Current connection")
-            title.set_halign(self.gtk.Align.START)
-            title.add_css_class("nm-card-title")
-            row = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=10)
-            info = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=8)
-            info.set_hexpand(True)
-            info.set_valign(self.gtk.Align.CENTER)
-            self.current_name = self.gtk.Label(label="Not connected")
-            self.current_name.set_halign(self.gtk.Align.START)
-            self.current_name.set_ellipsize(Pango.EllipsizeMode.END)
-            self.current_name.add_css_class("nm-current-name")
-            self.current_detail = self.gtk.Label(label="")
-            self.current_detail.set_halign(self.gtk.Align.START)
-            self.current_detail.set_ellipsize(Pango.EllipsizeMode.END)
-            self.current_detail.add_css_class("nm-dim")
-            info.append(self.current_name)
-            info.append(self.current_detail)
-            self.disconnect_button = self.gtk.Button.new_from_icon_name(
-                self.icon_disconnect
+        def _label(self, *css_classes, xalign=0.0):
+            label = self.gtk.Label(xalign=xalign, css_classes=list(css_classes))
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            return label
+
+        def _pill(self, text, callback, *css_classes):
+            button = self.gtk.Button(label=text, css_classes=["nm-pill", *css_classes])
+            button.set_valign(self.gtk.Align.CENTER)
+            button.connect("clicked", callback)
+            self.gtk_helper.add_cursor_effect(button)
+            return button
+
+        def _build_path_card(self):
+            """The stops up to the internet, what they add up to, and the speeds."""
+            card = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=12)
+            for css in ("calendar-card", "calendar-today", "nm-path"):
+                card.add_css_class(css)
+
+            grid = self.gtk.Grid(row_spacing=2)
+            for index, icon_name in enumerate(
+                (
+                    "computer-symbolic",
+                    "modem-symbolic",
+                    "tabler-search-symbolic",
+                    "tabler-world-symbolic",
+                )
+            ):
+                if index:
+                    link = self.gtk.Box(hexpand=True, valign=self.gtk.Align.CENTER)
+                    link.add_css_class("nm-link")
+                    grid.attach(link, index * 2 - 1, 0, 1, 1)
+                    self.path_links.append(link)
+                icon = self.gtk.Image(icon_name=icon_name, pixel_size=28)
+                name = self._label("nm-stop-name", xalign=0.5)
+                value = self._label("nm-stop-value", xalign=0.5)
+                widgets = (icon, name, value)
+                for row, widget in enumerate(widgets):
+                    widget.add_css_class("nm-stop")
+                    grid.attach(widget, index * 2, row, 1, 1)
+                self.path_stops.append(widgets)
+            card.append(grid)
+
+            self.path_title = self._label("nm-title")
+            self.path_detail = self._label("nm-note")
+            self.path_detail.set_wrap(True)
+            self.path_detail.set_ellipsize(Pango.EllipsizeMode.NONE)
+            texts = self.gtk.Box(
+                orientation=self.gtk.Orientation.VERTICAL, spacing=2, hexpand=True
             )
-            self.disconnect_button.add_css_class("nm-disconnect")
-            self.disconnect_button.set_tooltip_text("Disconnect")
-            self.disconnect_button.set_valign(self.gtk.Align.CENTER)
-            self.disconnect_button.set_visible(False)
-            self.disconnect_button.connect("clicked", self._on_disconnect_clicked)
-            self.gtk_helper.add_cursor_effect(self.disconnect_button)
-            row.append(info)
-            row.append(self.disconnect_button)
-            card.append(title)
-            card.append(row)
-            self.current_card = card
+            texts.append(self.path_title)
+            texts.append(self.path_detail)
+            self.speeds = self.gtk.Box(
+                orientation=self.gtk.Orientation.VERTICAL, valign=self.gtk.Align.CENTER
+            )
+            self.download = self._label("nm-download", xalign=1.0)
+            self.upload = self._label("nm-note", xalign=1.0)
+            self.download.set_tooltip_text("Download")
+            self.upload.set_tooltip_text("Upload")
+            self.speeds.append(self.download)
+            self.speeds.append(self.upload)
+            self.action_button = self._pill("Test again", self._on_action_clicked)
+            summary = self.gtk.Box(spacing=12)
+            summary.append(texts)
+            summary.append(self.speeds)
+            summary.append(self.action_button)
+            card.append(summary)
+
+            self.connection_label = self._label("nm-note")
+            self.connection_label.set_hexpand(True)
+            info = self.gtk.Box(spacing=8)
+            info.append(self.connection_label)
+            info.append(self._pill("Disconnect", self._ask_disconnect))
+            self.confirm_label = self._label("nm-title")
+            self.confirm_label.set_hexpand(True)
+            confirm = self.gtk.Box(spacing=8)
+            confirm.append(self.confirm_label)
+            confirm.append(self._pill("Cancel", self._end_confirm))
+            confirm.append(
+                self._pill("Disconnect", self._on_disconnect_clicked, "danger")
+            )
+            self.footer = self.gtk.Stack(
+                transition_type=self.gtk.StackTransitionType.CROSSFADE
+            )
+            self.footer.add_named(info, "info")
+            self.footer.add_named(confirm, "confirm")
+            card.append(self.footer)
+            self.path_card = card
             return card
 
         def _build_wifi_card(self):
             """The Wi-Fi card: header with controls, then the network list."""
-            card = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=10)
-            card.add_css_class("nm-card")
+            card = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=8)
+            card.add_css_class("calendar-card")
+            card.add_css_class("nm-wifi")
             header = self.gtk.Box(
                 orientation=self.gtk.Orientation.HORIZONTAL, spacing=6
             )
             title = self.gtk.Label(label="Wi-Fi")
-            title.set_halign(self.gtk.Align.START)
-            title.set_hexpand(True)
-            title.add_css_class("nm-card-title")
+            title.add_css_class("nm-title")
+            self.wifi_status = self._label("nm-note")
+            self.wifi_status.set_hexpand(True)
             settings_button = self.gtk.Button.new_from_icon_name(self.icon_settings)
             settings_button.add_css_class("nm-icon-button")
             settings_button.set_tooltip_text("Network settings")
@@ -246,19 +319,21 @@ def get_plugin_class():
             self.wifi_switch.set_active(self.wifi_enabled)
             self.wifi_switch.connect("state-set", self._on_wifi_switch)
             header.append(title)
+            header.append(self.wifi_status)
             header.append(settings_button)
             header.append(self.refresh_button)
             header.append(self.wifi_switch)
 
             self.list_box = self.gtk.Box(
-                orientation=self.gtk.Orientation.VERTICAL, spacing=4
+                orientation=self.gtk.Orientation.VERTICAL, spacing=2
             )
             scrolled = self.gtk.ScrolledWindow()
             scrolled.set_policy(
                 self.gtk.PolicyType.NEVER, self.gtk.PolicyType.AUTOMATIC
             )
-            scrolled.set_min_content_height(180)
-            scrolled.set_max_content_height(340)
+            scrolled.set_min_content_height(120)
+            scrolled.set_max_content_height(250)
+            scrolled.set_vexpand(True)
             scrolled.set_propagate_natural_height(True)
             scrolled.add_css_class("nm-scroll")
             scrolled.set_child(self.list_box)
@@ -269,7 +344,7 @@ def get_plugin_class():
             self.message_icon = self.gtk.Image.new_from_icon_name(
                 "network-wireless-offline-symbolic"
             )
-            self.message_icon.set_pixel_size(40)
+            self.message_icon.set_pixel_size(32)
             self.message_label = self.gtk.Label(label="")
             self.message_label.add_css_class("nm-dim")
             message.append(self.message_icon)
@@ -287,6 +362,7 @@ def get_plugin_class():
 
         def on_disable(self):
             """Take the page out of the clock popover."""
+            self.watch_id += 1
             if self.calendar:
                 self.calendar.remove_page(PAGE_ID)
             self.icon_listeners.clear()
@@ -368,13 +444,110 @@ def get_plugin_class():
         def on_page_show(self) -> None:
             """Draw what is known right away, then refresh in the background."""
             self.page_visible = True
+            self.watch_id += 1
+            self.run_in_async_task(self._watch_traffic(self.watch_id))
+            self.run_in_async_task(self._watch_path(self.watch_id))
             self._render()
             self.run_in_async_task(self.refresh_async(rescan=True))
 
         def on_page_hide(self) -> None:
             """The page is no longer visible."""
             self.page_visible = False
+            self.watch_id += 1
             self.prompt_ssid = None
+            self._end_confirm()
+
+        # ------------------------------------------------------------------ #
+        # Path to the internet (tests run on the background loop)
+        # ------------------------------------------------------------------ #
+
+        async def _watch_traffic(self, watch_id: int) -> None:
+            """Shows the speeds until the page is hidden."""
+            device, before, since = "", None, 0.0
+            while watch_id == self.watch_id:
+                active = self.active_connection
+                now = self.time.monotonic()
+                traffic = read_traffic(active.device) if active else None
+                if traffic and before and device == active.device:
+                    seconds = now - since
+                    rates = [
+                        max(new - old, 0) / seconds for new, old in zip(traffic, before)
+                    ]
+                    self.schedule_in_gtk_thread(self._show_speeds, *rates)
+                device, before, since = active.device if active else "", traffic, now
+                await self.asyncio.sleep(TRAFFIC_SECONDS)
+
+        async def _watch_path(self, watch_id: int) -> None:
+            """Tests the path again and again until the page is hidden."""
+            while watch_id == self.watch_id:
+                await self._check_path()
+                await self.asyncio.sleep(CHECK_SECONDS)
+
+        async def _check_path(self) -> None:
+            if self.checking:
+                return
+            self.checking = True
+            try:
+                self.cables = read_cables()
+                active = await self.cli_backend.get_active_connection_async(
+                    self.wifi_networks
+                )
+                self.active_connection = active
+                if active is not None:
+                    if active.device != self.results_device:
+                        self.results = None
+                        self.schedule_in_gtk_thread(self._render_path)
+                    self.results = await check(
+                        active.gateway, active.dns_servers, self.test_address
+                    )
+                    self.results_device = active.device
+            except Exception as e:
+                self.logger.error(f"Could not test the connection: {e}")
+            finally:
+                self.checking = False
+                self.schedule_in_gtk_thread(self._render_path)
+
+        def _show_speeds(self, received: float, sent: float) -> None:
+            self.download.set_label(f"\u2193 {format_rate(received)}")
+            self.upload.set_label(f"\u2191 {format_rate(sent)}")
+
+        def _on_action_clicked(self, _button) -> None:
+            self.action_button.set_sensitive(False)
+            if self.action == CONNECT:
+                self.action_button.set_label("Connecting\u2026")
+                self.run_in_async_task(self._connect_cable_async())
+            else:
+                self.action_button.set_label("Testing\u2026")
+                self.run_in_async_task(self._check_path())
+
+        async def _connect_cable_async(self) -> None:
+            cables = sorted(self.cables, key=lambda cable: not cable.plugged)
+            if cables:
+                await self.cli_backend.connect_device_async(cables[0].device)
+            await self.refresh_async(rescan=False)
+            await self._check_path()
+
+        def _ask_disconnect(self, _button) -> None:
+            """A click goes offline, so it asks first; the question goes away alone."""
+            active = self.active_connection
+            if active is None:
+                return
+            self.confirm_label.set_label("Go offline?")
+            self.footer.set_visible_child_name("confirm")
+            self.confirm_source = self.glib.timeout_add_seconds(
+                CONFIRM_SECONDS, self._on_confirm_timeout
+            )
+
+        def _on_confirm_timeout(self) -> bool:
+            self.confirm_source = 0
+            self.footer.set_visible_child_name("info")
+            return False
+
+        def _end_confirm(self, *_args) -> None:
+            if self.confirm_source:
+                self.glib.source_remove(self.confirm_source)
+                self.confirm_source = 0
+            self.footer.set_visible_child_name("info")
 
         async def is_internet_connected_async(self) -> bool:
             """
@@ -456,32 +629,71 @@ def get_plugin_class():
             While a password prompt is open the list is left alone so a
             background refresh cannot wipe what the user is typing.
             """
-            self._render_current()
+            self._render_path()
             self._render_header()
             if self.prompt_ssid is None or force:
                 self._render_list()
             return False
 
-        def _render_current(self) -> None:
-            """Update the "Current connection" card in place."""
+        def _render_path(self) -> None:
+            """Update the path card in place."""
             active = self.active_connection
-            if active is None:
-                self.current_name.set_label("Not connected")
-                self.current_name.add_css_class("nm-dim")
-                self.current_detail.set_label("")
-                self.disconnect_button.set_visible(False)
-                self.current_card.set_tooltip_text(None)
-                return
-            self.current_name.remove_css_class("nm-dim")
-            self.current_name.set_label(active.name or active.device)
-            parts = [
-                active.ip,
-                f"{active.signal}%" if active.signal is not None else "",
-                active.band,
-            ]
-            self.current_detail.set_label("  \u2022  ".join(p for p in parts if p))
-            self.disconnect_button.set_visible(True)
-            self.current_card.set_tooltip_text(details_text(active) or None)
+            fresh = active is not None and active.device == self.results_device
+            report = diagnose(active, self.cables, self.results if fresh else None)
+            for index, (stop, widgets) in enumerate(zip(report.stops, self.path_stops)):
+                self._set_state(stop.state, *widgets)
+                if index:
+                    self._set_state(stop.state, self.path_links[index - 1])
+                widgets[1].set_label(stop.label)
+                widgets[2].set_label(stop.value)
+            wifi = report.stops[0].label == "Wi-Fi"
+            self.path_stops[0][0].set_from_icon_name(
+                "network-wireless-symbolic" if wifi else "computer-symbolic"
+            )
+            servers = ", ".join(active.dns_servers) if active else ""
+            for widgets, tooltip in zip(
+                self.path_stops,
+                (
+                    active.device if active else "",
+                    active.gateway if active and usable(active.gateway) else "",
+                    servers or "The DNS of the system",
+                    self.test_address,
+                ),
+            ):
+                for widget in widgets:
+                    widget.set_tooltip_text(tooltip or None)
+
+            if report.fault:
+                self.path_card.add_css_class("fault")
+            else:
+                self.path_card.remove_css_class("fault")
+            self.path_title.set_label(report.title)
+            self.path_detail.set_label(report.detail)
+            self.path_detail.set_visible(bool(report.detail))
+            self.speeds.set_visible(active is not None and not report.fault)
+            self.action = report.action
+            self.action_button.set_visible(report.action in (RETRY, CONNECT))
+            if not self.checking:
+                self.action_button.set_sensitive(True)
+                self.action_button.set_label(
+                    "Connect" if report.action == CONNECT else "Test again"
+                )
+            self.footer.set_visible(active is not None)
+            if active is not None:
+                parts = [active.name or active.device, active.ip, active.band]
+                self.connection_label.set_label(
+                    "  \u2022  ".join(part for part in parts if usable(part))
+                )
+                self.connection_label.set_tooltip_text(details_text(active) or None)
+
+        @staticmethod
+        def _set_state(state: str, *widgets) -> None:
+            for widget in widgets:
+                for name in (OK, WARN, BAD, WAIT):
+                    if name == state:
+                        widget.add_css_class(name)
+                    else:
+                        widget.remove_css_class(name)
 
         def _render_header(self) -> None:
             """Sync the Wi-Fi switch and the refresh button with the state."""
@@ -493,6 +705,9 @@ def get_plugin_class():
             self.refresh_stack.set_visible_child_name("spinner" if scanning else "icon")
             self.refresh_spinner.set_spinning(scanning)
             self.refresh_button.set_sensitive(self.wifi_enabled and not scanning)
+            self.refresh_button.set_visible(self.wifi_enabled)
+            self.wifi_status.set_label("" if self.wifi_enabled else "Off")
+            self.content_stack.set_visible(self.wifi_enabled)
 
         def _show_message(self, icon_name: str, text: str) -> None:
             self.message_icon.set_from_icon_name(icon_name)
@@ -505,7 +720,6 @@ def get_plugin_class():
             while child := self.list_box.get_first_child():
                 self.list_box.remove(child)
             if not self.wifi_enabled:
-                self._show_message("network-wireless-disabled-symbolic", "Wi-Fi is off")
                 return
             active, saved, available = group_entries(
                 self.wifi_networks, self.saved_wifi
@@ -553,12 +767,7 @@ def get_plugin_class():
                 orientation=self.gtk.Orientation.HORIZONTAL, spacing=10
             )
             content.add_css_class("nm-row-content")
-            icon_name = (
-                signal_icon(entry.signal)
-                if entry.in_range
-                else "network-wireless-offline-symbolic"
-            )
-            content.append(self.gtk.Image.new_from_icon_name(icon_name))
+            content.append(self._build_bars(entry))
             name = self.gtk.Label(label=entry.ssid)
             name.set_halign(self.gtk.Align.START)
             name.set_hexpand(True)
@@ -570,12 +779,6 @@ def get_plugin_class():
             content.append(name)
             if entry.secured:
                 content.append(self.gtk.Image.new_from_icon_name(self.icon_lock))
-            percent = self.gtk.Label(
-                label=f"{entry.signal}%" if entry.in_range else "\u2014"
-            )
-            percent.add_css_class("nm-signal")
-            content.append(percent)
-
             if entry.in_use:
                 content.set_hexpand(True)
                 row.append(content)
@@ -601,6 +804,23 @@ def get_plugin_class():
                 label.add_css_class("nm-row-error")
                 wrapper.append(label)
             return wrapper
+
+        def _build_bars(self, entry: NetworkEntry):
+            """Four bars for the signal, the percentage is in the tooltip."""
+            bars = self.gtk.Box(spacing=2, valign=self.gtk.Align.CENTER)
+            bars.add_css_class("nm-bars")
+            lit = signal_bars(entry.signal) if entry.in_range else 0
+            for index in range(4):
+                bar = self.gtk.Box(valign=self.gtk.Align.END)
+                bar.set_size_request(4, 5 + 3 * index)
+                bar.add_css_class("nm-bar")
+                if index < lit:
+                    bar.add_css_class("lit")
+                bars.append(bar)
+            bars.set_tooltip_text(
+                f"Signal: {entry.signal}%" if entry.in_range else "Out of range"
+            )
+            return bars
 
         def _build_trailing(self, entry: NetworkEntry):
             """Fixed-width slot at the end of a row so every row lines up."""
@@ -689,6 +909,7 @@ def get_plugin_class():
             if not ok:
                 self.row_errors[entry.ssid] = message
             await self.refresh_async(rescan=False)
+            await self._check_path()
 
         def _on_forget_clicked(self, _button, entry: NetworkEntry) -> None:
             if entry.saved_uuid:
@@ -699,6 +920,7 @@ def get_plugin_class():
             await self.refresh_async(rescan=False)
 
         def _on_disconnect_clicked(self, _button) -> None:
+            self._end_confirm()
             if self.active_connection:
                 self.run_in_async_task(
                     self._disconnect_async(self.active_connection.device)
@@ -706,6 +928,7 @@ def get_plugin_class():
 
         async def _disconnect_async(self, device: str):
             await self.cli_backend.disconnect_device_async(device)
+            self.cables = read_cables()
             await self.refresh_async(rescan=False)
 
         def _on_refresh_clicked(self, _button) -> None:

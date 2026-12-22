@@ -10,7 +10,8 @@ from src.plugins.experimental.network_manager._network_parse import (
     parse_wifi_radio,
     pick_active_device,
     property_value,
-    signal_icon,
+    property_values,
+    signal_bars,
     split_terse,
     status_tooltip,
     with_ssid,
@@ -43,11 +44,8 @@ def test_band_label():
     assert band_label(0) == ""
 
 
-def test_signal_icon_thresholds():
-    assert signal_icon(100).endswith("excellent-symbolic")
-    assert signal_icon(70).endswith("good-symbolic")
-    assert signal_icon(50).endswith("ok-symbolic")
-    assert signal_icon(10).endswith("weak-symbolic")
+def test_signal_bars():
+    assert [signal_bars(s) for s in (100, 64, 40, 20, 0)] == [4, 3, 2, 1, 1]
 
 
 def test_parse_wifi_radio():
@@ -178,3 +176,16 @@ def test_status_tooltip():
     assert status_tooltip(True, False, "Matrix") == "Wi-Fi disconnected"
     assert status_tooltip(False, True) == "Wired connection"
     assert status_tooltip(False, False) == "Disconnected"
+
+
+def test_every_dns_server_in_the_order_of_network_manager():
+    props = {
+        "IP4.DNS[2]": "8.8.8.8",
+        "IP4.DNS[1]": "1.1.1.1",
+        "IP4.DNS[10]": "9.9.9.9",
+        "IP6.DNS[1]": "2606:4700:4700::1111",
+        "IP4.GATEWAY": "192.168.1.1",
+    }
+    assert property_values(props, "IP4.DNS") == ("1.1.1.1", "8.8.8.8", "9.9.9.9")
+    assert property_values(props, "IP6.DNS") == ("2606:4700:4700::1111",)
+    assert property_values({"IP4.DNS": "--"}, "IP4.DNS") == ()

@@ -19,7 +19,7 @@ def test_every_icon_the_code_names_is_answered():
 def test_states_have_their_own_icons():
     table = icon_theme.aliases()
     assert table["audio-volume-muted-symbolic"] == "volume-off"
-    assert table["network-wireless-signal-weak-symbolic"] == "wifi-0"
+    assert table["network-wireless-signal-weak-symbolic"] == "wifi-1"
     assert table["battery-level-60-symbolic"] == "battery-3"
     assert table["battery-caution-charging-symbolic"] == "battery-charging"
 

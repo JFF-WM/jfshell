@@ -120,10 +120,9 @@ _NAMES = {
     "volume-2": "audio-volume-low audio-volume-medium",
     "volume-off": "audio-volume-muted",
     "wifi": "network-wireless network-wireless-connected "
-    "network-wireless-signal-excellent",
-    "wifi-2": "network-wireless-signal-good",
-    "wifi-1": "network-wireless-signal-ok",
-    "wifi-0": "network-wireless-signal-weak",
+    "network-wireless-signal-excellent network-wireless-signal-good",
+    "wifi-2": "network-wireless-signal-ok",
+    "wifi-1": "network-wireless-signal-weak",
     "wifi-off": "network-wireless-disconnected network-wireless-disabled "
     "network-wireless-offline",
 }

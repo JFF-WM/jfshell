@@ -70,6 +70,7 @@ class ActiveConnection:
     signal: Optional[int] = None
     band: str = ""
     security: str = ""
+    dns_servers: Tuple[str, ...] = ()
 
 
 def split_terse(line: str) -> List[str]:
@@ -113,15 +114,9 @@ def band_label(freq_mhz: int) -> str:
     return "6 GHz"
 
 
-def signal_icon(signal: int) -> str:
-    """Symbolic icon name for a signal strength in percent."""
-    if signal > 80:
-        return "network-wireless-signal-excellent-symbolic"
-    if signal > 60:
-        return "network-wireless-signal-good-symbolic"
-    if signal > 40:
-        return "network-wireless-signal-ok-symbolic"
-    return "network-wireless-signal-weak-symbolic"
+def signal_bars(signal: int) -> int:
+    """How many of four bars a signal strength in percent lights."""
+    return 1 + sum(signal > step for step in (30, 50, 75))
 
 
 def parse_wifi_radio(raw: str) -> bool:
@@ -284,12 +279,19 @@ def property_value(props: Dict[str, str], prefix: str) -> str:
     return ""
 
 
+def property_values(props: Dict[str, str], prefix: str) -> Tuple[str, ...]:
+    """Every value of ``prefix`` or ``prefix[N]``, in the order nmcli numbers them."""
+    keys = [key for key in props if key == prefix or key.startswith(prefix + "[")]
+    keys.sort(key=lambda key: _to_int(key[len(prefix) :]))
+    return tuple(props[key] for key in keys if props[key] not in ("", "--"))
+
+
 def details_text(active: ActiveConnection) -> str:
     """Multi-line tooltip text with the details that do not fit on the card."""
     rows = [
         ("Device", active.device),
         ("Gateway", active.gateway),
-        ("DNS", active.dns),
+        ("DNS", ", ".join(active.dns_servers) or active.dns),
         ("MAC", active.mac),
         ("Security", active.security),
     ]
