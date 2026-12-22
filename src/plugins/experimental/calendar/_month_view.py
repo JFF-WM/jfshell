@@ -124,5 +124,5 @@ class MonthView(Gtk.Box):
                 (cell.add_css_class if on else cell.remove_css_class)(css)
             facts = [holiday] if holiday else []
             if notes:
-                facts.append("1 note" if notes == 1 else f"{notes} notes")
+                facts.append("1 reminder" if notes == 1 else f"{notes} reminders")
             cell.set_tooltip_text(" · ".join(facts) or None)

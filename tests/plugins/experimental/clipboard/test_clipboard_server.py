@@ -8,8 +8,9 @@ import pytest
 
 aiosqlite = pytest.importorskip("aiosqlite")
 
-from src.plugins.experimental.clipboard import _ocr, _watcher  # noqa: E402
+from src.plugins.experimental.clipboard import _watcher  # noqa: E402
 from src.plugins.experimental.clipboard import clipboard_server as module  # noqa: E402
+from src.shared import picture_words  # noqa: E402
 
 SECRET = "Xk9#vQ2!mZp4Lw"
 
@@ -153,6 +154,6 @@ def test_what_is_read_from_the_clipboard():
 
 def test_languages_for_pictures():
     installed = ["eng", "por", "osd"]
-    assert _ocr.languages("", installed, "pt_BR") == "por+eng"
-    assert _ocr.languages("", ["eng"], "pt_BR") == "eng"
-    assert _ocr.languages("deu+por", installed, "pt_BR") == "por"
+    assert picture_words.languages("", installed, "pt_BR") == "por+eng"
+    assert picture_words.languages("", ["eng"], "pt_BR") == "eng"
+    assert picture_words.languages("deu+por", installed, "pt_BR") == "por"

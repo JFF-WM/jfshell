@@ -97,6 +97,14 @@ class Detail(Gtk.Box):
         self.delete_button = make_button(
             "", self.actions.delete_shown, "trash", "Delete", "clipboard-dialog-button"
         )
+        self.note_button = make_button(
+            "",
+            lambda: self.actions.save_as_note(self.clip),
+            "note",
+            "Save as note",
+            "clipboard-dialog-button",
+        )
+        header.append(self.note_button)
         header.append(self.pin_button)
         header.append(self.delete_button)
         return header
@@ -195,6 +203,12 @@ class Detail(Gtk.Box):
         shown = clip is not None or bool(marked)
         self.bottom.set_visible(shown)
         self.pin_button.set_visible(shown)
+        self.note_button.set_visible(
+            clip is not None
+            and not marked
+            and not clip.secret
+            and self.actions.can_note()
+        )
         self.delete_button.set_visible(shown)
         self.tools.set_visible(False)
         if marked:

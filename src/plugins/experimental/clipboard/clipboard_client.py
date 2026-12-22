@@ -30,6 +30,7 @@ def get_plugin_class():
     from gi.repository import Gdk, Gio, GLib, Gtk
 
     from src.plugins.core._base import BasePlugin
+    from src.shared.app_names import app_name
     from src.shared.backdrop import create_backdrop
 
     from . import _clipboard_helpers as clips
@@ -77,7 +78,6 @@ def get_plugin_class():
             # The window that gets what is pasted
             self.target = None
             self._last_window = None
-            self._app_names = {}
             self._tick_source = None
             self._loading = False
             self._load_again = False
@@ -392,20 +392,7 @@ def get_plugin_class():
             return False
 
         def app_name(self, app_id):
-            """What the app calls itself."""
-            if not app_id:
-                return ""
-            if app_id not in self._app_names:
-                name = None
-                try:
-                    info = Gio.DesktopAppInfo.new(f"{app_id}.desktop")
-                    name = info.get_name() if info else None
-                except (AttributeError, TypeError):
-                    pass
-                if app_id == "org.jfshell":
-                    name = "Panel"
-                self._app_names[app_id] = name or app_id.split(".")[-1].capitalize()
-            return self._app_names[app_id]
+            return app_name(app_id)
 
         def _is_shown(self, row):
             clip = row.clip
@@ -697,6 +684,14 @@ def get_plugin_class():
         def open_folder(self, clip):
             folder = os.path.dirname(clip.paths[0].rstrip("/")) or "/"
             self._launch(Gio.File.new_for_path(folder).get_uri())
+
+        def can_note(self):
+            """Is the notes plugin there to take an entry?"""
+            return hasattr(self.plugins.get("notes"), "add_copied")
+
+        def save_as_note(self, clip):
+            self.plugins["notes"].add_copied(clip.content, clip.paths, clip.kind)
+            self.close_dialog()
 
         def _launch(self, address):
             try:

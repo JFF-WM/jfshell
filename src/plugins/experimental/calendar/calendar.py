@@ -196,7 +196,7 @@ def get_plugin_class():
             return self.clocks_box
 
         def set_note_days(self, days, has_list) -> None:
-            """The notes plugin tells which days have notes: ``{date: how many}``."""
+            """The notes plugin tells when its reminders are due: ``{date: how many}``."""
             self.month_view.set_note_days(days)
             # Without a list of notes the clocks take the whole row.
             self.grid.set_visible(has_list)
@@ -357,7 +357,7 @@ def get_plugin_class():
                 parts.append(name)
             notes = self.month_view.note_days.get(day, 0)
             if notes:
-                parts.append("1 note" if notes == 1 else f"{notes} notes")
+                parts.append("1 reminder" if notes == 1 else f"{notes} reminders")
             days = (day - today).days
             if days < 0:
                 parts.append("yesterday" if days == -1 else f"{-days} days ago")

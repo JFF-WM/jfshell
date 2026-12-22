@@ -24,7 +24,7 @@ def get_plugin_class():
     import re
     from src.plugins.core._base import BasePlugin
     from ._utils import NotifyUtils
-    from ._activate import activate_notification
+    from ._activate import activate_notification, waits_for_answer
 
     class UI(BasePlugin):
         """
@@ -235,6 +235,9 @@ def get_plugin_class():
             self.active_popups[nid] = window
             window.present()
 
-            self.glib.timeout_add_seconds(self.timeout, self._expire_notification, nid)
+            if not waits_for_answer(notification):
+                self.glib.timeout_add_seconds(
+                    self.timeout, self._expire_notification, nid
+                )
 
     return UI

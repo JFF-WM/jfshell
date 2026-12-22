@@ -5,13 +5,13 @@ the panel seldom has. wl-paste uses the protocol made for clipboard managers and
 hears of every copy.
 """
 
-import os
 import shutil
 import subprocess
 import threading
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, Optional, Sequence
 
-TIMEOUT = 10
+from src.shared.wl_paste import child_env
+
 RETRY_SECONDS = 5
 TEXT_TYPES = (
     "text/plain;charset=utf-8",
@@ -22,10 +22,6 @@ TEXT_TYPES = (
     "TEXT",
 )
 FILES_TYPE = "text/uri-list"
-
-
-def available() -> bool:
-    return shutil.which("wl-paste") is not None
 
 
 def best_type(offered: Sequence[str]) -> Optional[str]:
@@ -39,28 +35,6 @@ def best_type(offered: Sequence[str]) -> Optional[str]:
     if FILES_TYPE in offered:
         return FILES_TYPE
     return next((t for t in TEXT_TYPES if t in offered), None)
-
-
-def _env() -> dict:
-    # Meant for the panel alone
-    return {k: v for k, v in os.environ.items() if k != "LD_PRELOAD"}
-
-
-def offered_types() -> List[str]:
-    reply = subprocess.run(
-        ["wl-paste", "--list-types"], capture_output=True, env=_env(), timeout=TIMEOUT
-    )
-    return reply.stdout.decode("utf-8", "replace").split("\n")
-
-
-def read(kind: str) -> bytes:
-    reply = subprocess.run(
-        ["wl-paste", "--no-newline", "--type", kind],
-        capture_output=True,
-        env=_env(),
-        timeout=TIMEOUT,
-    )
-    return reply.stdout if reply.returncode == 0 else b""
 
 
 class Watcher:
@@ -94,7 +68,7 @@ class Watcher:
             try:
                 self._process = subprocess.Popen(
                     command,
-                    env=_env(),
+                    env=child_env(),
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,

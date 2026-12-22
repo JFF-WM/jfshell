@@ -1,130 +1,152 @@
+"""Tests: the notes on disk (_notes_manager.py)."""
+
 import asyncio
 import sqlite3
+from datetime import datetime
 
-from src.plugins.experimental.notes._notes_manager import NotesManager
+import pytest
+
+from src.plugins.experimental.notes._notes_manager import (
+    Note,
+    NotesManager,
+    after_reminder,
+)
 
 
 def run(coro):
     return asyncio.run(coro)
 
 
-def make(tmp_path):
+@pytest.fixture
+def manager(tmp_path):
     return NotesManager(str(tmp_path / "notes.db"))
 
 
-def test_add_and_get(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        note_id = await manager.add_note("2026-11-23 10:00:00 hello", "body")
-        notes = await manager.get_notes()
-        assert [n.id for n in notes] == [note_id]
-        assert notes[0].content == "2026-11-23 10:00:00 hello"
-        assert notes[0].description == "body"
-        assert notes[0].updated > 0
-
-    run(go())
+def notes_of(manager):
+    return run(manager.get_notes())
 
 
-def test_edit_and_delete(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        note_id = await manager.add_note("a")
-        await manager.edit_note(note_id, "b", "desc")
-        (note,) = await manager.get_notes()
-        assert (note.content, note.description) == ("b", "desc")
-        await manager.delete_note(note_id)
-        assert await manager.get_notes() == []
-
-    run(go())
-
-
-def test_images_saved_kept_and_restored(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        note_id = await manager.add_note("a", images=("x.png",))
-        await manager.edit_note(note_id, "b")
-        (note,) = await manager.get_notes()
-        assert note.images == ("x.png",)
-        await manager.delete_note(note_id)
-        await manager.restore_note(note)
-        (restored,) = await manager.get_notes()
-        assert restored.images == ("x.png",)
-        await manager.edit_note(restored.id, "b", images=())
-        (edited,) = await manager.get_notes()
-        assert edited.images == ()
-
-    run(go())
+def test_add_and_change(manager):
+    first = run(manager.add_note("2026-11-23 10:00:00 hello", "body", ("x.png",)))
+    (note,) = notes_of(manager)
+    assert (note.id, note.description, note.images) == (first, "body", ("x.png",))
+    assert note.updated > 0 and not note.pinned and note.next_reminder == 0
+    run(manager.update(first, description="new", images=()))
+    (note,) = notes_of(manager)
+    assert (note.content, note.description, note.images) == (
+        "2026-11-23 10:00:00 hello",
+        "new",
+        (),
+    )
 
 
-def test_old_database_gets_images_column(tmp_path):
-    with sqlite3.connect(tmp_path / "notes.db") as db:
+def test_a_draft_comes_with_its_choices(manager):
+    run(manager.add_note("a", "", (), pinned=True, app="steam", remind_at=5))
+    (note,) = notes_of(manager)
+    assert (note.pinned, note.app, note.remind_at) == (True, "steam", 5)
+
+
+def test_unknown_fields_are_refused(manager):
+    with pytest.raises(ValueError):
+        run(manager.update(1, id=3))
+    with pytest.raises(ValueError):
+        run(manager.update(1))
+
+
+def test_only_writing_changes_the_date(manager):
+    note_id = run(manager.add_note("a"))
+    with sqlite3.connect(manager.db_path) as db:
+        db.execute("UPDATE notes SET timestamp = '2020-01-01 00:00:00'")
+    run(manager.update(note_id, pinned=True))
+    old = notes_of(manager)[0].updated
+    run(manager.update(note_id, description="b"))
+    assert notes_of(manager)[0].updated > old == 1577836800
+
+
+def test_pinned_first(manager):
+    first = run(manager.add_note("a"))
+    second = run(manager.add_note("b"))
+    assert [n.id for n in notes_of(manager)] == [second, first]
+    run(manager.update(first, pinned=True))
+    assert [n.id for n in notes_of(manager)] == [first, second]
+
+
+def test_trash(manager):
+    gone = run(manager.add_note("a", "", ("a.png",)))
+    kept = run(manager.add_note("b", "", ("b.png",)))
+    run(manager.trash([gone], 1000))
+    assert [n.id for n in notes_of(manager)] == [kept]
+    assert [n.id for n in run(manager.get_trash())] == [gone]
+    assert sorted(run(manager.image_names())) == ["a.png", "b.png"]
+    assert run(manager.delete_trashed(999)) == []
+    run(manager.restore([gone]))
+    assert len(notes_of(manager)) == 2
+    run(manager.trash([gone], 1000))
+    assert run(manager.delete_trashed(1000)) == ["a.png"]
+    assert run(manager.get_trash()) == [] and len(notes_of(manager)) == 1
+
+
+def test_due_reminders(manager):
+    fields = {"remind_remaining": 1}
+    due = run(manager.add_note("due", remind_at=100, **fields))
+    run(manager.add_note("later", remind_at=101, **fields))
+    snoozed = run(manager.add_note("snoozed", snooze_at=100))
+    trashed = run(manager.add_note("trashed", remind_at=1, **fields))
+    run(manager.trash([trashed], 1))
+    assert {n.id for n in run(manager.get_due_reminders(100))} == {due, snoozed}
+
+
+def note(**fields):
+    return Note(1, "a", "", 0, 0, 0, 0)._replace(**fields)
+
+
+def test_after_a_reminder_that_comes_a_few_times():
+    some = note(remind_at=100, remind_interval=60, remind_remaining=2)
+    assert after_reminder(some, 105) == {
+        "remind_at": 165,
+        "remind_remaining": 1,
+        "snooze_at": 0,
+    }
+    last = some._replace(remind_remaining=1)
+    assert after_reminder(last, 105)["remind_at"] == 0
+
+
+def test_after_a_weekly_reminder():
+    at = int(datetime(2026, 12, 18, 15).timestamp())
+    weekly = note(remind_at=at, remind_remaining=1, repeat="weekly")
+    now = int(datetime(2026, 12, 18, 15, 1).timestamp())
+    after = after_reminder(weekly, now)
+    assert datetime.fromtimestamp(after["remind_at"]) == datetime(2026, 12, 25, 15)
+    assert "remind_remaining" not in after
+
+
+def test_a_snooze_leaves_the_next_day_alone():
+    at = 10**10
+    weekly = note(remind_at=at, remind_remaining=1, repeat="weekly", snooze_at=100)
+    assert weekly.next_reminder == 100
+    assert after_reminder(weekly, 100) == {"snooze_at": 0}
+
+
+def test_an_old_database_keeps_its_notes(tmp_path):
+    path = tmp_path / "notes.db"
+    with sqlite3.connect(path) as db:
         db.execute(
             "CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "content TEXT NOT NULL, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)"
+            "content TEXT NOT NULL, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, "
+            "remind_at INTEGER DEFAULT 0, remind_interval INTEGER DEFAULT 0, "
+            "remind_remaining INTEGER DEFAULT 0, images TEXT DEFAULT '')"
         )
-        db.execute("INSERT INTO notes (content) VALUES ('old')")
-
-    (note,) = run(make(tmp_path).get_notes())
-    assert (note.content, note.images) == ("old", ())
-
-
-def test_reminders_due_and_clear(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        due = await manager.add_note("due")
-        later = await manager.add_note("later")
-        await manager.set_reminder(due, 100, 60, 2)
-        await manager.set_reminder(later, 10_000, 60, 2)
-        assert [n.id for n in await manager.get_due_reminders(500)] == [due]
-        await manager.set_reminder(due, 0, 60, 0)
-        assert await manager.get_due_reminders(500) == []
-
-    run(go())
+        db.execute(
+            "INSERT INTO notes (content, remind_at, remind_interval, "
+            "remind_remaining, images) VALUES ('old', 7, 300, 2, '[\"x.png\"]')"
+        )
+    (old,) = notes_of(NotesManager(str(path)))
+    assert (old.content, old.remind_at, old.remind_remaining) == ("old", 7, 2)
+    assert old.images == ("x.png",) and old.words == {} and old.reminds
 
 
-def test_restore_keeps_dates_and_reminder(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        note_id = await manager.add_note("keep", "me")
-        await manager.set_reminder(note_id, 4242, 300, 3)
-        (note,) = await manager.get_notes()
-        await manager.delete_note(note_id)
-        new_id = await manager.restore_note(note)
-        (restored,) = await manager.get_notes()
-        assert restored.id == new_id
-        assert restored[1:] == note[1:]
-
-    run(go())
-
-
-def test_clear_notes(tmp_path):
-    async def go():
-        manager = make(tmp_path)
-        await manager.add_note("a")
-        await manager.add_note("b")
-        await manager.clear_notes()
-        assert await manager.get_notes() == []
-
-    run(go())
-
-
-def test_upgrades_old_schema(tmp_path):
-    import sqlite3
-
-    path = tmp_path / "notes.db"
-    con = sqlite3.connect(path)
-    con.execute(
-        "CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-        "content TEXT NOT NULL, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)"
-    )
-    con.execute("INSERT INTO notes (content) VALUES ('old note')")
-    con.commit()
-    con.close()
-
-    async def go():
-        manager = NotesManager(str(path))
-        (note,) = await manager.get_notes()
-        assert note.content == "old note"
-        assert (note.description, note.remind_at, note.remind_remaining) == ("", 0, 0)
-
-    run(go())
+def test_words_of_images(manager):
+    note_id = run(manager.add_note("a", "", ("x.png", "y.png")))
+    run(manager.set_words(note_id, "x.png", "hello"))
+    run(manager.set_words(note_id, "y.png", ""))
+    assert notes_of(manager)[0].words == {"x.png": "hello", "y.png": ""}

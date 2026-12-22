@@ -59,7 +59,9 @@ def get_plugin_class():
     from gi.repository import Gdk, GdkPixbuf, GLib
 
     from src.plugins.core._base import BasePlugin
-    from . import _ocr, _watcher
+    from src.shared import picture_words, wl_paste
+
+    from . import _watcher
     from ._clipboard_helpers import Clip, file_paths, kind_of, looks_secret
 
     THUMBNAIL_SIDE = 250
@@ -106,7 +108,7 @@ def get_plugin_class():
             if display:
                 self.clipboard = display.get_clipboard()
                 self.clipboard.connect("changed", self._on_clipboard_changed)
-            if _watcher.available():
+            if wl_paste.available():
                 self._watcher = _watcher.Watcher(self._on_copy, self.logger)
                 self._watcher.start()
             else:
@@ -173,11 +175,11 @@ def get_plugin_class():
         def _on_copy(self, first):
             """Something was copied. In the watcher's thread."""
             app = "" if first else self._source_app()
-            offered = _watcher.offered_types()
+            offered = wl_paste.offered_types()
             if self.private or SECRET_MARK in offered:
                 return
             kind = _watcher.best_type(offered)
-            data = _watcher.read(kind) if kind else b""
+            data = wl_paste.read(kind) if kind else b""
             if not data:
                 return
             if kind.startswith("image/"):
@@ -382,7 +384,7 @@ def get_plugin_class():
 
         async def read_pictures(self):
             """Reads the pictures that were not read yet, one at a time."""
-            if not self.setting("server/read_pictures") or not _ocr.available():
+            if not self.setting("server/read_pictures") or not picture_words.available():
                 return
             async with self._reading:
                 while True:
@@ -401,7 +403,7 @@ def get_plugin_class():
                         try:
                             words = await asyncio.get_running_loop().run_in_executor(
                                 None,
-                                _ocr.read_words,
+                                picture_words.read_words,
                                 paths[0],
                                 self.setting("server/picture_languages"),
                             )

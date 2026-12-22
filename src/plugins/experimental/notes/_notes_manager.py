@@ -2,9 +2,11 @@
 
 import asyncio
 import json
-from typing import NamedTuple
+from typing import Dict, List, NamedTuple
 
 import aiosqlite
+
+from ._notes_dates import MONTHLY, next_after
 
 
 class Note(NamedTuple):
@@ -12,21 +14,83 @@ class Note(NamedTuple):
     content: str
     description: str
     remind_at: int
+    # Seconds between the times of a reminder that comes a few times; the day
+    # of the month of a monthly one
     remind_interval: int
     remind_remaining: int
     updated: int  # unix seconds of the last change
     images: tuple = ()  # file names in the image store
+    pinned: bool = False
+    app: str = ""  # shown when this app opens
+    repeat: str = ""  # daily, weekly, monthly
+    snooze_at: int = 0
+    trashed: int = 0  # when it went to the trash
+    words: Dict[str, str] = {}  # what the images say
+
+    @property
+    def reminds(self) -> bool:
+        return self.remind_at > 0 and self.remind_remaining > 0
+
+    @property
+    def next_reminder(self) -> int:
+        """When it is heard next, 0 for never."""
+        times = [self.remind_at] if self.reminds else []
+        if self.snooze_at:
+            times.append(self.snooze_at)
+        return min(times, default=0)
 
 
 _COLUMNS = (
     "id, content, description, remind_at, remind_interval, remind_remaining, "
-    "CAST(strftime('%s', timestamp) AS INTEGER), images"
+    "CAST(strftime('%s', timestamp) AS INTEGER), images, pinned, app, repeat, "
+    "snooze_at, trashed, words"
 )
+# Added to databases of older versions
+_ADDED = (
+    ("description", "TEXT DEFAULT ''"),
+    ("remind_at", "INTEGER DEFAULT 0"),
+    ("remind_interval", "INTEGER DEFAULT 0"),
+    ("remind_remaining", "INTEGER DEFAULT 0"),
+    ("images", "TEXT DEFAULT ''"),
+    ("pinned", "INTEGER DEFAULT 0"),
+    ("app", "TEXT DEFAULT ''"),
+    ("repeat", "TEXT DEFAULT ''"),
+    ("snooze_at", "INTEGER DEFAULT 0"),
+    ("trashed", "INTEGER DEFAULT 0"),
+    ("words", "TEXT DEFAULT ''"),
+)
+# Changing these is a change of the note, and moves it to the top.
+_WRITTEN = {"content", "description", "images"}
+_FIELDS = {name for name, _ in _ADDED} | {"content"}
 
 
 def _to_note(row) -> Note:
-    *fields, images = row
-    return Note(*fields, tuple(json.loads(images)) if images else ())
+    values = list(row)
+    values[2] = values[2] or ""
+    values[7] = tuple(json.loads(values[7])) if values[7] else ()
+    values[8] = bool(values[8])
+    values[9] = values[9] or ""
+    values[10] = values[10] or ""
+    values[13] = json.loads(values[13]) if values[13] else {}
+    return Note(*values)
+
+
+def after_reminder(note: Note, now: int) -> dict:
+    """The fields to store once a reminder of ``note`` was heard."""
+    if not note.reminds or note.remind_at > now:
+        return {"snooze_at": 0}
+    if note.repeat:
+        anchor = note.remind_interval if note.repeat == MONTHLY else 0
+        return {
+            "remind_at": next_after(note.remind_at, note.repeat, now, anchor),
+            "snooze_at": 0,
+        }
+    remaining = note.remind_remaining - 1
+    return {
+        "remind_at": now + note.remind_interval if remaining else 0,
+        "remind_remaining": remaining,
+        "snooze_at": 0,
+    }
 
 
 class NotesManager:
@@ -48,49 +112,47 @@ class NotesManager:
                     CREATE TABLE IF NOT EXISTS notes (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         content TEXT NOT NULL,
-                        description TEXT DEFAULT '',
-                        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-                        remind_at INTEGER DEFAULT 0,
-                        remind_interval INTEGER DEFAULT 0,
-                        remind_remaining INTEGER DEFAULT 0,
-                        images TEXT DEFAULT ''
+                        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
                     )
                     """
                 )
                 cursor = await db.execute("PRAGMA table_info(notes)")
                 columns = {row[1] for row in await cursor.fetchall()}
-                for name, ddl in (
-                    ("description", "TEXT DEFAULT ''"),
-                    ("remind_at", "INTEGER DEFAULT 0"),
-                    ("remind_interval", "INTEGER DEFAULT 0"),
-                    ("remind_remaining", "INTEGER DEFAULT 0"),
-                    ("images", "TEXT DEFAULT ''"),
-                ):
+                for name, ddl in _ADDED:
                     if name not in columns:
                         await db.execute(f"ALTER TABLE notes ADD COLUMN {name} {ddl}")
                 await db.commit()
             self._ready = True
 
-    async def get_notes(self) -> list[Note]:
-        """All notes, most recently changed first."""
+    async def _select(self, rest: str, values=()) -> List[Note]:
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
-            cursor = await db.execute(
-                f"SELECT {_COLUMNS} FROM notes ORDER BY timestamp DESC, id DESC"
-            )
+            cursor = await db.execute(f"SELECT {_COLUMNS} FROM notes {rest}", values)
             return [_to_note(row) for row in await cursor.fetchall()]
 
-    async def get_due_reminders(self, now: int) -> list[Note]:
-        await self.initialize_db()
-        async with aiosqlite.connect(self.db_path) as db:
-            cursor = await db.execute(
-                f"SELECT {_COLUMNS} FROM notes "
-                "WHERE remind_remaining > 0 AND remind_at > 0 AND remind_at <= ?",
-                (now,),
-            )
-            return [_to_note(row) for row in await cursor.fetchall()]
+    async def get_notes(self) -> List[Note]:
+        """The notes outside the trash: pinned ones, then the last changed."""
+        return await self._select(
+            "WHERE trashed = 0 ORDER BY pinned DESC, timestamp DESC, id DESC"
+        )
 
-    async def add_note(self, content: str, description: str = "", images=()) -> int:
+    async def get_trash(self) -> List[Note]:
+        return await self._select("WHERE trashed > 0 ORDER BY trashed DESC, id DESC")
+
+    async def get_due_reminders(self, now: int) -> List[Note]:
+        return await self._select(
+            "WHERE trashed = 0 AND ((remind_remaining > 0 AND remind_at > 0 "
+            "AND remind_at <= ?) OR (snooze_at > 0 AND snooze_at <= ?))",
+            (now, now),
+        )
+
+    async def image_names(self) -> List[str]:
+        """The images of every note, also of those in the trash."""
+        return [name for note in await self._select("") for name in note.images]
+
+    async def add_note(
+        self, content: str, description: str = "", images=(), **fields
+    ) -> int:
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
             cursor = await db.execute(
@@ -98,67 +160,69 @@ class NotesManager:
                 (content, description, json.dumps(list(images))),
             )
             await db.commit()
-            return cursor.lastrowid
+            note_id = cursor.lastrowid
+        if fields:
+            await self.update(note_id, **fields)
+        return note_id
 
-    async def restore_note(self, note: Note) -> int:
-        """Re-insert a deleted note with its original dates and reminder."""
-        await self.initialize_db()
-        async with aiosqlite.connect(self.db_path) as db:
-            cursor = await db.execute(
-                "INSERT INTO notes (content, description, timestamp, remind_at, "
-                "remind_interval, remind_remaining, images) "
-                "VALUES (?, ?, datetime(?, 'unixepoch'), ?, ?, ?, ?)",
-                (
-                    note.content,
-                    note.description,
-                    note.updated,
-                    note.remind_at,
-                    note.remind_interval,
-                    note.remind_remaining,
-                    json.dumps(list(note.images)),
-                ),
-            )
-            await db.commit()
-            return cursor.lastrowid
-
-    async def edit_note(
-        self, note_id: int, content: str, description: str = "", images=None
-    ):
-        """``images=None`` keeps the attachments as they are."""
-        await self.initialize_db()
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute(
-                "UPDATE notes SET content = ?, description = ?, "
-                "timestamp = CURRENT_TIMESTAMP WHERE id = ?",
-                (content, description, note_id),
-            )
-            if images is not None:
-                await db.execute(
-                    "UPDATE notes SET images = ? WHERE id = ?",
-                    (json.dumps(list(images)), note_id),
+    async def update(self, note_id: int, **fields):
+        """Stores the given fields of a note."""
+        unknown = set(fields) - _FIELDS
+        if unknown or not fields:
+            raise ValueError(f"no such fields: {unknown or fields}")
+        for name in ("images", "words"):
+            if name in fields:
+                value = fields[name]
+                fields[name] = json.dumps(
+                    value if isinstance(value, dict) else list(value)
                 )
-            await db.commit()
-
-    async def delete_note(self, note_id: int):
-        await self.initialize_db()
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("DELETE FROM notes WHERE id = ?", (note_id,))
-            await db.commit()
-
-    async def set_reminder(
-        self, note_id: int, remind_at: int, interval: int, remaining: int
-    ):
+        for name in ("pinned",):
+            if name in fields:
+                fields[name] = int(fields[name])
+        names = [f"{name} = ?" for name in fields]
+        if _WRITTEN & set(fields):
+            names.append("timestamp = CURRENT_TIMESTAMP")
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
-                "UPDATE notes SET remind_at = ?, remind_interval = ?, "
-                "remind_remaining = ? WHERE id = ?",
-                (remind_at, interval, remaining, note_id),
+                f"UPDATE notes SET {', '.join(names)} WHERE id = ?",
+                (*fields.values(), note_id),
             )
             await db.commit()
 
-    async def clear_notes(self):
+    async def set_words(self, note_id: int, image: str, words: str):
+        """Remembers what an image says; "" for an image without words."""
+        for note in await self._select("WHERE id = ?", (note_id,)):
+            await self.update(note_id, words={**note.words, image: words})
+
+    async def trash(self, note_ids, now: int):
+        await self._mark(note_ids, now)
+
+    async def restore(self, note_ids):
+        await self._mark(note_ids, 0)
+
+    async def _mark(self, note_ids, when: int):
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("DELETE FROM notes")
+            await db.executemany(
+                "UPDATE notes SET trashed = ? WHERE id = ?",
+                [(when, note_id) for note_id in note_ids],
+            )
             await db.commit()
+
+    async def delete_trashed(self, before: int) -> List[str]:
+        """Deletes what went to the trash until ``before``, for good.
+
+        Returns:
+            The images that belonged to those notes.
+        """
+        notes = await self._select(
+            "WHERE trashed > 0 AND trashed <= ?", (before,)
+        )
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.executemany(
+                "DELETE FROM notes WHERE id = ? AND trashed > 0",
+                [(note.id,) for note in notes],
+            )
+            await db.commit()
+        return [name for note in notes for name in note.images]

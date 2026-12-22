@@ -1,7 +1,7 @@
 // Settings of the notes plugin: types, defaults and descriptions.
 // Change values in ~/.config/jfshell/config.kdl, not here.
 "org.jfshell.plugin.notes" {
-    description "Notes plugin with a dialog centered on the screen: quick add, search, inline edit, reminders and undo."
+    description "Notes with checklists, tags and images, reminders that understand dates, and a bar to write one line down."
     settings {
         dialog_width {
             type "int"
@@ -21,45 +21,16 @@
             min 1
             hint "How often (in seconds) due note reminders are checked."
         }
-        search_placeholder_text {
-            type "string"
-            default "Filter notes..."
-            hint "The placeholder text displayed in the note search bar."
+        trash_days {
+            type "int"
+            default 30
+            min 1
+            hint "How many days a deleted note stays in the trash."
         }
-        add_entry_placeholder_text {
-            type "string"
-            default "Title"
-            hint "The placeholder text displayed in the note title field."
-        }
-        add_desc_placeholder_text {
-            type "string"
-            default "Write something... (optional)"
-            hint "The placeholder text displayed in the note description field."
-        }
-        add_button_label {
-            type "string"
-            default "Add"
-            hint "The label text for the button that saves a new note."
-        }
-        clear_button_label {
-            type "string"
-            default "Clear All"
-            hint "The label text for the button that confirms deleting all notes."
-        }
-        delete_icon {
-            type "string"
-            default "user-trash-symbolic"
-            hint "The icon name used for the delete buttons. Falls back to 'edit-delete'."
-        }
-        edit_icon {
-            type "string"
-            default "document-edit-symbolic"
-            hint "The icon name used for the edit button. Falls back to 'document-edit'."
-        }
-        alarm_icon {
-            type "string"
-            default "alarm-symbolic"
-            hint "The icon name used for reminders."
+        app_notes {
+            type "bool"
+            default true
+            hint "Show a note when the app it is tied to opens."
         }
         main_icon {
             type "string"

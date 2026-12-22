@@ -31,14 +31,6 @@ def join_content(stamp, title: str) -> str:
     return f"{stamp} {title}" if stamp else title
 
 
-def created_day(stamp):
-    """The date of a stored stamp, or None if unparsable."""
-    try:
-        return datetime.strptime(stamp or "", STAMP_FORMAT).date()
-    except ValueError:
-        return None
-
-
 def format_created(stamp) -> str:
     """``Nov 23, 14:02`` for a stored stamp, or the raw stamp if unparsable."""
     if not stamp:
@@ -107,15 +99,6 @@ def reminder_summary(remind_at: int, interval: int, remaining: int, now=None) ->
         f"Next {format_countdown(remind_at, now)} \u2022 "
         f"every {format_interval(interval)} \u2022 {times}"
     )
-
-
-def first_line(text: str, limit: int) -> str:
-    """The first non-empty line of ``text``, cut to ``limit`` characters."""
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if line:
-            return line[: max(1, limit)]
-    return ""
 
 
 def matches_query(query: str, title: str, description: str) -> bool:

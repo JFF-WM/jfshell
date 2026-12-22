@@ -61,6 +61,13 @@ def parse_actions(actions: Any) -> List[str]:
     return [str(unwrap(a)) for a in actions]
 
 
+def waits_for_answer(notification: Dict[str, Any]) -> bool:
+    """An urgent notification that asks not to go away by itself."""
+    hints = notification.get("hints")
+    urgency = unwrap(hints.get("urgency")) if isinstance(hints, dict) else None
+    return urgency == 2 and notification.get("expire_timeout") == 0
+
+
 def has_default_action(actions: Any) -> bool:
     actions = parse_actions(actions)
     return "default" in actions[::2]

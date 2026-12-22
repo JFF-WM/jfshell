@@ -1,7 +1,6 @@
 from datetime import datetime
 
 from src.plugins.experimental.notes._notes_format import (
-    first_line,
     format_age,
     format_countdown,
     format_created,
@@ -84,12 +83,6 @@ def test_reminder_summary():
         "Next in 4 min \u2022 every 5 min \u2022 3 times left"
     )
     assert reminder_summary(now + 240, 300, 1, now).endswith("1 time left")
-
-
-def test_first_line():
-    assert first_line("\n  \nhello\nworld", 50) == "hello"
-    assert first_line("abcdef", 3) == "abc"
-    assert first_line("", 5) == ""
 
 
 def test_matches_query():

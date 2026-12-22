@@ -1,377 +1,303 @@
-/* Notes dialog. Same look as the clipboard dialog: a glass panel with the list
-   on the left and the selected note (or the editor) on the right.
-   Colors come from the active theme; the fallbacks only apply to themes that do
-   not define the variable. */
+/* The notes window and the quick note bar. Grounds are made from the text
+   color, so they fit dark and light themes. */
 
-window.notes-dialog {
-  background: transparent;
+.notes-menubutton {
+  -gtk-icon-size: 22px;
 }
 
-/* Not fully transparent: GTK never draws an empty window, and a surface with
-   nothing drawn gets no clicks. */
+window.notes-window {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* Not fully transparent: a surface with nothing drawn gets no clicks. */
 window.notes-backdrop {
   background: rgba(0, 0, 0, 0.01);
 }
 
-.notes-dialog-box {
-  background: var(--color-bg-popover, rgba(30, 28, 27, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 24px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+.notes-box {
+  background-color: var(--primary-bg, #282522);
+  border: 1px solid alpha(currentColor, 0.1);
+  border-radius: 20px;
 }
 
-/* ---- Sidebar ------------------------------------------------------------ */
-.notes-dialog-sidebar {
-  background: rgba(0, 0, 0, 0.16);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 20px 18px 18px 18px;
+.notes-box button,
+.notes-menu button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background-image: none;
+  box-shadow: none;
 }
 
-.notes-dialog-detail {
-  padding: 20px 24px 22px 24px;
+.notes-side {
+  padding: 16px 12px 10px 14px;
+  background-color: alpha(currentColor, 0.035);
+  border-right: 1px solid alpha(currentColor, 0.08);
 }
 
-.notes-dialog-title {
-  color: var(--theme-status-accent, #3ea6ff);
-  font-size: 1.2em;
-  font-weight: 800;
+.notes-page {
+  padding: 14px 18px 16px 20px;
 }
 
-.notes-dialog-subtitle {
-  font-size: 0.85em;
-  opacity: 0.6;
+.notes-dim {
+  font-size: 0.88em;
+  opacity: 0.68;
+}
+
+.notes-heading {
+  font-size: 1.35em;
+  font-weight: 700;
+}
+
+.notes-search {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.07);
+  border: 1px solid alpha(currentColor, 0.1);
+  box-shadow: none;
+}
+
+/* ---- The list ----------------------------------------------------------- */
+
+.notes-list {
+  background: transparent;
+}
+
+.notes-list row.notes-row {
+  padding: 8px 10px;
+  margin: 1px 0;
+  border-radius: 13px;
+  background: transparent;
+}
+
+.notes-list row.notes-row:hover {
+  background-color: alpha(currentColor, 0.07);
+}
+
+.notes-list row.notes-row:selected {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 34%,
+    transparent
+  );
+}
+
+.notes-row-title {
+  font-weight: 600;
+}
+
+.notes-row-image {
+  border-radius: 9px;
+}
+
+.notes-group {
+  padding: 9px 10px 4px 10px;
+  font-size: 0.86em;
+  font-weight: 600;
+  opacity: 0.68;
+}
+
+.notes-bell {
+  opacity: 0.75;
 }
 
 /* ---- Buttons ------------------------------------------------------------ */
-.notes-dialog-button {
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  transition: background 120ms ease, border-color 120ms ease;
+
+.notes-box button.notes-button,
+.notes-menu button.notes-button,
+.notes-box button.notes-filter,
+.notes-box button.notes-suggestion {
+  padding: 7px 11px;
+  border-radius: 11px;
+  background-color: alpha(currentColor, 0.08);
+  font-size: 0.94em;
+  font-weight: 500;
 }
 
-.notes-dialog-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+.notes-box button.notes-filter {
+  padding: 5px 11px;
 }
 
-.notes-dialog-button:disabled {
-  opacity: 0.35;
-}
-
-.notes-dialog-button.accent {
-  background: var(--theme-status-accent, #3ea6ff);
-  border-color: transparent;
-}
-
-.notes-dialog-button.accent image {
-  color: #ffffff;
-}
-
-.notes-dialog-button.accent:hover {
-  background: var(--theme-status-accent, #3ea6ff);
-  opacity: 0.85;
-}
-
-.notes-dialog-button.danger:hover {
-  background: rgba(255, 90, 90, 0.35);
-  border-color: rgba(255, 90, 90, 0.5);
-}
-
-.notes-dialog-text-button {
+.notes-box button.notes-button.icon {
+  min-width: 34px;
   min-height: 34px;
-  padding: 0 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  font-weight: 700;
-  transition: background 120ms ease;
-}
-
-.notes-dialog-text-button:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.notes-dialog-text-button:disabled {
-  opacity: 0.35;
-}
-
-.notes-dialog-text-button.primary,
-.notes-dialog-text-button.accent {
-  background: var(--theme-status-accent, #3ea6ff);
-  border-color: transparent;
-  color: #ffffff;
-}
-
-.notes-dialog-text-button.primary label,
-.notes-dialog-text-button.accent label {
-  color: #ffffff;
-}
-
-.notes-dialog-text-button.primary:hover,
-.notes-dialog-text-button.accent:hover {
-  opacity: 0.85;
-}
-
-.notes-dialog-text-button.danger {
-  background: rgba(255, 90, 90, 0.3);
-  border-color: rgba(255, 90, 90, 0.5);
-}
-
-.notes-dialog-text-button.danger:hover {
-  background: rgba(255, 90, 90, 0.5);
-}
-
-/* ---- Search and confirmation -------------------------------------------- */
-.notes-dialog-search {
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-}
-
-.notes-dialog-search:focus-within {
-  border-color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-confirm {
-  padding: 8px 8px 8px 14px;
-  border-radius: 14px;
-  background: rgba(255, 90, 90, 0.12);
-  border: 1px solid rgba(255, 90, 90, 0.35);
-}
-
-.notes-dialog-confirm-label {
-  font-weight: 700;
-}
-
-/* ---- List --------------------------------------------------------------- */
-.notes-dialog-listbox {
-  background: transparent;
-}
-
-.notes-dialog-row {
-  margin: 2px 0;
   padding: 0;
-  border-radius: 16px;
-  background: transparent;
-  transition: background 120ms ease;
+  background-color: transparent;
 }
 
-.notes-dialog-row:hover {
-  background: rgba(255, 255, 255, 0.06);
+.notes-box button.notes-button:hover,
+.notes-menu button.notes-button:hover,
+.notes-box button.notes-filter:hover,
+.notes-box button.notes-suggestion:hover {
+  background-color: alpha(currentColor, 0.16);
 }
 
-.notes-dialog-row:selected {
-  background: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-row-box {
-  padding: 9px 12px;
-}
-
-/* The lead column has a fixed size set in code: no padding or margin here, or
-   the text of image-less and icon rows would not line up. */
-.notes-dialog-lead {
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.notes-dialog-row:selected .notes-dialog-lead {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.notes-dialog-icon-note {
-  color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-row-title {
-  font-weight: 700;
-}
-
-.notes-dialog-row-subtitle {
-  font-size: 0.8em;
-  opacity: 0.65;
-}
-
-.notes-dialog-row-bell {
-  color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-row:selected label,
-.notes-dialog-row:selected image {
+.notes-box button.notes-go,
+.notes-menu button.notes-go,
+.notes-box button.notes-button.on,
+.notes-menu button.notes-button.on,
+.notes-box button.notes-filter.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 78%,
+    #0c2a55
+  );
   color: #ffffff;
 }
 
-.notes-dialog-row:selected .notes-dialog-row-subtitle {
-  opacity: 0.85;
+.notes-box button.notes-go,
+.notes-menu button.notes-go {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-weight: 600;
 }
 
-/* ---- Detail: view ------------------------------------------------------- */
-.notes-dialog-preview {
+.notes-box button.notes-go.icon {
+  min-width: 36px;
+  padding: 0;
+}
+
+.notes-box button.notes-go:hover,
+.notes-menu button.notes-go:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 92%,
+    #0c2a55
+  );
+}
+
+.notes-box button.notes-go label,
+.notes-box button.notes-go image,
+.notes-menu button.notes-go label,
+.notes-menu button.notes-go image,
+.notes-box button.on label,
+.notes-box button.on image,
+.notes-menu button.on label {
+  color: #ffffff;
+}
+
+.notes-box button.notes-suggestion {
+  background-color: transparent;
+  border: 1px dashed alpha(currentColor, 0.4);
+}
+
+.notes-box button:focus-visible {
+  outline: 2px solid var(--theme-status-accent, #3584e4);
+  outline-offset: 1px;
+}
+
+/* ---- The note ----------------------------------------------------------- */
+
+.notes-box entry.notes-title {
+  min-height: 0;
+  padding: 0;
+  border: none;
   background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 1.45em;
+  font-weight: 700;
 }
 
-.notes-dialog-view {
-  padding: 2px 2px 2px 0;
+.notes-text,
+.notes-text text {
+  background: transparent;
+  font-size: 1.04em;
 }
 
-.notes-dialog-desc {
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  line-height: 1.45;
+.notes-reminder {
+  padding: 2px 4px 2px 12px;
+  border-radius: 12px;
+  background-color: #5a4413;
+  color: #fbe3ab;
+  font-size: 0.94em;
 }
 
-.notes-dialog-desc.empty {
-  opacity: 0.45;
-  font-style: italic;
+.notes-reminder label,
+.notes-reminder image {
+  color: #fbe3ab;
 }
 
-.notes-dialog-card {
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.notes-box .notes-reminder button.notes-button.icon {
+  min-width: 24px;
+  min-height: 24px;
 }
 
-.notes-dialog-card-title {
-  font-weight: 800;
+.notes-box button.notes-thumb {
+  padding: 0;
+  border-radius: 10px;
+  background-color: alpha(currentColor, 0.08);
 }
 
-.notes-dialog-card-icon {
+.notes-box button.notes-thumb picture {
+  border-radius: 10px;
+}
+
+.notes-box button.notes-button.notes-thumb-remove {
+  min-width: 22px;
+  min-height: 22px;
+  margin: 4px;
+  border-radius: 11px;
+  background-color: rgba(0, 0, 0, 0.62);
+}
+
+.notes-box button.notes-thumb-remove image {
+  color: #ffffff;
+}
+
+.notes-card {
+  padding: 10px 14px;
+  border-radius: 15px;
+  background-color: alpha(currentColor, 0.06);
+}
+
+.notes-done {
+  text-decoration-line: line-through;
   opacity: 0.55;
 }
 
-.notes-dialog-card-icon.active {
-  color: var(--theme-status-accent, #3ea6ff);
-  opacity: 1;
+.notes-menu {
+  padding: 6px;
 }
 
-.notes-dialog-field-label {
-  font-size: 0.85em;
-  font-weight: 600;
-  opacity: 0.7;
+.notes-message {
+  margin: 14px 14px 60px 14px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 14px;
+  background-color: #2b2a30;
 }
 
-.notes-dialog-chip {
-  min-height: 30px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  font-size: 0.9em;
-  transition: background 120ms ease;
-}
-
-.notes-dialog-chip:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.notes-dialog-chip.selected {
-  background: var(--theme-status-accent, #3ea6ff);
-  border-color: transparent;
-}
-
-.notes-dialog-chip.selected label {
+.notes-message label {
   color: #ffffff;
 }
 
-.notes-dialog-spin {
-  min-width: 96px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
+.notes-box button.notes-undo {
+  padding: 5px 11px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.16);
 }
 
-/* ---- Detail: editor ----------------------------------------------------- */
-.notes-dialog-entry {
-  min-height: 42px;
-  padding: 0 14px;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  font-size: 1.05em;
-  font-weight: 700;
+/* ---- The quick note ----------------------------------------------------- */
+
+.notes-quick {
+  padding: 14px 16px;
 }
 
-.notes-dialog-entry:focus-within {
-  border-color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-entry.error {
-  border-color: rgba(255, 90, 90, 0.9);
-}
-
-.notes-dialog-textarea-frame {
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.notes-dialog-textarea-frame:focus-within {
-  border-color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-textarea,
-.notes-dialog-textarea text {
+.notes-box entry.notes-quick-entry {
+  min-height: 36px;
+  padding: 0;
+  border: none;
   background: transparent;
-}
-
-.notes-dialog-placeholder {
-  opacity: 0.45;
-}
-
-/* ---- Images ------------------------------------------------------------- */
-.notes-dialog-thumb {
-  padding: 4px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: none;
+  outline: none;
+  font-size: 1.2em;
 }
 
-.notes-dialog-thumb:hover {
-  border-color: var(--theme-status-accent, #3ea6ff);
-}
-
-.notes-dialog-button.notes-dialog-thumb-remove {
-  min-width: 24px;
-  min-height: 24px;
-  margin: 4px;
-  border-radius: 999px;
-  background: rgba(18, 18, 20, 0.85);
-}
-
-/* ---- Empty state and toast ---------------------------------------------- */
-.notes-dialog-empty-icon {
-  opacity: 0.3;
-}
-
-.notes-dialog-toast {
-  padding: 6px 6px 6px 16px;
-  border-radius: 999px;
-  background: rgba(18, 18, 20, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-.notes-dialog-toast-label {
+.notes-tags {
+  color: var(--theme-status-accent, #3584e4);
   font-weight: 600;
-}
-
-.notes-dialog-toast .notes-dialog-text-button {
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
 }
