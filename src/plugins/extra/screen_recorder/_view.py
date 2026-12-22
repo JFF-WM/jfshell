@@ -5,6 +5,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from gi.repository import Gdk, GLib, Gtk, Pango  # pyright: ignore
 
+from src.shared.monitor_layout import monitor_rects
+
 from . import _stage as stage
 from ._audio import Choice
 from ._recents import Recent
@@ -366,7 +368,7 @@ class RecorderView(Gtk.Stack):
         _clear(self.monitor_area)
         self.monitor_buttons = {}
         sizes = {o.get("name"): o.get("geometry") or {} for o in self.outputs}
-        rects = stage.monitor_rects(self.outputs, STAGE_WIDTH, STAGE_HEIGHT)
+        rects = monitor_rects(self.outputs, STAGE_WIDTH, STAGE_HEIGHT)
         for name, (x, y, width, height) in rects.items():
             words = _box(vertical=True)
             words.set_valign(Gtk.Align.CENTER)

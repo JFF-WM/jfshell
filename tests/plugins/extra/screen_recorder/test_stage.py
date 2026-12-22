@@ -4,11 +4,11 @@ import os
 
 import pytest
 
+from src.shared.monitor_layout import monitor_rects
 from src.plugins.extra.screen_recorder._stage import (
     COUNTDOWNS,
     FRAME_RATES,
     level_of,
-    monitor_rects,
     next_choice,
     next_quality,
     quality_label,

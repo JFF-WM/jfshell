@@ -2,10 +2,15 @@
 // Change values in ~/.config/jfshell/config.kdl, not here.
 org.jfshell.plugin.jfremote {
     settings {
-        admin_port {
-            type "int"
-            default 5001
-            hint "Fallback local jfremote admin HTTP port (auto-read from admin.json)"
+        start_command {
+            type "string"
+            default ""
+            hint "How to start jfremote: the folder with jfremote.py, the file, or a command. Empty: an installed jfremote, then ~/Git/jfremote."
+        }
+        start_with_panel {
+            type "bool"
+            default false
+            hint "Turn jfremote on when the panel starts."
         }
         state_dir {
             type "string"

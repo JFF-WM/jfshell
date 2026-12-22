@@ -1,0 +1,245 @@
+/* The JFRemote window. Grounds are made from the text color, so they fit dark
+   and light themes. */
+
+window.jfremote-window {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* Not fully transparent: a surface with nothing drawn gets no clicks. */
+window.jfremote-backdrop {
+  background: rgba(0, 0, 0, 0.01);
+}
+
+.jfremote-box {
+  background: var(--color-bg-popover, #1e1c1b);
+  border: 1px solid alpha(currentColor, 0.12);
+  border-radius: 24px;
+}
+
+.jfremote-box button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background-image: none;
+  box-shadow: none;
+}
+
+.jfremote-box .jfremote-side {
+  padding: 18px 14px 14px 16px;
+  background-color: alpha(currentColor, 0.04);
+  border-right: 1px solid alpha(currentColor, 0.08);
+}
+
+.jfremote-box .jfremote-page {
+  padding: 20px 22px;
+}
+
+.jfremote-box .jfremote-title {
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
+.jfremote-box .jfremote-strong {
+  font-weight: 700;
+}
+
+.jfremote-box .jfremote-dim {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+.jfremote-box .jfremote-clock {
+  font-feature-settings: "tnum";
+}
+
+.jfremote-box .jfremote-card {
+  padding: 13px 15px;
+  border-radius: 16px;
+  background-color: alpha(currentColor, 0.06);
+}
+
+.jfremote-box .jfremote-error {
+  background-color: alpha(#e0353f, 0.18);
+}
+
+.jfremote-box .jfremote-dot {
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 5px;
+}
+
+.jfremote-box .jfremote-dot.on {
+  background-color: var(--theme-status-success, #26a269);
+}
+
+.jfremote-box .jfremote-dot.paused {
+  background-color: #e5a50a;
+}
+
+.jfremote-box .jfremote-badge {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 19px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.jfremote-box .jfremote-badge.big {
+  min-width: 54px;
+  min-height: 54px;
+  border-radius: 27px;
+}
+
+.jfremote-box .jfremote-badge.on,
+.jfremote-box button.jfremote-go,
+.jfremote-box button.jfremote-toggle.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 78%,
+    #0c2a55
+  );
+  color: #ffffff;
+}
+
+.jfremote-box button.jfremote-go label,
+.jfremote-box button.jfremote-go image,
+.jfremote-box button.jfremote-toggle.on label,
+.jfremote-box button.jfremote-toggle.on image {
+  color: #ffffff;
+}
+
+.jfremote-box button.jfremote-go:hover,
+.jfremote-box button.jfremote-toggle.on:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 92%,
+    #0c2a55
+  );
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+
+.jfremote-box button.jfremote-go,
+.jfremote-box button.jfremote-plain,
+.jfremote-box button.jfremote-toggle,
+.jfremote-box button.jfremote-danger {
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.jfremote-box button.wide {
+  padding: 12px 34px;
+}
+
+.jfremote-box button.jfremote-plain,
+.jfremote-box button.jfremote-toggle {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.jfremote-box button.jfremote-plain:hover,
+.jfremote-box button.jfremote-toggle:hover,
+.jfremote-box button.jfremote-icon-button:hover {
+  background-color: alpha(currentColor, 0.18);
+}
+
+.jfremote-box button.jfremote-icon-button {
+  padding: 8px;
+  border-radius: 12px;
+  background-color: transparent;
+}
+
+.jfremote-box button.jfremote-danger {
+  background-color: alpha(#e0353f, 0.2);
+}
+
+.jfremote-box button.jfremote-danger:hover {
+  background-color: alpha(#e0353f, 0.36);
+}
+
+.jfremote-box button.jfremote-row {
+  padding: 9px 10px;
+  border-radius: 14px;
+  background-color: transparent;
+  font-weight: 500;
+}
+
+.jfremote-box button.jfremote-row:hover {
+  background-color: alpha(currentColor, 0.08);
+}
+
+.jfremote-box button.jfremote-row.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 30%,
+    transparent
+  );
+}
+
+.jfremote-box button:focus-visible {
+  outline: 2px solid var(--theme-status-accent, #3584e4);
+  outline-offset: 1px;
+}
+
+/* ---- Screens ------------------------------------------------------------ */
+
+.jfremote-box button.jfremote-screen {
+  padding: 0;
+  border: 2px solid alpha(currentColor, 0.26);
+  border-radius: 9px;
+  background-color: alpha(currentColor, 0.06);
+  font-size: 0.92em;
+}
+
+.jfremote-box button.jfremote-screen:hover {
+  background-color: alpha(currentColor, 0.14);
+}
+
+.jfremote-box button.jfremote-screen.on {
+  border-color: var(--theme-status-accent, #3584e4);
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 32%,
+    transparent
+  );
+}
+
+.jfremote-box .jfremote-chip {
+  padding: 2px 4px 2px 12px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.jfremote-box .jfremote-chip button.jfremote-icon-button {
+  padding: 5px;
+}
+
+.jfremote-box flowboxchild {
+  padding: 0;
+}
+
+.jfremote-box .jfremote-more {
+  font-size: 0.94em;
+}
+
+/* ---- Pairing ------------------------------------------------------------ */
+
+.jfremote-box .jfremote-code {
+  padding: 8px;
+  border-radius: 18px;
+  /* The server's own ground for the code */
+  background-color: #ebdbb2;
+}
+
+.jfremote-box .jfremote-wait {
+  padding: 120px;
+}
+
+.jfremote-box .jfremote-message {
+  margin: 14px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  background-color: #2b2a30;
+  color: #ffffff;
+}
