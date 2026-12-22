@@ -1,15 +1,17 @@
+import os
 import sys
 import warnings
 import lazy_loader as lazy
 from typing import Any
 import gc
-from gi.repository import Adw, Gio, GLib, Gtk  # pyright: ignore
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # pyright: ignore
 from src.core.panel_mode import (
     MODE_CLASSIC,
     PANEL_MODE_KEY,
     SINGLE_DEFAULT_HEIGHT,
     is_single_mode,
 )
+from src.shared import icon_theme
 from src.shared.config_handler import ConfigHandler
 
 # lazy_loader warns about every dotted name because it imports the parent packages
@@ -85,24 +87,36 @@ class Panel(Adw.Application):
         self._sync_icon_theme()
 
     def _sync_icon_theme(self):
-        """Apply org.gnome.desktop.interface icon-theme to GTK and follow changes."""
-        source = Gio.SettingsSchemaSource.get_default()
-        if not source or not source.lookup("org.gnome.desktop.interface", True):
-            return
+        """Tabler icons for the interface, over the org.gnome.desktop.interface
+        icon-theme (which still gives the application icons); follows changes."""
         gtk_settings = Gtk.Settings.get_default()
-        if gtk_settings is None:
+        display = Gdk.Display.get_default()
+        if gtk_settings is None or display is None:
             return
-        gsettings = Gio.Settings.new("org.gnome.desktop.interface")
+        root = os.path.join(self.config_handler.cache_folder, "icons")
+        search = Gtk.IconTheme.get_for_display(display)
+        search.add_search_path(root)
+        search.add_search_path(str(icon_theme.DIRECTORY))
+        system = gtk_settings.props.gtk_icon_theme_name
+        gsettings = None
+        source = Gio.SettingsSchemaSource.get_default()
+        if source and source.lookup("org.gnome.desktop.interface", True):
+            gsettings = Gio.Settings.new("org.gnome.desktop.interface")
 
         def apply(*_args):
-            name = gsettings.get_string("icon-theme")
-            if name and gtk_settings.props.gtk_icon_theme_name != name:
-                gtk_settings.props.gtk_icon_theme_name = name
-                self.logger.info(f"Icon theme set from gsettings: {name}")
+            parent = (gsettings and gsettings.get_string("icon-theme")) or system
+            try:
+                name = icon_theme.write_theme(root, parent)
+            except OSError as e:
+                self.logger.error(f"Cannot write the Tabler icon theme: {e}")
+                name = parent
+            gtk_settings.props.gtk_icon_theme_name = name
+            self.logger.info(f"Icon theme: {name} (applications from {parent})")
 
         apply()
-        gsettings.connect("changed::icon-theme", apply)
-        self._icon_gsettings = gsettings  # keep alive
+        if gsettings:
+            gsettings.connect("changed::icon-theme", apply)
+            self._icon_gsettings = gsettings  # keep alive
 
     def run_gc_cleanup(self):
         """Called ONCE during core startup, NOT by plugins."""

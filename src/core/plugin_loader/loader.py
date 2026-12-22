@@ -7,7 +7,6 @@ import gc
 import time
 from src.core.panel_mode import is_single_mode
 from src.core.plugin_loader.helper import PluginLoaderHelpers, PluginResolver
-from src.shared import tray_icons
 from typing import Any, Dict, Tuple, Set
 
 PluginMetadataTuple = Tuple[Any, str, int, int, str]
@@ -636,8 +635,6 @@ class PluginLoader:
                         plugin_id,
                         meta.get("hidden", False),
                     )
-                    for w in valid_widgets:
-                        tray_icons.apply(w, plugin_id, container)
                     # Widgets in a bottom bar are centered vertically instead of
                     # hugging the top edge next to a taller neighbour (the taskbar).
                     # Every container of the single panel is such a bar, whatever

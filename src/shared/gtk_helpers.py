@@ -16,6 +16,13 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("GLib", "2.0")
 gi.require_version("Gio", "2.0")
 
+# plain names that older configs hold, as the symbolic names jfshell's theme has
+LEGACY_ICONS = {
+    "clipboard": "edit-paste-symbolic",
+    "edit-paste": "edit-paste-symbolic",
+    "wifi": "network-wireless-connected-symbolic",
+}
+
 
 class GtkHelpers:
     def __init__(self, panel_instance):
@@ -254,6 +261,7 @@ class GtkHelpers:
 
         if not isinstance(argument, str) or not argument.strip():
             return "image-missing"
+        argument = LEGACY_ICONS.get(argument, argument)
 
         # 1. Exact Match Priority (including Reverse Domain Names)
         if icon_theme.has_icon(argument):

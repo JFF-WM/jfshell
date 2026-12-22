@@ -61,7 +61,7 @@ def get_plugin_class():
             self.is_revealed = not self.is_revealed
             self.revealer.set_reveal_child(self.is_revealed)
             self.logger.debug(f"Overflow toggled: {self.is_revealed}")
-            icon_name = "view-more-symbolic" if not self.is_revealed else "arrow-right"
+            icon_name = "view-more-symbolic" if not self.is_revealed else "go-next-symbolic"
             self.toggle_button.set_icon_name(icon_name)
 
         def add_hidden_widget(self, widget):

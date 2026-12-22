@@ -77,7 +77,7 @@ class FlatpakInstallWindow:
         self.app_icon = (
             self.gtk.Image.new_from_file(icon_path)
             if icon_path and os.path.exists(icon_path)
-            else self.gtk.Image.new_from_icon_name("system-software-install")
+            else self.gtk.Image.new_from_icon_name("system-software-install-symbolic")
         )
         self.app_icon.set_pixel_size(96)
         identity_hbox.append(self.app_icon)
