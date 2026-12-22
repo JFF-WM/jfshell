@@ -17,7 +17,8 @@ def get_plugin_metadata(_):
 def get_plugin_class():
     import re
     from ._utils import NotifyUtils
-    from ._activate import activate_notification, close_for_apps
+    from ._activate import activate_notification, close_for_apps, file_to_open
+    from ._files import target_of
     from src.plugins.core._base import BasePlugin
 
     PAGE_ID = "notifications"
@@ -267,6 +268,10 @@ def get_plugin_class():
                         notification, widget
                     ),
                 )
+                hbox.set_cursor(self.gdk.Cursor.new_from_name("pointer", None))
+                path = file_to_open(notification)
+                if path:
+                    hbox.set_tooltip_text(f"Open {target_of(path)}")
             preview = self.notify_utils.load_preview(notification, 88, 56)
             icon = None if preview else self.notify_utils.load_icon(notification)
             if preview:

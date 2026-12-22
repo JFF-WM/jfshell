@@ -7,7 +7,7 @@ from typing import Optional, Dict, Any
 from PIL import Image
 from gi.repository import Gdk, Gtk, GdkPixbuf
 from src.plugins.core._base import BasePlugin
-from ._image import hinted_image
+from ._files import hinted_image
 
 CUSTOM_ICON = {"notify-send": "cs-notifications-symbolic"}
 FALLBACK_ICON = "preferences-system-notifications-symbolic"

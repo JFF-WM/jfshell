@@ -4,49 +4,31 @@ panel history (notify_client).
 
 What a click does, in order:
   1. An explicit ``uri``/``url`` hint is opened with xdg-open.
-  2. If the sender registered a "default" action, ``ActionInvoked(id,
+  2. A file named in the text (a screenshot, a recording, a download) is opened,
+     unless the sender takes the click itself (step 3).
+  3. If the sender registered a "default" action, ``ActionInvoked(id,
      "default")`` is emitted so the app handles its own activation (this is
      how Telegram, Discord, Thunderbird, ... open the right chat/mail).
-  3. The app's window is focused (matched by desktop-entry / app_name against
-     the compositor's app_id). When the app handled the click itself (step 2)
+  4. The app's window is focused (matched by desktop-entry / app_name against
+     the compositor's app_id). When the app handled the click itself (step 3)
      and has several windows, the window it reacted on is focused instead of
      the first one (see _reacted_view).
-  4. If no window exists and the app did not register a default action, the
+  5. If no window exists and the app did not register a default action, the
      app is launched from its .desktop file (only when one is found).
-  5. Last resort: a URL found in the summary/body is opened.
+  6. The picture sent with the notification is opened.
+  7. Last resort: a URL found in the summary/body is opened.
 """
 
 import re
 import shlex
 from typing import Any, Dict, List, Optional
 
+from ._files import file_in_text, get_hint, hinted_image, target_of, unwrap
+
 URL_REGEX = re.compile(r"(?:https?|ftp|file)://\S+|www\.\S+")
 
 # How long an app that handled the click itself gets to pick its own window.
 REACT_DELAY_MS = 300
-
-
-def unwrap(value: Any) -> Any:
-    """Strip dbus-fast Variants / bytes so hints can be treated as plain data."""
-    while hasattr(value, "value") and not isinstance(value, (str, bytes)):
-        value = value.value
-    if isinstance(value, bytes):
-        try:
-            return value.decode()
-        except UnicodeDecodeError:
-            return None
-    return value
-
-
-def get_hint(hints: Any, *keys: str) -> Optional[str]:
-    """First non-empty string hint among ``keys`` (None if absent)."""
-    if not isinstance(hints, dict):
-        return None
-    for key in keys:
-        value = unwrap(hints.get(key))
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
 
 
 def extract_first_uri(text: str) -> Optional[str]:
@@ -219,6 +201,13 @@ def _launch_app(plugin, notification, candidates: List[str]) -> bool:
     return False  # no .desktop file: don't guess a shell command
 
 
+def file_to_open(notification: Dict[str, Any]) -> str:
+    """The existing file that the text of ``notification`` names, or ""."""
+    return file_in_text(notification.get("body")) or file_in_text(
+        notification.get("summary")
+    )
+
+
 def activate_notification(plugin, notification: Dict[str, Any], emit_action=None) -> bool:
     """
     Perform the click action for ``notification``.
@@ -248,8 +237,16 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
         f"actions={parse_actions(notification.get('actions'))}"
     )
 
-    # 2. let the app handle its own activation
-    if default_registered and emit_action is not None and nid is not None:
+    app_takes_it = default_registered and emit_action is not None and nid is not None
+
+    # 2. a file the text is about
+    path = "" if app_takes_it else file_to_open(notification)
+    if path:
+        plugin.cmd.open_url(target_of(path))
+        return True
+
+    # 3. let the app handle its own activation
+    if app_takes_it:
         try:
             emit_action(nid, "default")
             handled = True
@@ -257,8 +254,8 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
         except Exception as e:
             plugin.logger.error(f"Could not emit default action for {nid}: {e}")
 
-    # 3. bring the app's window to the front. An app that took the click in
-    #    step 2 and has several windows may have picked one: let it, then
+    # 4. bring the app's window to the front. An app that took the click in
+    #    step 3 and has several windows may have picked one: let it, then
     #    focus that one instead of the first.
     views = _find_views(plugin, candidates) if candidates else []
     if views:
@@ -267,14 +264,21 @@ def activate_notification(plugin, notification: Dict[str, Any], emit_action=None
         elif _focus_view(plugin, views[0]):
             handled = True
 
-    # 4. nothing running: start it (an app that got the "default" action is
+    # 5. nothing running: start it (an app that got the "default" action is
     #    alive and handles it itself, so never double-launch that case; a
     #    click the app could not receive, e.g. a stale history entry, still
     #    launches it)
     if not handled and not delivered and candidates:
         handled = _launch_app(plugin, notification, candidates)
 
-    # 5. a link in the text is better than doing nothing
+    # 6. the picture, when it is a file
+    if not handled:
+        picture = hinted_image(hints)
+        if "/" in picture:
+            plugin.cmd.open_url(picture)
+            handled = True
+
+    # 7. a link in the text is better than doing nothing
     if not handled:
         text_uri = extract_first_uri(
             f"{notification.get('summary', '')} {notification.get('body', '')}"

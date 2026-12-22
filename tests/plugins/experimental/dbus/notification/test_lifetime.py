@@ -1,25 +1,9 @@
 """Tests: how long a notification stays open for its app (_activate.py helpers)."""
 
-import importlib.util
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 
-_PATH = (
-    Path(__file__).resolve().parents[5]
-    / "src"
-    / "plugins"
-    / "experimental"
-    / "dbus"
-    / "notification"
-    / "_activate.py"
-)
-_NAME = "notification_lifetime_under_test"
-_spec = importlib.util.spec_from_file_location(_NAME, _PATH)
-act = importlib.util.module_from_spec(_spec)
-sys.modules[_NAME] = act
-_spec.loader.exec_module(act)
+from src.plugins.experimental.dbus.notification import _activate as act
 
 
 class Server:

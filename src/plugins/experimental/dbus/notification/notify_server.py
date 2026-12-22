@@ -26,7 +26,7 @@ def get_plugin_class():
     from ._notify_server_db import Database
     from ._notify_server_ui import get_plugin_class as get_ui_class
     from ._activate import oldest_over_limit
-    from ._image import IMAGE_PATH_KEYS
+    from ._files import IMAGE_PATH_KEYS
 
     def run_server_in_background(panel_instance):
         server = NotificationDaemon(panel_instance)

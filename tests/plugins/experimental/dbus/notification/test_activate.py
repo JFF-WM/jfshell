@@ -1,26 +1,12 @@
 """Tests: what a click on a notification does (_activate.py)."""
 
-import importlib.util
 import logging
-import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-_PATH = (
-    Path(__file__).resolve().parents[5]
-    / "src"
-    / "plugins"
-    / "experimental"
-    / "dbus"
-    / "notification"
-    / "_activate.py"
-)
-_NAME = "notification_activate_under_test"
-_spec = importlib.util.spec_from_file_location(_NAME, _PATH)
-act = importlib.util.module_from_spec(_spec)
-sys.modules[_NAME] = act
-_spec.loader.exec_module(act)
+from src.plugins.experimental.dbus.notification import _activate as act
 
 
 def win(wid, app_id="firefox", title="", **extra):
@@ -149,6 +135,45 @@ class ClickTest(unittest.TestCase):
         result, _ = self.click(plugin, notif)
         self.assertTrue(result)
         self.assertEqual(plugin.opened, ["https://example.org/page"])
+
+    def screenshot(self, folder, **extra):
+        shot = Path(folder) / "Screenshot from 2026-12-22.png"
+        shot.write_bytes(b"x")
+        return str(shot), {
+            "id": 7,
+            "app_name": "jff",
+            "summary": "Screenshot saved",
+            "body": f"{shot}\nCopied to the clipboard.",
+            "actions": "[]",
+            "hints": {},
+            **extra,
+        }
+
+    def test_a_screenshot_is_opened(self):
+        with TemporaryDirectory() as folder:
+            shot, notif = self.screenshot(folder)
+            plugin = Plugin([win(1, "jff-settings")])
+            self.assertTrue(self.click(plugin, notif)[0])
+            self.assertEqual((plugin.opened, plugin.focused), ([shot], []))
+
+    def test_an_app_that_takes_the_click_comes_before_the_file(self):
+        with TemporaryDirectory() as folder:
+            _, notif = self.screenshot(folder, actions=["default", "Open"])
+            plugin = Plugin([])
+            _, emitted = self.click(plugin, notif)
+            self.assertEqual((plugin.opened, emitted), ([], [(7, "default")]))
+
+    def test_the_picture_is_opened_when_there_is_no_window(self):
+        with TemporaryDirectory() as folder:
+            shot, notif = self.screenshot(folder, body="test")
+            notif["hints"] = {"image-path": shot}
+            plugin = Plugin([])
+            self.click(plugin, notif)
+            self.assertEqual(plugin.opened, [shot])
+            # A chat with a picture of the sender still goes to its window.
+            plugin = Plugin([win(1, "jff")])
+            self.click(plugin, notif)
+            self.assertEqual((plugin.opened, plugin.focused), ([], [1]))
 
 
 class FindViewsTest(unittest.TestCase):

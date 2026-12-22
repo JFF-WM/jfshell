@@ -176,6 +176,7 @@ def get_plugin_class():
             click_gesture.set_button(0)
             click_gesture.connect("released", self.on_notification_click, notification)
             vbox.add_controller(click_gesture)
+            vbox.set_cursor(self.gdk.Cursor.new_from_name("pointer", None))
 
             preview = self.notify_utils.load_preview(notification, 240, 135)
             if preview:
