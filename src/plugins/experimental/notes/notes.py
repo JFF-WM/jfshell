@@ -34,6 +34,7 @@ def get_plugin_class():
     from src.shared import picture_words
     from src.shared.app_names import app_name
     from src.shared.backdrop import create_backdrop
+    from src.shared.layer_keyboard import take_keyboard
 
     from . import _notes_dates as dates
     from . import _notes_text as notes_text
@@ -208,7 +209,7 @@ def get_plugin_class():
             shell.set_namespace(window, name)
             # Above the backdrop, however late that one is mapped again.
             shell.set_layer(window, shell.Layer.OVERLAY)
-            shell.set_keyboard_mode(window, shell.KeyboardMode.EXCLUSIVE)
+            take_keyboard(shell, window)
             window.connect("close-request", close)
             keys = Gtk.EventControllerKey()
             keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)

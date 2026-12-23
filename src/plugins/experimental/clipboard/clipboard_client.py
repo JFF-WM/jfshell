@@ -32,6 +32,7 @@ def get_plugin_class():
     from src.plugins.core._base import BasePlugin
     from src.shared.app_names import app_name
     from src.shared.backdrop import create_backdrop
+    from src.shared.layer_keyboard import take_keyboard
 
     from . import _clipboard_helpers as clips
     from ._clipboard_detail import Detail, make_button
@@ -180,7 +181,7 @@ def get_plugin_class():
             shell.set_namespace(window, "JFShell-Clipboard")
             # Above the backdrop, however late that one is mapped again.
             shell.set_layer(window, shell.Layer.OVERLAY)
-            shell.set_keyboard_mode(window, shell.KeyboardMode.EXCLUSIVE)
+            take_keyboard(shell, window)
 
             window.connect("close-request", self.close_dialog)
             keys = Gtk.EventControllerKey()

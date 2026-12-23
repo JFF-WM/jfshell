@@ -33,6 +33,7 @@ def get_plugin_class():
 
     from src.plugins.core._base import BasePlugin
     from src.shared.backdrop import create_backdrop
+    from src.shared.layer_keyboard import take_keyboard
 
     from . import _model as model
     from ._client import AdminClient
@@ -183,7 +184,7 @@ def get_plugin_class():
             shell.set_namespace(window, "JFShell-JFRemote")
             # Above the backdrop, however late that one is mapped again.
             shell.set_layer(window, shell.Layer.OVERLAY)
-            shell.set_keyboard_mode(window, shell.KeyboardMode.EXCLUSIVE)
+            take_keyboard(shell, window)
 
             window.connect("close-request", self.close_dialog)
             keys = self.gtk.EventControllerKey()
