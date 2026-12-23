@@ -265,20 +265,184 @@ window.dialog > box,
   font-weight: var(--font-weight-bold);
 }
 
-/* jfshell Installer Theme */
-window#jfshell-installer,
-window#jfshell-installer > box {
+/* Flathub app */
+window#jfshell-installer {
   background-color: var(--color-bg-popover);
   color: var(--theme-fg-label-primary);
 }
 
-window#jfshell-installer headerbar {
-  background-color: var(--color-bg-window);
-  border-bottom: 1px solid var(--theme-decoration-separator);
+.store-side {
+  padding: 24px 20px;
+  background-color: alpha(currentColor, 0.05);
 }
 
-window#jfshell-installer .card {
-  background-color: var(--theme-bg-view-secondary);
-  border: 1px solid var(--theme-decoration-separator);
-  border-radius: var(--radius-l);
+.store-name {
+  margin-top: 14px;
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+.store-dim {
+  opacity: 0.65;
+}
+
+.store-verified {
+  color: var(--theme-status-accent, #3584e4);
+}
+
+.store-side button.store-install,
+.store-progress {
+  min-height: 40px;
+  margin-top: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 11px;
+  box-shadow: none;
+}
+
+.store-side button.store-install,
+.store-side button.store-install:hover {
+  background: var(--theme-status-accent, #3584e4);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.store-side button.store-install label {
+  color: #ffffff;
+}
+
+.store-side button.store-install:hover {
+  filter: brightness(1.1);
+}
+
+.store-progress label {
+  color: #ffffff;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.store-progress progressbar > trough,
+.store-progress progressbar > trough > progress {
+  min-height: 40px;
+  border: none;
+  border-radius: 11px;
+}
+
+.store-progress progressbar > trough {
+  background: color-mix(in srgb, var(--theme-status-accent, #3584e4) 45%, #10141a);
+}
+
+.store-progress progressbar > trough > progress {
+  background: var(--theme-status-accent, #3584e4);
+}
+
+.store-scope {
+  margin-top: 8px;
+  padding: 3px;
+  border-radius: 11px;
+  background-color: alpha(currentColor, 0.07);
+}
+
+.store-scope button {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.9em;
+  font-weight: 500;
+  color: alpha(currentColor, 0.65);
+}
+
+.store-scope button:checked {
+  background-color: alpha(currentColor, 0.14);
+  color: inherit;
+}
+
+.store-message {
+  margin-top: 10px;
+  font-size: 0.9em;
+  color: color-mix(in srgb, #e5484d 75%, var(--theme-fg-label-primary));
+}
+
+.store-facts {
+  margin-top: 20px;
+  font-size: 0.9em;
+}
+
+window#jfshell-installer button.store-close {
+  min-width: 30px;
+  min-height: 30px;
+  margin: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 15px;
+  background-color: alpha(currentColor, 0.1);
+  box-shadow: none;
+}
+
+window#jfshell-installer button.store-close:hover {
+  background-color: alpha(currentColor, 0.2);
+}
+
+.store-page {
+  padding: 24px 28px 28px 28px;
+}
+
+.store-gallery {
+  margin: 26px 0 20px 0;
+}
+
+.store-picture {
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.05);
+}
+
+.store-page button.store-thumb {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.07);
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+.store-page button.store-thumb:hover {
+  opacity: 0.85;
+}
+
+.store-page button.store-thumb.shown {
+  opacity: 1;
+  outline: 2px solid var(--theme-status-accent, #3584e4);
+  outline-offset: -2px;
+}
+
+.store-summary {
+  margin-right: 24px;
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+.store-access {
+  margin: 14px 0 4px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.06);
+}
+
+.store-heading {
+  font-weight: 700;
+}
+
+.store-access .sensitive label,
+.store-access .sensitive image {
+  color: color-mix(in srgb, #ee9a3a 72%, var(--theme-fg-label-primary));
+}
+
+.store-page > box:last-child {
+  margin-top: 14px;
 }

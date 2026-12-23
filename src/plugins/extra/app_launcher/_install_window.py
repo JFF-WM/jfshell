@@ -1,304 +1,474 @@
+"""The window of a Flathub app: what it is, what it may do, and its Install button."""
+
+import codecs
+import fcntl
 import os
+import pty
+import struct
+import subprocess
+import termios
 import threading
-import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
 import requests
-from gi.repository import GdkPixbuf, Gdk
+from gi.repository import Gdk, GLib, Gtk, Pango
+
+from ._store_info import (
+    Progress,
+    accesses,
+    age_words,
+    count_words,
+    is_verified,
+    licence_words,
+    paragraphs,
+    screenshots,
+    size_words,
+)
+
+API = "https://flathub.org/api/v2"
+SIDE_WIDTH = 230
+PICTURE_HEIGHT = 340
+THUMB = (96, 58)
+PULSE_MS = 120
+
+
+def _label(text="", css="", wrap=False):
+    label = Gtk.Label(label=text, xalign=0)
+    if css:
+        label.add_css_class(css)
+    if wrap:
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    else:
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+    return label
+
+
+def _icon(name, size):
+    return Gtk.Image(icon_name=f"tabler-{name}-symbolic", pixel_size=size)
+
+
+def _clear(box):
+    while (child := box.get_first_child()) is not None:
+        box.remove(child)
 
 
 class FlatpakInstallWindow:
-    """Professional GTK installer with async loading, spinner, and post-install actions."""
+    """
+    The app, its Install button and the facts stay on the left; pictures, permissions
+    and the description scroll on the right. The button turns into the progress bar.
+
+    Closing the window does not stop an installation: a notification tells its end.
+    """
 
     def __init__(self, app_launcher, hit_data: dict, app_id: str):
         self.app_launcher = app_launcher
         self.app_id = app_id
-        self.hit = hit_data
-        self.gtk = app_launcher.gtk
-        self.glib = app_launcher.glib
-        self.gio = app_launcher.gio
+        self.name = hit_data.get("name") or app_id
+        self.closed = False
+        self.shots, self.shown_shot = [], 0
+        self.pictures = {}  # address -> texture
+        self.progress = Progress()
+        self.pool = ThreadPoolExecutor(max_workers=4)
 
-        self.window = self.gtk.Window()
-        self.window.set_title("Flatpak Installer")
-        self.window.set_default_size(800, 750)
-        self.window.set_modal(True)
+        self.window = Gtk.Window(title=self.name)
         self.window.set_name("jfshell-installer")
+        self.window.set_default_size(900, 640)
+        # No bar of its own: the left column moves the window.
+        self.window.set_titlebar(Gtk.Box(visible=False))
+        self.window.connect("close-request", self._on_close)
+        keys = Gtk.EventControllerKey()
+        # Before the arrow keys move the focus
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._on_key)
+        self.window.add_controller(keys)
 
-        # --- HEADER BAR ---
-        self.header_bar = self.gtk.HeaderBar()
-        self.window.set_titlebar(self.header_bar)
+        columns = Gtk.Box()
+        columns.append(Gtk.WindowHandle(child=self._build_side(hit_data)))
+        columns.append(self._build_page(hit_data))
+        close = Gtk.Button(child=_icon("x", 16), tooltip_text="Close")
+        close.add_css_class("store-close")
+        close.set_halign(Gtk.Align.END)
+        close.set_valign(Gtk.Align.START)
+        close.connect("clicked", lambda _b: self.window.close())
+        overlay = Gtk.Overlay(child=columns)
+        overlay.add_overlay(close)
+        self.window.set_child(overlay)
 
-        self.title_label = self.gtk.Label.new("Ready to Install")
-        self.title_label.add_css_class("title-4")
-        self.header_bar.set_title_widget(self.title_label)
-
-        self.close_btn = self.gtk.Button(label="Cancel")
-        self.close_btn.connect("clicked", lambda _: self.window.destroy())
-        self.header_bar.pack_start(self.close_btn)
-
-        self.actions_end = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 12)
-        self.header_bar.pack_end(self.actions_end)
-
-        # Installation Spinner (Hidden by default)
-        self.spinner = self.gtk.Spinner()
-        self.spinner.set_visible(False)
-        self.actions_end.append(self.spinner)
-
-        self.scope_label = self.gtk.Label.new("Local")
-        self.scope_label.add_css_class("dim-label")
-
-        self.scope_switch = self.gtk.Switch()
-        self.scope_switch.set_active(False)
-        self.scope_switch.connect("state-set", self._on_scope_toggled)
-
-        self.toggle_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 8)
-        self.toggle_box.append(self.scope_label)
-        self.toggle_box.append(self.scope_switch)
-        self.actions_end.append(self.toggle_box)
-
-        self.install_btn = self.gtk.Button(label="Install")
-        self.install_btn.add_css_class("suggested-action")
-        self.install_btn.connect("clicked", self._on_install_clicked)
-        self.actions_end.append(self.install_btn)
-
-        # --- CONTENT ---
-        scrolled = self.gtk.ScrolledWindow()
-        self.window.set_child(scrolled)
-
-        self.main_vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 24)
-        for m in ["start", "end", "top", "bottom"]:
-            getattr(self.main_vbox, f"set_margin_{m}")(32)
-        scrolled.set_child(self.main_vbox)
-
-        # Identity Header
-        identity_hbox = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 24)
-        identity_hbox.set_halign(self.gtk.Align.CENTER)
-        self.main_vbox.append(identity_hbox)
-
-        icon_path = hit_data.get("_local_icon")
-        self.app_icon = (
-            self.gtk.Image.new_from_file(icon_path)
-            if icon_path and os.path.exists(icon_path)
-            else self.gtk.Image.new_from_icon_name("system-software-install-symbolic")
-        )
-        self.app_icon.set_pixel_size(96)
-        identity_hbox.append(self.app_icon)
-
-        title_vbox = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 4)
-        title_vbox.set_valign(self.gtk.Align.CENTER)
-        identity_hbox.append(title_vbox)
-
-        self.name_label = self.gtk.Label.new(hit_data.get("name", "Application"))
-        self.name_label.add_css_class("title-1")
-        self.name_label.set_halign(self.gtk.Align.START)
-        title_vbox.append(self.name_label)
-
-        self.version_label = self.gtk.Label.new("Version: ...")
-        self.version_label.add_css_class("dim-label")
-        self.version_label.set_halign(self.gtk.Align.START)
-        title_vbox.append(self.version_label)
-
-        # SCREENSHOTS CAROUSEL
-        self.screenshot_scrolled = self.gtk.ScrolledWindow()
-        self.screenshot_scrolled.set_policy(
-            self.gtk.PolicyType.AUTOMATIC, self.gtk.PolicyType.NEVER
-        )
-        self.screenshot_scrolled.set_min_content_height(420)
-        self.screenshot_scrolled.add_css_class("card")
-        self.screenshot_scrolled.set_visible(False)
-        self.main_vbox.append(self.screenshot_scrolled)
-
-        self.screenshot_box = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 12)
-        for m in ["start", "end", "top", "bottom"]:
-            getattr(self.screenshot_box, f"set_margin_{m}")(12)
-        self.screenshot_scrolled.set_child(self.screenshot_box)
-
-        # Metadata Grid
-        self.grid = self.gtk.Grid()
-        self.grid.set_column_spacing(40)
-        self.grid.set_row_spacing(12)
-        self.grid.set_halign(self.gtk.Align.CENTER)
-        self.main_vbox.append(self.grid)
-
-        # Description
-        desc_frame = self.gtk.Frame()
-        desc_frame.add_css_class("card")
-        self.main_vbox.append(desc_frame)
-
-        self.desc_label = self.gtk.Label.new("Fetching details from Flathub...")
-        self.desc_label.set_wrap(True)
-        self.desc_label.set_justify(self.gtk.Justification.CENTER)
-        self.desc_label.set_max_width_chars(70)
-        for m in ["start", "end", "top", "bottom"]:
-            getattr(self.desc_label, f"set_margin_{m}")(30)
-        desc_frame.set_child(self.desc_label)
-
-        # Progress View
-        self.install_view = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 15)
-        self.install_view.set_visible(False)
-        self.main_vbox.append(self.install_view)
-
-        self.progress_bar = self.gtk.ProgressBar()
-        self.install_view.append(self.progress_bar)
-
+        self._load()
         self.window.present()
-        threading.Thread(target=self._load_async_data, daemon=True).start()
+        self.install_btn.grab_focus()
 
-    def _on_scope_toggled(self, switch, state):
-        self.scope_label.set_text("System" if state else "Local")
-        return False
+    # The left column
 
-    def _add_row(self, label, value, row):
-        l = self.gtk.Label.new(f"<b>{label}</b>")
-        l.set_use_markup(True)
-        l.add_css_class("dim-label")
-        l.set_halign(self.gtk.Align.END)
-        v = self.gtk.Label.new(str(value or "N/A"))
-        v.set_halign(self.gtk.Align.START)
-        self.grid.attach(l, 0, row, 1, 1)
-        self.grid.attach(v, 1, row, 1, 1)
+    def _build_side(self, hit):
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        side.add_css_class("store-side")
+        side.set_size_request(SIDE_WIDTH, -1)
 
-    def _load_async_data(self):
-        id = self.app_id
-        base = "https://flathub.org/api/v2"
-        try:
-            # Fetch Metadata and Stats
-            r_meta = requests.get(f"{base}/appstream/{id}", timeout=10)
-            r_stats = requests.get(f"{base}/stats/{id}", timeout=10)
+        path = hit.get("_local_icon")
+        self.icon = Gtk.Image(pixel_size=80, halign=Gtk.Align.START)
+        if path and os.path.exists(path):
+            self.icon.set_from_file(path)
+        else:
+            self.icon.set_from_icon_name("tabler-apps-symbolic")
+        name = _label(self.name, "store-name", wrap=True)
+        self.developer = _label(hit.get("developer_name") or "", "store-dim")
+        self.verified = _icon("rosette-discount-check", 15)
+        self.verified.add_css_class("store-verified")
+        self.verified.set_tooltip_text("Published by its developer")
+        self.verified.set_visible(False)
+        author = Gtk.Box(spacing=5)
+        author.append(self.developer)
+        author.append(self.verified)
 
-            data = r_meta.json() if r_meta.status_code == 200 else {}
-            stats = r_stats.json() if r_stats.status_code == 200 else {}
+        self.install_btn = Gtk.Button(label="Install")
+        self.install_btn.add_css_class("store-install")
+        self.install_btn.connect("clicked", self._on_install_clicked)
+        self.open_btn = Gtk.Button(label="Open")
+        self.open_btn.add_css_class("store-install")
+        self.open_btn.connect("clicked", self._launch_app)
+        self.bar = Gtk.ProgressBar(valign=Gtk.Align.FILL)
+        self.bar_label = Gtk.Label(label="Preparing…")
+        bar = Gtk.Overlay(child=self.bar)
+        bar.add_css_class("store-progress")
+        bar.add_overlay(self.bar_label)
+        self.action = Gtk.Stack()
+        for key, widget in (
+            ("install", self.install_btn),
+            ("progress", bar),
+            ("open", self.open_btn),
+        ):
+            self.action.add_named(widget, key)
 
-            if data:
-                self.glib.idle_add(self._update_ui_text, data, stats)
-                self._load_screenshots(data.get("screenshots", []))
-        except:
-            self.glib.idle_add(self.desc_label.set_text, "Failed to load info.")
+        self.for_me = Gtk.ToggleButton(label="Only for me", active=True)
+        self.for_all = Gtk.ToggleButton(label="Everyone", group=self.for_me)
+        self.for_me.set_tooltip_text("In your home folder, without a password")
+        self.for_all.set_tooltip_text("For every user, may ask for a password")
+        self.scope = Gtk.Box(homogeneous=True)
+        self.scope.add_css_class("store-scope")
+        self.scope.append(self.for_me)
+        self.scope.append(self.for_all)
+        self.message = _label("", "store-message", wrap=True)
+        self.message.set_selectable(True)
+        self.message.set_visible(False)
 
-    def _update_ui_text(self, data, stats):
-        releases = data.get("releases", [])
-        version = releases[0].get("version", "Unknown") if releases else "Unknown"
-        self.version_label.set_text(f"Version: {version}")
+        self.facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        self.facts.add_css_class("store-facts")
+        for widget in (
+            self.icon,
+            name,
+            author,
+            self.action,
+            self.scope,
+            self.message,
+            self.facts,
+        ):
+            side.append(widget)
+        return side
 
-        # Grid rows
-        self._add_row("Developer", data.get("developer_name") or "Mozilla", 0)
-        self._add_row("License", data.get("project_license"), 1)
+    def _show_facts(self, data, summary, stats):
+        release = (data.get("releases") or [{}])[0]
+        when = release.get("timestamp") or summary.get("timestamp")
+        for title, value in (
+            ("Download", size_words(summary.get("download_size"))),
+            ("Installed", size_words(summary.get("installed_size"))),
+            ("Version", release.get("version")),
+            ("Updated", age_words(when, datetime.now())),
+            ("Installs", count_words(stats.get("installs_total"))),
+            ("Licence", licence_words(data.get("project_license"))),
+        ):
+            if not value:
+                continue
+            row = Gtk.Box(spacing=12)
+            row.append(_label(title, "store-dim"))
+            text = _label(str(value))
+            text.set_xalign(1)
+            text.set_hexpand(True)
+            text.set_tooltip_text(str(value))
+            row.append(text)
+            self.facts.append(row)
 
-        # Add Detailed Stats bellow existing rows
-        is_verified = data.get("metadata", {}).get(
-            "flathub::verification::verified", False
-        )
-        self._add_row("Verified", "✅ Yes" if is_verified else "❌ No", 2)
+    # The right column
 
-        installs = stats.get("installs_total", 0)
-        self._add_row("Installs", f"{installs:,}" if installs else "N/A", 3)
+    def _build_page(self, hit):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.add_css_class("store-page")
 
-        desc = re.sub("<[^<]+?>", "", data.get("description", "")).strip()
-        self.desc_label.set_text(desc)
-        return False
+        self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+        self.picture.set_size_request(-1, PICTURE_HEIGHT)
+        self.picture.add_css_class("store-picture")
+        self.picture.set_overflow(Gtk.Overflow.HIDDEN)
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_: self._step_shot(1))
+        self.picture.add_controller(click)
+        self.thumbs = Gtk.Box(spacing=8)
+        strip = Gtk.ScrolledWindow(child=self.thumbs)
+        strip.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        self.gallery = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.gallery.add_css_class("store-gallery")
+        self.gallery.append(self.picture)
+        self.gallery.append(strip)
+        self.gallery.set_visible(False)
 
-    def _load_screenshots(self, screenshots):
-        if not screenshots:
+        self.summary = _label(hit.get("summary") or "", "store-summary", wrap=True)
+        self.access = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        self.access.add_css_class("store-access")
+        self.access.set_visible(False)
+        self.description = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        self.status = Gtk.Box(spacing=10)
+        for widget in (
+            self.gallery,
+            self.summary,
+            self.access,
+            self.status,
+            self.description,
+        ):
+            page.append(widget)
+        scroll = Gtk.ScrolledWindow(child=page, hexpand=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        return scroll
+
+    def _show_access(self, permissions):
+        found = accesses(permissions)
+        if not found:
             return
-        for s in screenshots[:4]:
-            img_url = s["sizes"][0]["src"]
-            threading.Thread(
-                target=self._download_and_render_screenshot,
-                args=(img_url,),
-                daemon=True,
-            ).start()
+        self.access.append(_label("It will be able to", "store-heading"))
+        for item in found:
+            row = Gtk.Box(spacing=10)
+            if item.sensitive:
+                row.add_css_class("sensitive")
+            elif item.icon == "lock":
+                row.add_css_class("store-dim")
+            row.append(_icon(item.icon, 17))
+            row.append(_label(item.text, wrap=True))
+            self.access.append(row)
+        self.access.set_visible(True)
 
-    def _download_and_render_screenshot(self, url):
-        try:
-            r = requests.get(url, timeout=15)
-            if r.status_code == 200:
-                loader = GdkPixbuf.PixbufLoader()
-                loader.write(r.content)
-                loader.close()
-                pixbuf = loader.get_pixbuf()
-                target_h = 400
-                aspect = pixbuf.get_width() / pixbuf.get_height()
-                target_w = int(target_h * aspect)
-                scaled = pixbuf.scale_simple(
-                    target_w, target_h, GdkPixbuf.InterpType.BILINEAR
-                )
-                self.glib.idle_add(self._append_screenshot, scaled)
-        except:
-            pass
+    # Pictures
 
-    def _append_screenshot(self, pixbuf):
-        texture = Gdk.Texture.new_for_pixbuf(pixbuf)
-        img = self.gtk.Picture.new_for_paintable(texture)
-        img.set_content_fit(self.gtk.ContentFit.CONTAIN)
-        img.set_can_shrink(True)
-        img.set_hexpand(True)
-        img.set_vexpand(True)
-        img.set_size_request(pixbuf.get_width(), 400)
-        img.add_css_class("card")
-        self.screenshot_box.append(img)
-        self.screenshot_scrolled.set_visible(True)
-        return False
+    def _show_gallery(self, shots):
+        self.shots = shots
+        if not shots:
+            return
+        for index, shot in enumerate(shots):
+            picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER)
+            picture.set_size_request(*THUMB)
+            thumb = Gtk.Button(child=picture, tooltip_text=f"Picture {index + 1}")
+            thumb.add_css_class("store-thumb")
+            thumb.set_overflow(Gtk.Overflow.HIDDEN)
+            thumb.connect("clicked", lambda _b, i=index: self._show_shot(i))
+            self.thumbs.append(thumb)
+            self._with_picture(shot.small, picture.set_paintable)
+        self.thumbs.get_parent().get_parent().set_visible(len(shots) > 1)
+        self.gallery.set_visible(True)
+        self._show_shot(0)
 
-    def _on_install_clicked(self, _):
-        scope = "--system" if self.scope_switch.get_active() else "--user"
-        self.start_installation(scope)
+    def _show_shot(self, index):
+        self.shown_shot = index
+        thumb, number = self.thumbs.get_first_child(), 0
+        while thumb is not None:
+            change = thumb.add_css_class if number == index else thumb.remove_css_class
+            change("shown")
+            thumb, number = thumb.get_next_sibling(), number + 1
+        shot = self.shots[index]
+        # The small one until the large one is there
+        self.picture.set_paintable(self.pictures.get(shot.small))
 
-    def start_installation(self, scope):
-        self.install_btn.set_visible(False)
-        self.toggle_box.set_visible(False)
-        self.install_view.set_visible(True)
-        self.title_label.set_text("Installing...")
+        def show(texture):
+            if self.shown_shot == index:
+                self.picture.set_paintable(texture)
 
-        self.spinner.set_visible(True)
-        self.spinner.start()
+        self._with_picture(shot.large, show)
 
-        cmd = [
-            "flatpak",
-            "install",
-            scope,
-            "--noninteractive",
-            "-y",
-            "flathub",
-            self.app_id,
-        ]
-        print(cmd)
+    def _step_shot(self, step):
+        if self.shots:
+            self._show_shot((self.shown_shot + step) % len(self.shots))
 
-        if os.path.exists("/.flatpak-info"):
-            cmd = ["flatpak-spawn", "--host"] + cmd
+    def _with_picture(self, address, show):
+        """Calls ``show`` with the picture at ``address`` once it is there."""
+        if address in self.pictures:
+            show(self.pictures[address])
+            return
 
-        try:
-            self.process = self.gio.Subprocess.new(
-                cmd,
-                self.gio.SubprocessFlags.STDOUT_PIPE
-                | self.gio.SubprocessFlags.STDERR_PIPE,
-            )
-            self.glib.idle_add(self._pulse)
-        except Exception as e:
-            self.spinner.stop()
-            self.spinner.set_visible(False)
-            self.title_label.set_text(f"Error: {e}")
+        def fetch():
+            reply = requests.get(address, timeout=20)
+            reply.raise_for_status()
+            return Gdk.Texture.new_from_bytes(GLib.Bytes.new(reply.content))
 
-    def _pulse(self):
-        if self.process.get_if_exited():
-            success = self.process.get_exit_status() == 0
-            self.spinner.stop()
-            self.spinner.set_visible(False)
-            self.progress_bar.set_fraction(1.0 if success else 0.0)
-            self.title_label.set_text(
-                "Installation Finished" if success else "Installation Failed"
-            )
+        def loaded(texture):
+            if texture is not None:
+                self.pictures[address] = texture
+                show(texture)
 
-            if success:
-                self.close_btn.set_label("Done")
-                launch_btn = self.gtk.Button(label="Launch Application")
-                launch_btn.add_css_class("suggested-action")
-                launch_btn.connect("clicked", self._launch_app)
-                self.actions_end.append(launch_btn)
+        self._in_background(fetch, loaded)
+
+    # Loading
+
+    def _in_background(self, work, then):
+        """``then`` gets what ``work`` returns, None when it failed."""
+
+        def finish(result):
+            if not self.closed:
+                then(result)
             return False
 
-        self.progress_bar.pulse()
+        def run():
+            try:
+                result = work()
+            except Exception as e:
+                self.app_launcher.logger.warning(f"Flathub: {self.app_id}: {e}")
+                result = None
+            GLib.idle_add(finish, result)
+
+        if not self.closed:
+            self.pool.submit(run)
+
+    def _load(self):
+        _clear(self.status)
+        spinner = Gtk.Spinner(spinning=True)
+        self.status.append(spinner)
+        self.status.append(_label("Loading from Flathub…", "store-dim"))
+        self.status.set_visible(True)
+
+        def read(part):
+            reply = requests.get(f"{API}/{part}/{self.app_id}", timeout=10)
+            return reply.json() if reply.status_code == 200 else {}
+
+        def fetch():
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                parts = [pool.submit(read, p) for p in ("appstream", "summary", "stats")]
+            data = parts[0].result()
+            # The page is still useful without the other two.
+            extra = [{} if p.exception() else p.result() or {} for p in parts[1:]]
+            return (data, *extra) if data else None
+
+        self._in_background(fetch, self._loaded)
+
+    def _loaded(self, found):
+        if found is None:
+            _clear(self.status)
+            self.status.append(_label("Could not load this app from Flathub.", "store-dim"))
+            again = Gtk.Button(label="Try again")
+            again.connect("clicked", lambda _b: self._load())
+            self.status.append(again)
+            return
+        self.status.set_visible(False)
+        data, summary, stats = found
+        self.developer.set_label(data.get("developer_name") or "Unknown developer")
+        self.developer.set_tooltip_text(self.developer.get_label())
+        self.verified.set_visible(is_verified(data))
+        self.summary.set_label(data.get("summary") or self.summary.get_label())
+        self._show_facts(data, summary, stats)
+        self._show_access((summary.get("metadata") or {}).get("permissions"))
+        for text in paragraphs(data.get("description")):
+            self.description.append(_label(text, "store-text", wrap=True))
+        self._show_gallery(screenshots(data))
+        if data.get("icon"):
+            self._with_picture(data["icon"], self.icon.set_from_paintable)
+
+    # Installing
+
+    def _on_install_clicked(self, _button):
+        self.message.set_visible(False)
+        self.scope.set_visible(False)
+        self.progress = Progress()
+        self.bar.set_fraction(0)
+        self.bar_label.set_label("Preparing…")
+        self.action.set_visible_child_name("progress")
+        self.pulse = GLib.timeout_add(PULSE_MS, self._pulse)
+        scope = "--user" if self.for_me.get_active() else "--system"
+        command = ["flatpak", "install", scope, "-y", "flathub", self.app_id]
+        if os.path.exists("/.flatpak-info"):
+            command = ["flatpak-spawn", "--host", *command]
+        threading.Thread(target=self._install, args=(command,), daemon=True).start()
+
+    def _install(self, command):
+        """Worker thread. flatpak tells how far it is only to a terminal."""
+        code = 1
+        try:
+            ours, theirs = pty.openpty()
+            fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+            try:
+                process = subprocess.Popen(
+                    command,
+                    stdin=subprocess.DEVNULL,
+                    stdout=theirs,
+                    stderr=theirs,
+                    start_new_session=True,
+                    env={**os.environ, "LC_ALL": "C.UTF-8"},
+                )
+            finally:
+                os.close(theirs)
+            decode = codecs.getincrementaldecoder("utf-8")("replace").decode
+            with os.fdopen(ours, "rb", buffering=0) as output:
+                while True:
+                    try:
+                        data = output.read(65536)
+                    except OSError:  # its end was closed
+                        break
+                    if not data:
+                        break
+                    GLib.idle_add(self._read_progress, decode(data))
+            code = process.wait()
+        except OSError as e:
+            GLib.idle_add(self._read_progress, f"\nerror: {e}\n")
+        GLib.idle_add(self._installed, code)
+
+    def _read_progress(self, text):
+        self.progress.feed(text)
+        fraction = self.progress.fraction
+        if fraction is not None and not self.closed:
+            self._stop_pulse()
+            self.bar.set_fraction(fraction)
+            self.bar_label.set_label(f"Installing · {fraction:.0%}")
+        return False
+
+    def _pulse(self):
+        self.bar.pulse()
         return True
 
-    def _launch_app(self, _):
-        cmd = f"flatpak run {self.app_id}"
-        if hasattr(self.app_launcher, "cmd"):
-            self.app_launcher.cmd.run(cmd)
-            self.window.destroy()
+    def _stop_pulse(self):
+        if self.pulse:
+            GLib.source_remove(self.pulse)
+            self.pulse = 0
+
+    def _installed(self, code):
+        self._stop_pulse()
+        reason = self.progress.error or "flatpak did not say why."
+        if self.closed:
+            self.app_launcher.notify_send(
+                title=self.name,
+                message="Installed" if code == 0 else f"Not installed: {reason}",
+                icon="system-software-install-symbolic",
+            )
+        elif code == 0:
+            self.action.set_visible_child_name("open")
+        else:
+            self.install_btn.set_label("Try again")
+            self.action.set_visible_child_name("install")
+            self.scope.set_visible(True)
+            self.message.set_label(reason)
+            self.message.set_visible(True)
+        return False
+
+    def _launch_app(self, _button):
+        self.app_launcher.cmd.run(f"flatpak run {self.app_id}")
+        self.window.close()
+
+    # The window
+
+    def _on_key(self, _controller, key, _code, _state):
+        if key == Gdk.KEY_Escape:
+            self.window.close()
+        elif key in (Gdk.KEY_Left, Gdk.KEY_Right) and self.shots:
+            self._step_shot(1 if key == Gdk.KEY_Right else -1)
+        else:
+            return False
+        return True
+
+    def _on_close(self, _window):
+        self.closed = True
+        self.pool.shutdown(wait=False, cancel_futures=True)
+        return False
