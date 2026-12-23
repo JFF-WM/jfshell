@@ -31,6 +31,7 @@ def get_plugin_class():
     from src.plugins.core._base import BasePlugin
     from ._apps import by_name, first_pins, new_hits, recent_apps, search
     from ._database import RecentAppsDatabase
+    from ._discover import PER_LIST, Discover
     from ._scanner import AppScanner
     from ._menu import AppMenuHandler
     from ._remote_apps import RemoteApps
@@ -49,6 +50,9 @@ def get_plugin_class():
     STORE_MIN_LETTERS = 3
     STORE_SHOWN = 3
     ROWS_AT_HOME = 2
+    TRENDING = "trending"
+    # How long a list is shown before the saved one is looked at again
+    LIST_SECONDS = 1800
 
     class AppLauncher(BasePlugin):
         """
@@ -127,6 +131,13 @@ def get_plugin_class():
             self.scanner = AppScanner()
             self.menu_handler = AppMenuHandler(self)
             self.remote_apps = RemoteApps(self.menu_handler.pkg_helper)
+            self.discover = Discover(
+                self.logger, self.path_handler.get_cache_path("flathub")
+            )
+            self.lists = {}  # name of a list of Flathub -> its apps
+            self.lists_loading = set()
+            self.lists_read = {}  # name -> when it was asked for last
+            self.show_trending = bool(self.setting(["behavior", "show_trending"]))
             self.popover_launcher = None
             self.view = None
             self.all_apps = {}
@@ -242,6 +253,9 @@ def get_plugin_class():
                 return
             if action == "filter":
                 self.on_filter(*value)
+                return
+            if action == "discover":
+                self.load_list(value)
                 return
             if self.popover_launcher:
                 self.popover_launcher.popdown()
@@ -399,6 +413,45 @@ def get_plugin_class():
             if text == self.view.text:  # else the user typed on
                 self.view.show_store(new_hits(hits, self.all_apps, STORE_SHOWN))
 
+        # ---- Flathub's lists ----------------------------------------------
+
+        def load_list(self, name):
+            """Shows a list of Flathub: the saved one at once, then a newer one."""
+            if name in self.lists:
+                self._show_list(name, self.lists[name])
+            asked = self.lists_read.get(name)
+            fresh = asked is not None and self.time.monotonic() - asked < LIST_SECONDS
+            if fresh or name in self.lists_loading:
+                return
+            self.lists_loading.add(name)
+            self.run_in_thread(self._read_list, name)
+
+        def _read_list(self, name):
+            """Thread: the saved list, and Flathub's when that one is old."""
+            hits, fresh = self.discover.saved(name)
+            if hits:
+                self.schedule_in_gtk_thread(self._show_list, name, hits)
+            if not fresh:
+                newer = self.discover.fetch(name)
+                fresh = newer is not None
+                if newer is not None or not hits:
+                    self.schedule_in_gtk_thread(self._show_list, name, newer)
+            self.schedule_in_gtk_thread(self._list_was_read, name, fresh)
+
+        def _list_was_read(self, name, fresh):
+            self.lists_loading.discard(name)
+            if fresh:
+                self.lists_read[name] = self.time.monotonic()
+
+        def _show_list(self, name, hits):
+            """Without the apps that are here already."""
+            if hits is not None:
+                self.lists[name] = hits
+                hits = new_hits(hits, self.all_apps, PER_LIST)
+            self.view.show_list(name, hits)
+            if name == TRENDING and self.show_trending and hits is not None:
+                self.view.show_shelf(hits)
+
         # ---- The popover -------------------------------------------------
 
         def ensure_popover_launcher(self):
@@ -422,6 +475,8 @@ def get_plugin_class():
             self.set_keyboard_on_demand(panel=self.panel_window)
             self.all_apps = self.scanner.scan()
             self.show_apps()
+            if self.show_trending:
+                self.load_list(TRENDING)
             self.view.start()
 
         def popover_is_closed(self, *_):
@@ -440,9 +495,9 @@ def get_plugin_class():
             self.menu_handler.pkg_helper.install_flatpak(hit)
 
             def configure_view_later():
-                id_found = self.view_id_found(title="Flatpak Installer")
+                id_found = self.view_id_found(title=hit.get("name"))
                 if id_found:
-                    self.compositor_helper.center_view_on_output(id_found[0], 800, 710)
+                    self.compositor_helper.center_view_on_output(id_found[0], 900, 640)
 
             self.glib.timeout_add(100, configure_view_later)
 

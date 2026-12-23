@@ -156,6 +156,92 @@
   padding: 6px 12px;
 }
 
+/* ---- Flathub ------------------------------------------------------------- */
+
+.launcher-tabs {
+  padding: 4px;
+  border-radius: 16px;
+  background-color: alpha(currentColor, 0.08);
+}
+
+.launcher .launcher-tabs button {
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.launcher .launcher-tabs button label {
+  opacity: 0.65;
+}
+
+.launcher .launcher-tabs button:hover label,
+.launcher .launcher-tabs button:checked label {
+  opacity: 1;
+}
+
+.launcher .launcher-tabs button:checked {
+  background-color: alpha(currentColor, 0.16);
+}
+
+.launcher-flame {
+  color: #ff9d47;
+}
+
+.launcher button.launcher-card {
+  padding: 10px 12px;
+  border-radius: 16px;
+  font-weight: inherit;
+  transition: background-color 150ms ease;
+}
+
+.launcher-card > box > image,
+.launcher-spotlight > overlay > box > image {
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.launcher-card:hover > box > image,
+.launcher-spotlight:hover > overlay > box > image {
+  transform: scale(1.08);
+}
+
+.launcher-verified {
+  color: var(--theme-status-accent, #3584e4);
+}
+
+.launcher button.launcher-spotlight {
+  min-height: 184px;
+  padding: 0;
+  border-radius: 22px;
+  font-weight: inherit;
+}
+
+.launcher button.launcher-spotlight:hover {
+  filter: brightness(1.12);
+}
+
+.launcher-spotlight-shape {
+  opacity: 0.16;
+}
+
+.launcher-spotlight-texts {
+  padding: 18px;
+}
+
+.launcher-spotlight label {
+  color: #ffffff;
+}
+
+.launcher-spotlight-name {
+  font-size: 1.4em;
+  font-weight: 700;
+}
+
+.launcher-spotlight-note {
+  opacity: 0.85;
+}
+
 /* ---- Buttons ------------------------------------------------------------- */
 
 .launcher button.launcher-icon-button {

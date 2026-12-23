@@ -9,9 +9,12 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
 from src.shared import user_picture
 
 from ._apps import ago_text
+from ._discover_view import Colours, DiscoverPage, Shelf
 
 ICON = 52
 RESULTS_SHOWN = 6
+# How much taller the pages may get so that the shelf of the home page fits
+SHELF_ROOM = 130
 FALLBACK_ICON = "application-x-executable"
 
 # action: name, icon, what the button to confirm says ("" asks nothing)
@@ -65,13 +68,14 @@ class LauncherView(Gtk.Box):
     Args:
         on_action: Called as ``on_action(name, value)``: ``open`` (an app),
             ``install`` (a Flathub result), ``search`` (the text), ``filter``
-            (name and state), ``close``, ``store``, ``settings``,
-            ``jff_settings``, ``lock`` and the ones of ``POWER`` and ``PANEL``.
+            (name and state), ``discover`` (the name of a list of Flathub),
+            ``close``, ``store``, ``settings``, ``jff_settings``, ``lock`` and the ones of ``POWER`` and ``PANEL``.
         on_menu: Called as ``on_menu(widget, app)`` for a right click.
         add_cursor: Gives a widget the pointer cursor.
         columns: Apps in a row.
         height: Height of the pages, in pixels.
-        buttons: Which of ``store`` and ``jff_settings`` there are.
+        buttons: Which of ``store`` (the site of Flathub) and ``jff_settings``
+            there are.
         filters: State of ``show_ignored`` and ``only_flatpak``.
     """
 
@@ -96,6 +100,9 @@ class LauncherView(Gtk.Box):
         self._result_rows: List[Gtk.Widget] = []
         self._selected = 0
         self._before_power = "home"
+        self._before_search = "home"
+        self._height = height
+        self._colours = Colours()
 
         self.search = Gtk.SearchEntry(placeholder_text="Search apps")
         self.search.add_css_class("launcher-search")
@@ -108,7 +115,11 @@ class LauncherView(Gtk.Box):
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
-        self.append(self.search)
+        self.search.set_hexpand(True)
+        top = _box(spacing=8)
+        top.append(self.search)
+        top.append(self._build_switch())
+        self.append(top)
 
         self.pages = Gtk.Stack(vexpand=True)
         self.pages.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
@@ -116,6 +127,7 @@ class LauncherView(Gtk.Box):
         self.pages.set_size_request(-1, height)
         self.pages.add_named(self._build_home(), "home")
         self.pages.add_named(self._build_all(filters), "all")
+        self.pages.add_named(self._build_discover(buttons), "discover")
         self.pages.add_named(self._build_results(), "results")
         self.pages.add_named(self._build_power(), "power")
         self.append(self.pages)
@@ -206,6 +218,40 @@ class LauncherView(Gtk.Box):
 
     # ---- Pages -----------------------------------------------------------
 
+    def _build_switch(self) -> Gtk.Widget:
+        """Between the apps here and the ones of Flathub."""
+        switch = _box()
+        switch.add_css_class("launcher-tabs")
+        self.switch = {}
+        group = None
+        for page, text in (("home", "Apps"), ("discover", "Discover")):
+            button = Gtk.ToggleButton(label=text, active=page == "home", group=group)
+            group = group or button
+            button.connect("clicked", lambda _b, page=page: self._on_switched(page))
+            self._add_cursor(button)
+            self.switch[page] = button
+            switch.append(button)
+        return switch
+
+    def _on_switched(self, page: str) -> None:
+        self.show_page(page)  # first: an empty text goes back to the page before
+        self.search.set_text("")
+        self.search.grab_focus()
+
+    def _install(self, hit: Dict) -> None:
+        self._on_action("install", hit)
+
+    def _build_discover(self, buttons: List[str]) -> Gtk.Widget:
+        self.discover = DiscoverPage(
+            self._colours,
+            self._install,
+            lambda name: self._on_action("discover", name),
+            self._button,
+            self._do("store") if "store" in buttons else None,
+        )
+        self.discover_scroll = self._scroller(self.discover)
+        return self.discover_scroll
+
     def _build_home(self) -> Gtk.Widget:
         page = _box(vertical=True, spacing=8)
         page.append(self._heading("Pinned"))
@@ -226,6 +272,15 @@ class LauncherView(Gtk.Box):
         page.append(self.recent_heading)
         self.recent = self._grid()
         page.append(self.recent)
+        self.shelf = Shelf(
+            self._colours,
+            self._install,
+            lambda: self.show_page("discover"),
+            self._button,
+        )
+        self.shelf.set_margin_top(8)
+        page.append(self.shelf)
+        self._home = page
         self.home_scroll = self._scroller(page)
         return self.home_scroll
 
@@ -336,7 +391,6 @@ class LauncherView(Gtk.Box):
         name.set_hexpand(True)
         footer.append(name)
         for action, icon, tooltip in (
-            ("store", "tabler-download-symbolic", "Flathub Store"),
             ("settings", "tabler-adjustments-symbolic", "Panel settings"),
             ("jff_settings", "tabler-device-desktop-symbolic", "jff settings"),
             ("lock", "tabler-lock-symbolic", "Lock the screen"),
@@ -370,6 +424,23 @@ class LauncherView(Gtk.Box):
         self.all_title.set_label(f"All apps · {len(every)}")
         if self.pages.get_visible_child_name() == "all":
             self._fill_when_new("all", self.all, every)
+        self._fit()
+
+    def show_list(self, name: str, hits: Optional[List[Dict]]) -> None:
+        """The apps of a list of Flathub, None when it did not answer."""
+        self.discover.show_hits(name, hits)
+
+    def show_shelf(self, hits: List[Dict]) -> None:
+        """The trending apps on the home page."""
+        self.shelf.show_hits(hits)
+        self._fit()
+
+    def _fit(self) -> None:
+        """The pages are tall enough for the home page, within reason."""
+        width = max(self.pages.get_width(), self.get_size_request()[0] - 20, 1)
+        _least, needed, *_ = self._home.measure(Gtk.Orientation.VERTICAL, width)
+        most = self._height + (SHELF_ROOM if self.shelf.get_visible() else 0)
+        self.pages.set_size_request(-1, min(max(self._height, needed), most))
 
     def _fill_when_new(self, key: str, grid: Gtk.Grid, apps: List[Any]) -> None:
         now = [(app.get_id(), app.get_name(), app.icon) for app in apps]
@@ -380,6 +451,10 @@ class LauncherView(Gtk.Box):
     def show_page(self, name: str) -> None:
         if name == "all":
             self._fill_when_new("all", self.all, self._every)
+        elif name == "discover":
+            self.discover.start()
+        if name in ("home", "all", "discover"):
+            self.switch["discover" if name == "discover" else "home"].set_active(True)
         self.pages.set_visible_child_name(name)
 
     def start(self) -> None:
@@ -387,7 +462,8 @@ class LauncherView(Gtk.Box):
         self.search.set_text("")
         self.confirm.set_visible(False)
         self.show_page("home")
-        for scroller in (self.home_scroll, self.all_scroll):
+        self.shelf.rewind()
+        for scroller in (self.home_scroll, self.all_scroll, self.discover_scroll):
             scroller.get_vadjustment().set_value(0)
         self.search.grab_focus()
 
@@ -399,7 +475,7 @@ class LauncherView(Gtk.Box):
 
     def _on_typed(self, _entry) -> None:
         if not self.text and self.pages.get_visible_child_name() == "results":
-            self.show_page("home")
+            self.show_page(self._before_search)
         self._on_action("search", self.text)
 
     def show_results(self, apps: List[Any], opened: Mapping[str, float]) -> None:
@@ -424,6 +500,9 @@ class LauncherView(Gtk.Box):
         self.nothing.set_label(f"No app here matches “{self.text}”")
         self._show_selected()
         self.results_scroll.get_vadjustment().set_value(0)
+        page = self.pages.get_visible_child_name()
+        if page != "results":
+            self._before_search = "discover" if page == "discover" else "home"
         self.show_page("results")
 
     def _result(self, app: Any, best: bool, opened: Optional[float]) -> Gtk.Button:
@@ -516,7 +595,7 @@ class LauncherView(Gtk.Box):
             self._leave_power()
         elif self.text:
             self.search.set_text("")
-        elif page == "all":
+        elif page in ("all", "discover"):
             self.show_page("home")
         else:
             self._on_action("close", None)

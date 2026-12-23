@@ -35,6 +35,11 @@ org.jfshell.plugin.app_launcher {
                 default false
                 hint "Whether to show applications marked as ignored."
             }
+            show_trending {
+                type "bool"
+                default true
+                hint "Show the trending apps of Flathub on the home page of the launcher. Off, Flathub is only asked when you search or open Discover."
+            }
         }
         main_icon {
             type "string"
