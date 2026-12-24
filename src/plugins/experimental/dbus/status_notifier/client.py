@@ -268,6 +268,11 @@ def get_plugin_class():
             ):
                 gesture = Gtk.GestureClick.new()
                 gesture.set_button(mouse_button)
+                # The panel has actions of its own on these buttons.
+                gesture.connect(
+                    "pressed",
+                    lambda g, *_: g.set_state(Gtk.EventSequenceState.CLAIMED),
+                )
                 gesture.connect("released", handler, item_id)
                 button.add_controller(gesture)
 
