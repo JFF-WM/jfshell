@@ -28,6 +28,7 @@ def get_plugin_class():
     from gi.repository import Gdk, Gio, GLib, Gtk  # pyright: ignore
     from src.plugins.core._base import BasePlugin
     from src.plugins.core._event_loop import get_global_loop
+    from ._one_color import OneColorIcon, shape_of
     from ._service import StatusNotifierWatcher, WATCHER_BUS_NAME
     from ._tray_menu import TrayMenu
 
@@ -145,7 +146,7 @@ def get_plugin_class():
             self.tray_box.remove(button)
 
         # ------------------------------------------------------------ icons
-        def _pixmap_to_texture(self, pixmap_data, size):
+        def _pixmap_to_pixbuf(self, pixmap_data, size):
             """
             The smallest picture that is sharp at ``size`` device pixels.
 
@@ -174,7 +175,7 @@ def get_plugin_class():
                 rgba[1::4] = argb[2::4]
                 rgba[2::4] = argb[3::4]
                 rgba[3::4] = argb[0::4]
-                pixbuf = self.gdkpixbuf.Pixbuf.new_from_bytes(
+                return self.gdkpixbuf.Pixbuf.new_from_bytes(
                     GLib.Bytes.new(bytes(rgba)),
                     self.gdkpixbuf.Colorspace.RGB,
                     True,
@@ -183,27 +184,51 @@ def get_plugin_class():
                     height,
                     width * 4,
                 )
-                return Gdk.Texture.new_for_pixbuf(pixbuf)
             except Exception as e:
                 self.logger.error(f"Failed to build tray pixmap: {e}")
                 return None
 
+        def _file_to_pixbuf(self, path, size):
+            try:
+                return self.gdkpixbuf.Pixbuf.new_from_file_at_size(path, size, size)
+            except GLib.Error as e:
+                self.logger.warning(f"Tray icon {path} not read: {e.message}")
+                return None
+
+        def _themed_to_pixbuf(self, theme, name, size, scale):
+            """None for a symbolic icon, which GTK fills with the text colour."""
+            if theme is None or name.endswith("-symbolic"):
+                return None
+            icon = theme.lookup_icon(
+                name, None, size, scale, Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0)
+            )
+            file = icon.get_file()
+            path = file.get_path() if file is not None else None
+            return self._file_to_pixbuf(path, size * scale) if path else None
+
         def _make_image(self, name, pixmap, size, fallback=True):
             """Icon name (or file path) if available, else the pixmap."""
-            image = None
+            image = pixbuf = None
+            scale = self.tray_box.get_scale_factor()
             if name:
                 if os.path.isabs(name) and os.path.exists(name):
                     image = Gtk.Image.new_from_file(name)
+                    pixbuf = self._file_to_pixbuf(name, size * scale)
                 else:
                     display = Gdk.Display.get_default()
                     theme = Gtk.IconTheme.get_for_display(display) if display else None
                     if theme is None or theme.has_icon(name):
                         image = Gtk.Image.new_from_icon_name(name)
+                        pixbuf = self._themed_to_pixbuf(theme, name, size, scale)
             if image is None:
-                scale = self.tray_box.get_scale_factor()
-                texture = self._pixmap_to_texture(pixmap, size * scale)
-                if texture is not None:
-                    image = Gtk.Image.new_from_paintable(texture)
+                pixbuf = self._pixmap_to_pixbuf(pixmap, size * scale)
+                if pixbuf is not None:
+                    image = Gtk.Image.new_from_paintable(
+                        Gdk.Texture.new_for_pixbuf(pixbuf)
+                    )
+            shape = shape_of(pixbuf) if pixbuf is not None else None
+            if shape is not None:
+                return OneColorIcon(shape, size)
             if image is None:
                 if not fallback:
                     return None
