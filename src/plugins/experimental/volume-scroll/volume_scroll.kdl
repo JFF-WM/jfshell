@@ -43,7 +43,7 @@ org.jfshell.plugin.volume_scroll {
             popup_size {
                 width {
                     type "int"
-                    default 400
+                    default 280
                     hint "Width of the volume popup, in pixels."
                 }
             }

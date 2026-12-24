@@ -22,28 +22,43 @@ def get_plugin_class():
     Returns:
         type: The VolumeScrollPlugin class.
     """
+    import threading
+    import typing
+
+    import pulsectl
+
     from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
     from src.shared.beside_clock import place_beside_clock
-    import pulsectl
-    import typing
+    from src.shared.level_capsule import LevelCapsule
+
+    STEP = 5.0
+    TOUCHPAD_PIXELS = 30  # as much as one notch of a wheel
+
+    class VolumeState(typing.NamedTuple):
+        percent: float
+        muted: bool
+        output: str
 
     class VolumeScrollPlugin(BasePlugin):
         """
-        Provides non-blocking volume control via scroll wheel and a floating OSD.
+        Changes the volume with the wheel over the panel, and shows it in a capsule.
         """
 
         def __init__(self, panel_instance):
-            """
-            Initialize the plugin instance.
-            """
             super().__init__(panel_instance)
             self.widget = None
+            self.capsule = None
             self.hide_timeout_id = None
-            self.slider = None
-            self.icon = None
-            self.label = None
-            self.slider_handler_id = None
+            self.shown_output = None  # what the capsule named last
+            self.name_shown = ""
+            self.pointer_inside = False
+            # What the worker has to do; more requests join the ones that wait.
+            self._lock = threading.Lock()
+            self._working = False
+            self._steps = 0.0
+            self._target = None
+            self._toggle_mute = False
 
         def on_start(self):
             """
@@ -63,22 +78,6 @@ def get_plugin_class():
             self.plugins["css_generator"].install_css("volume-scroll.css")
             self.run_in_thread(self.setup_scroll_event)
 
-        def _get_default_sink(
-            self, pulse: pulsectl.Pulse
-        ) -> typing.Optional[typing.Any]:
-            """
-            Retrieve the default system sink.
-            """
-            try:
-                server_info = pulse.server_info()
-                default_name = server_info.default_sink_name  # pyright: ignore
-                for sink in pulse.sink_list():
-                    if sink.name == default_name:
-                        return sink
-            except Exception as e:
-                self.logger.error(f"Failed to identify default sink: {e}")
-            return None
-
         def setup_scroll_event(self) -> None:
             """
             Initialize the GTK event controller for scroll handling on the panel.
@@ -90,58 +89,89 @@ def get_plugin_class():
             self.obj.top_panel_box_full.add_controller(scroll_controller)
 
         def on_scroll(self, controller, dx: float, dy: float) -> bool:
-            """
-            Handle scroll events to adjust volume.
-            """
-            try:
-                current_volume = self.get_current_volume()
-                delta = -5.0 if dy > 0 else 5.0
-                new_volume = current_volume + delta
-                target_volume = max(0.0, min(new_volume, float(self.max_volume_limit)))
-                self.adjust_volume(target_volume)
-            except Exception as e:
-                self.logger.error(f"Scroll event processing failed: {e}")
+            """A notch of the wheel is one step; a touchpad moves in small parts."""
+            if controller.get_unit() == self.gdk.ScrollUnit.SURFACE:
+                dy /= TOUCHPAD_PIXELS
+            if dy:
+                self._request(steps=-dy * STEP)
             return False
-
-        def get_current_volume(self) -> float:
-            """
-            Fetch the current volume level via PulseAudio.
-            """
-            try:
-                with pulsectl.Pulse("volume-query") as pulse:
-                    sink = self._get_default_sink(pulse)
-                    if sink:
-                        return sink.volume.values[0] * 100
-            except Exception as e:
-                self.logger.error(f"Error fetching current volume: {e}")
-            return 0.0
 
         def adjust_volume(self, target_volume: typing.Union[str, float]) -> None:
-            """
-            Set volume in a background thread to prevent UI micro-stutters.
-            """
+            """Sets the volume, as a number or like ``50%``, and shows it."""
+            self._request(target=float(str(target_volume).rstrip("%")))
 
-            def _blocking_task():
-                try:
-                    if isinstance(target_volume, str) and target_volume.endswith("%"):
-                        pactl_arg = target_volume
-                    else:
-                        pactl_arg = f"{int(round(float(target_volume)))}%"
-                    self.cmd.run(f"pactl set-sink-volume @DEFAULT_SINK@ {pactl_arg}")
-                    current = self.get_current_volume()
-                    self.glib.idle_add(self._update_ui, current)
-                except Exception as e:
-                    self.logger.error(f"Background volume adjustment failed: {e}")
+        def toggle_mute(self) -> None:
+            self._request(mute=True)
 
-            self.run_in_thread(_blocking_task)
+        def _request(self, steps=0.0, target=None, mute=False) -> None:
+            with self._lock:
+                if target is not None:
+                    self._target, self._steps = target, 0.0
+                self._steps += steps
+                self._toggle_mute ^= mute
+                if self._working:
+                    return
+                self._working = True
+            self.run_in_thread(self._work)
 
-        def _update_ui(self, current_volume: float) -> bool:
-            """
-            Update the OSD state.
-            """
-            self.set_volume(current_volume)
+        def _work(self) -> None:
+            """Thread: does what is asked for until nothing waits."""
+            try:
+                with pulsectl.Pulse("jfshell-volume") as pulse:
+                    while True:
+                        with self._lock:
+                            steps, target = self._steps, self._target
+                            mute = self._toggle_mute
+                            if not steps and target is None and not mute:
+                                self._working = False
+                                return
+                            self._steps, self._target = 0.0, None
+                            self._toggle_mute = False
+                        state = self._change(pulse, steps, target, mute)
+                        self.schedule_in_gtk_thread(self._show_state, state)
+            except Exception as e:
+                self.logger.error(f"Volume not changed: {e}")
+                with self._lock:
+                    self._working = False
+
+        def _change(self, pulse, steps, target, mute) -> VolumeState:
+            sink = pulse.get_sink_by_name(pulse.server_info().default_sink_name)
+            now = sink.volume.values[0] * 100
+            muted = bool(sink.mute)
+            wanted = (now if target is None else target) + steps
+            wanted = min(max(wanted, 0.0), float(self.max_volume_limit))
+            if steps or target is not None:
+                pulse.volume_set_all_chans(sink, wanted / 100)
+                now = wanted
+            if mute:
+                muted = not muted
+                pulse.mute(sink, muted)
+            port = getattr(sink.port_active, "description", "") or ""
+            return VolumeState(now, muted, port or sink.description or "")
+
+        def _show_state(self, state: VolumeState) -> None:
+            if not self.widget:
+                self.create_floating_widget()
+            fresh = not self.widget.get_visible()
+            if self.shown_output not in (None, state.output):
+                self.name_shown = state.output
+            elif fresh:
+                self.name_shown = ""
+            self.shown_output = state.output
+            if not self.capsule.dragging:
+                if state.muted or state.percent < 1:
+                    icon = "volume-off"
+                else:
+                    icon = "volume" if state.percent > 50 else "volume-2"
+                self.capsule.show_level(
+                    state.percent,
+                    float(self.max_volume_limit),
+                    state.muted,
+                    f"tabler-{icon}-symbolic",
+                    self.name_shown,
+                    glide=not fresh,
+                )
             self.show_widget()
-            return False
 
         def create_floating_widget(self) -> None:
             """
@@ -152,44 +182,25 @@ def get_plugin_class():
             self.layer_shell.init_for_window(self.widget)
             self.layer_shell.set_layer(self.widget, self.layer_shell.Layer.TOP)
 
-            container = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
-            container.add_css_class("floating-volume-widget")
+            self.capsule = LevelCapsule(self.adjust_volume, self.toggle_mute)
             # The top is the default edge, which only the classic layout has a panel at.
             if is_single_mode(self.config_handler) and self.default_anchor_edge == ["TOP"]:
                 place_beside_clock(
-                    self.layer_shell, self.widget, container, self.config_handler
+                    self.layer_shell, self.widget, self.capsule, self.config_handler
                 )
             else:
                 self._place_at_edges()
 
-            hbox = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=20)
-            hbox.set_margin_start(24)
-            hbox.set_margin_end(24)
-            hbox.set_margin_top(18)
-            hbox.set_margin_bottom(18)
-
-            self.icon = self.gtk.Image.new_from_icon_name("audio-volume-high-symbolic")
-            self.icon.add_css_class("floating-volume-icon")
-
-            self.label = self.gtk.Label(label="0%")
-            self.label.add_css_class("floating-volume-label")
-
-            self.slider = self.gtk.Scale.new_with_range(
-                self.gtk.Orientation.HORIZONTAL, 0, self.max_volume_limit, 1
+            wheel = self.gtk.EventControllerScroll.new(
+                self.gtk.EventControllerScrollFlags.VERTICAL
             )
-            self.slider.add_css_class("floating-volume-slider")
-            self.slider.set_hexpand(True)
-
-            hbox.append(self.icon)
-            hbox.append(self.label)
-            hbox.append(self.slider)
-
-            self.slider_handler_id = self.slider.connect(
-                "value-changed", self.on_slider_changed
-            )
-
-            container.append(hbox)
-            self.widget.set_child(container)
+            wheel.connect("scroll", self.on_scroll)
+            self.capsule.add_controller(wheel)
+            pointer = self.gtk.EventControllerMotion()
+            pointer.connect("enter", lambda *_: setattr(self, "pointer_inside", True))
+            pointer.connect("leave", lambda *_: setattr(self, "pointer_inside", False))
+            self.capsule.add_controller(pointer)
+            self.widget.set_child(self.capsule)
             self.widget.set_default_size(self.popup_width, 1)
 
         def _place_at_edges(self) -> None:
@@ -230,37 +241,10 @@ def get_plugin_class():
             """
             Hide the OSD widget.
             """
-            if self.widget:
-                self.widget.hide()
+            if self.pointer_inside or self.capsule.dragging:
+                return True  # in use, look again later
+            self.widget.set_visible(False)
             self.hide_timeout_id = None
             return False
-
-        def set_volume(self, volume: float) -> None:
-            """
-            Synchronize UI state with volume data.
-            """
-            clamped = min(volume, self.max_volume_limit)
-            if self.slider and self.slider_handler_id:
-                self.slider.handler_block(self.slider_handler_id)
-                self.slider.set_value(clamped)
-                self.slider.handler_unblock(self.slider_handler_id)
-            if self.label:
-                self.label.set_text(f"{int(round(volume))}%")
-            if self.icon:
-                icon_name = "audio-volume-muted-symbolic"
-                if clamped > 66:
-                    icon_name = "audio-volume-high-symbolic"
-                elif clamped > 33:
-                    icon_name = "audio-volume-medium-symbolic"
-                elif clamped > 0:
-                    icon_name = "audio-volume-low-symbolic"
-                self.icon.set_from_icon_name(icon_name)
-
-        def on_slider_changed(self, *__) -> None:
-            """
-            Handle manual volume slider changes.
-            """
-            if self.slider:
-                self.adjust_volume(self.slider.get_value())
 
     return VolumeScrollPlugin
