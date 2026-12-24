@@ -131,6 +131,9 @@ class EventServer:
             annotations[ev["id"]] = ev
             yield cls._annotation_msg(ev)
 
+        elif kind == "list-picked":
+            yield ev
+
         elif kind == "dbus-annotation-removed":
             annotations.pop(ev["id"], None)
             yield {"event": "dbus-annotation-removed", "id": ev["id"]}

@@ -645,13 +645,26 @@ class IPC:
         """Press and release a key (``ctrl+v``) in the window with the keyboard."""
         return bool(jff_msg(f"type-key {key}").get("ok"))
 
+    def pick_list(self, items: list, hold: bool) -> str:
+        """Show ``items`` at the text cursor, see ``jff msg pick-list``. Why not, or ""."""
+        wanted = json.dumps({"items": items, "hold": hold}, ensure_ascii=False)
+        return self._ask(f"pick-list {wanted}")
+
+    def pick_list_step(self, by: int) -> str:
+        """Mark another entry of the open list. Why not, or ""."""
+        return self._ask(f"pick-list-step {int(by)}")
+
+    @staticmethod
+    def _ask(command: str) -> str:
+        try:
+            reply = jff_msg(command)
+        except Exception as e:
+            return str(e) or type(e).__name__
+        return "" if reply.get("ok") else str(reply.get("error") or "jff refused")
+
     def type_key_only(self, key: str, times: int = 1) -> str:
         """``type_key``, several times and without the modifiers the user holds. Why not, or ""."""
-        try:
-            reply = jff_msg(f"type-key-only {key} {int(times)}")
-        except Exception as e:
-            return str(e)
-        return "" if reply.get("ok") else str(reply.get("error") or "jff refused the key")
+        return self._ask(f"type-key-only {key} {int(times)}")
 
     @handle_ipc_error
     def get_output(self, output_id):

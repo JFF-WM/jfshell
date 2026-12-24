@@ -5,7 +5,7 @@ org.jfshell.plugin.clipboard_cycle {
         shortcut {
             type "string"
             default "Ctrl+Alt+V"
-            hint "Pastes the newest entry, and each time after that the one before it in its place. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
+            hint "Shows the last entries at the text cursor. Each time after that marks the next one, letting go of Ctrl and Alt pastes it, Esc closes the list. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
         }
         shortcut_back {
             type "string"
@@ -15,17 +15,12 @@ org.jfshell.plugin.clipboard_cycle {
         entries {
             type "int"
             default 5
-            hint "How many of the newest entries the shortcut goes through, 2 to 20."
-        }
-        seconds {
-            type "int"
-            default 2
-            hint "The entry stays when the shortcut is not used again for so many seconds, 1 to 10."
+            hint "How many of the newest entries are in the list, 2 to 20."
         }
         pictures {
             type "bool"
             default false
-            hint "Go through copied pictures too, not only text."
+            hint "Offer copied pictures too, not only text."
         }
     }
 }

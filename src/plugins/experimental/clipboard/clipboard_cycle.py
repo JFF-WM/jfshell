@@ -1,71 +1,78 @@
 def get_plugin_metadata(_):
     about = (
-        "A shortcut that pastes the newest clipboard entry, and each time after "
-        "that takes it back and pastes the one before."
+        "A shortcut that shows the last clipboard entries at the text cursor. Press it "
+        "again for the next one, let go to paste it."
     )
     return {
         "id": "org.jfshell.plugin.clipboard_cycle",
         "name": "Clipboard Cycle",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "enabled": True,
-        "deps": ["clipboard", "css_generator"],
+        "deps": ["clipboard"],
         "description": about,
     }
 
 
 def get_plugin_class():
-    from gi.repository import GLib
-
     from src.plugins.core._base import BasePlugin
-    from src.shared.global_hotkeys import GlobalHotkeys
+    from src.shared.global_hotkeys import GlobalHotkeys, parse
 
     from . import _clipboard_helpers as clips
-    from ._cycle import Cycle, choices, undo_key
-    from ._cycle_strip import CycleStrip
+    from ._cycle import as_item, choices
 
     TITLE = "Clipboard cycle"
-    # An app needs a moment to take the last entry back.
-    UNDO_MS = 60
+    # What jff answers when it knows lists but can't show one now
+    NOT_NOW = ("nothing can be picked", "no window")
 
     class ClipboardCycle(BasePlugin):
-        """Copies on the press of the shortcut and pastes on its release: jff can't
-        press V in the app while the user still holds it."""
+        """jff draws the list, takes its keys and puts the text in the field. This knows
+        the history, and pastes what jff can't insert."""
 
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
-            self.cycle = None
-            self.strip = None
-            self._loading = False
+            # The entries of the open list, and the window it is for
+            self.shown = None
+            self.window = None
+            # How far to go once the history is read, None when it is not being read
+            self._waiting = None
             self._held = False
-            self._undoing = False
-            self._end_source = 0
+            self._to_paste = None
 
         def on_start(self):
-            self.plugins["css_generator"].install_css("clipboard-cycle.css")
-            self.hotkeys = GlobalHotkeys("org.jfshell", self._tell)
-            named = [(self.setting(["shortcut"]), "Paste from the clipboard history", 1)]
+            shortcut = self.setting(["shortcut"])
+            named = [(shortcut, "Paste from the clipboard history", 1)]
             back = self.setting(["shortcut_back"]).strip()
             if back:
                 named.append((back, "Paste from the clipboard history, backwards", -1))
+            self.hotkeys = GlobalHotkeys("org.jfshell", self._tell)
             added = [
                 self.hotkeys.add(
                     keys, about, lambda by=by: self.on_press(by), self.on_release
                 )
                 for keys, about, by in named
             ]
-            if any(added):
-                self.hotkeys.open()
+            if not any(added):
+                return
+            # Without a key to let go of, Enter picks.
+            self.hold = bool((parse(shortcut) or (0, 0, 0))[2])
+            self.ipc_server.add_event_subscriber("list-picked", self._on_picked)
+            if self.hotkeys.open():
+                # Text fields have to know in time that jff can put text in them.
+                self._ask(self.ipc.pick_list([], self.hold))
 
         def on_disable(self):
             self.hotkeys.close()
-            self._end()
-            if self.strip is not None:
-                self.strip.destroy()
-                self.strip = None
 
         def _tell(self, problem):
             self.logger.warning(f"{TITLE}: {problem}")
             self.notify_send(TITLE, problem)
+
+        def _ask(self, problem):
+            """True when jff did it."""
+            if problem and not problem.startswith(NOT_NOW):
+                self.logger.error(f"{TITLE}: {problem}")
+                self._tell("This needs the newest jff. Install it, then restart jff.")
+            return not problem
 
         @property
         def client(self):
@@ -75,22 +82,25 @@ def get_plugin_class():
 
         def on_press(self, by):
             self._held = True
-            window = self.ipc.get_focused_window()
-            if self.cycle and (
-                not window or window.get("id") != self.cycle.window.get("id")
-            ):
-                # What was pasted elsewhere stays there.
-                self._end()
-            if not window or self._loading:
+            if self._waiting is not None:
+                self._waiting += by
                 return
-            if self.cycle is not None:
-                self._step(by)
+            if self.shown is not None:
+                if not self.ipc.pick_list_step(by):
+                    return
+                # It was closed, and the news of that is still on its way.
+                self.shown = None
+            self.window = self.ipc.get_focused_window()
+            if not self.window:
                 return
-            self._loading = True
-            self.run_in_async_task(
-                self._read(),
-                on_finish=lambda items: self._begin(items, window, by),
-            )
+            self._waiting = min(by, 0)
+            self.run_in_async_task(self._read(), on_finish=self._show)
+
+        def on_release(self):
+            self._held = False
+            if self._to_paste is not None:
+                window, self._to_paste = self._to_paste, None
+                self._paste(window)
 
         async def _read(self):
             try:
@@ -99,108 +109,56 @@ def get_plugin_class():
                 self.logger.error(f"{TITLE}: could not read the history: {e}")
                 return []
 
-        def on_release(self):
-            self._held = False
-            self._paste()
-
-        def _begin(self, items, window, by):
-            self._loading = False
+        def _show(self, entries):
+            steps, self._waiting = self._waiting, None
             found = choices(
-                items,
-                min(20, self.setting(["entries"])),
-                self.setting(["pictures"]),
-                clips.is_terminal(window.get("app_id") or "", self.client.more_terminals),
+                entries, min(20, self.setting(["entries"])), self.setting(["pictures"])
             )
             if not found:
-                self.notify_send(TITLE, "There is nothing in the history to paste here.")
+                self.notify_send(TITLE, "There is nothing in the history to paste.")
                 return
-            self.client.server.hold_order([clip.content for clip in found])
-            self.cycle = Cycle(found, window)
-            self._step(by)
-            self._paste()
-
-        def _step(self, by):
-            clip = self.cycle.step(by)
-            if not self.client.copy_unfocused(clip):
-                self._tell("wl-copy is missing. Install wl-clipboard.")
-                self._end()
-                return
-            if self.strip is None:
-                self.strip = CycleStrip(self.layer_shell)
-            self.strip.show_place(self.cycle.clips, self.cycle.index)
-            self._end_later()
-
-        # Pasting
-
-        def _paste(self):
-            """Takes back what is in the app, then pastes the entry that is due."""
-            cycle = self.cycle
-            if cycle is None or not cycle.due or self._held or self._undoing:
-                return
-            window = self.ipc.get_focused_window()
-            if not window or window.get("id") != cycle.window.get("id"):
-                self._end()
-                return
-            app = window.get("app_id") or ""
-            if cycle.pasted is not None:
-                key, times = undo_key(cycle.pasted, app, self.client.more_terminals)
-                cycle.pasted = None
-                if not self._press(key, times):
-                    return
-                self._undoing = True
-                GLib.timeout_add(UNDO_MS, self._undone)
-                return
-            if self._press(clips.paste_key(app, self.client.more_terminals)):
-                cycle.due = False
-                cycle.pasted = cycle.clip
-                self._end_later()
-
-        def _undone(self):
-            self._undoing = False
-            self._paste()
-            return False
-
-        def _press(self, key, times=1):
-            problem = self.ipc.type_key_only(key, times)
-            if "held down" in problem:
-                # Pressed again just now, its release pastes.
-                return False
-            if problem:
-                self._tell(f"Copied, but not pasted: {problem}")
-                self._end()
-            return not problem
+            app = self.window.get("app_id") or ""
+            terminal = clips.is_terminal(app, self.client.more_terminals)
+            self.shown = found
+            items = [as_item(clip, terminal) for clip in found]
+            if not self._ask(self.ipc.pick_list(items, self.hold)):
+                self.shown = None
+            elif steps:
+                self.ipc.pick_list_step(steps)
 
         # The end
 
-        def _end_later(self):
-            if self._end_source:
-                GLib.source_remove(self._end_source)
-            seconds = max(1, min(10, self.setting(["seconds"])))
-            self._end_source = GLib.timeout_add(seconds * 1000, self._time_is_up)
+        def _on_picked(self, message):
+            """In the thread of the ipc server."""
+            self.schedule_in_gtk_thread(self._picked, message)
 
-        def _time_is_up(self):
-            if self._held:
-                return True
-            self._end_source = 0
-            self._end()
-            return False
-
-        def _end(self):
-            """The entry stays, and is the newest of the history from now on."""
-            if self._end_source:
-                GLib.source_remove(self._end_source)
-                self._end_source = 0
-            if self.strip is not None:
-                self.strip.set_visible(False)
-            cycle, self.cycle = self.cycle, None
-            if cycle is None:
+        def _picked(self, message):
+            shown, self.shown = self.shown, None
+            index = message.get("index")
+            if shown is None or index is None or index >= len(shown):
                 return
-            server = self.client.server
-            server.hold_order([])
-            if cycle.pasted is not None:
-                self.run_in_async_task(
-                    server.touch_item(cycle.pasted.content),
-                    on_finish=lambda _: server._changed(),
-                )
+            # It is the clipboard now, and the newest of the history.
+            copied = self.client.copy_unfocused(shown[index])
+            if message.get("inserted"):
+                return
+            if not copied:
+                self._tell("wl-copy is missing. Install wl-clipboard.")
+                return
+            self._paste(self.window)
+
+        def _paste(self, window):
+            if self._held:
+                # jff can't press V while the user still does.
+                self._to_paste = window
+                return
+            now = self.ipc.get_focused_window()
+            if not now or now.get("id") != window.get("id"):
+                return
+            app = window.get("app_id") or ""
+            problem = self.ipc.type_key_only(
+                clips.paste_key(app, self.client.more_terminals)
+            )
+            if problem:
+                self._tell(f"Copied, but not pasted: {problem}")
 
     return ClipboardCycle
