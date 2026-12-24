@@ -401,6 +401,12 @@ popover.background > arrow {{
   background-color: var(--primary-bg);
 }}
 
+/* GTK draws them black in both modes, which hides the text of a light theme. */
+tooltip.background {{
+  background-color: var(--color-bg-tooltip, var(--color-bg-popover));
+  border: 1px solid color-mix(in srgb, var(--main-text) 15%, transparent);
+}}
+
 .box-widgets {{
   margin: -2px;
 }}
