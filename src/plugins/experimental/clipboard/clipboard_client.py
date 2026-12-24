@@ -715,7 +715,7 @@ def get_plugin_class():
                 menu.popdown()
                 self._then_reload(coroutine)
 
-            if not clip.secret:
+            if clip.expires is None:
                 box.append(
                     make_button(
                         "Unpin" if clip.pinned else "Pin",

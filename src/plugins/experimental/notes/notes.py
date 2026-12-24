@@ -740,7 +740,7 @@ def get_plugin_class():
             if clip.kind == "image":
                 words = " ".join(clip.words.split())
                 return f"Image: {words}" if words else "Image"
-            return clip.label or notes_text.preview(clip.content)
+            return clip.label or notes_text.preview(clip.shown)
 
         def add_copied(self, content, paths, kind):
             """The clipboard plugin saves an entry as a note."""

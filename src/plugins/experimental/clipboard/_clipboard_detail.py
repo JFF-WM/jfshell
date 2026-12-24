@@ -238,7 +238,7 @@ class Detail(Gtk.Box):
         self.title.set_label(f"{len(self.marked)} marked")
         self.about.set_label("In the order you marked them")
         self._set_pinned(all(clip.pinned for clip in self.marked))
-        self._set_text(clips.joined(self.marked))
+        self._set_text(clips.joined(self.marked, shown=True))
         self.main_label.set_label(self.actions.paste_words("joined"))
         self.main_button.set_sensitive(bool(clips.joined(self.marked)))
         if self.actions.can_paste_each():
@@ -259,12 +259,12 @@ class Detail(Gtk.Box):
         self.main_button.set_sensitive(True)
         self.main_label.set_label(self.actions.paste_words())
         self._set_pinned(clip.pinned)
-        self.pin_button.set_visible(not clip.secret)
+        self.pin_button.set_visible(clip.expires is None)
         self.title.set_label(
-            clip.label or ("Password" if clip.secret else clips.KIND_NAMES[clip.kind])
+            clip.label or (clip.secret_name if clip.secret else clips.KIND_NAMES[clip.kind])
         )
         self.about.set_label(self._about(clip))
-        if clip.secret:
+        if clip.secret or clip.hidden_parts and not self.revealed:
             self._show_secret(clip)
         elif clip.image:
             self._show_image(clip)
@@ -293,17 +293,20 @@ class Detail(Gtk.Box):
         return " · ".join(part for part in parts if part)
 
     def _show_secret(self, clip):
-        self._set_text(clip.content if self.revealed else "•" * 12)
+        self._set_text(clip.content if self.revealed else self._short(clip.shown))
+        self._reveal_button()
+        self._tool(
+            "Not a password" if clip.secret else "Nothing secret",
+            lambda: self.actions.keep(clip),
+            "check",
+            "Show it like any other text from now on",
+        )
+
+    def _reveal_button(self):
         self._tool(
             "Hide" if self.revealed else "Show",
             self._reveal,
             "eye-off" if self.revealed else "eye",
-        )
-        self._tool(
-            "Not a password",
-            lambda: self.actions.keep(clip),
-            "check",
-            "Keep it like any other text",
         )
 
     def _reveal(self):
@@ -343,11 +346,13 @@ class Detail(Gtk.Box):
         for form in clips.color_forms(rgb):
             self._tool(form, lambda f=form: self.actions.copy_text(f), None, "Copy")
 
+    def _short(self, text):
+        return text[: self.max_chars] + "…" if len(text) > self.max_chars else text
+
     def _show_text(self, clip):
-        text = clip.content
-        if len(text) > self.max_chars:
-            text = text[: self.max_chars] + "…"
-        self._set_text(text, code=clip.kind == clips.CODE)
+        self._set_text(self._short(clip.content), code=clip.kind == clips.CODE)
+        if clip.hidden_parts:
+            self._reveal_button()
         if clip.kind == clips.LINK:
             self._tool("Open", lambda: self.actions.open(clip), "external-link")
             clean = clips.without_tracking(clip.content)

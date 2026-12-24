@@ -62,7 +62,7 @@ def get_plugin_class():
     from src.shared import picture_words, wl_paste
 
     from . import _watcher
-    from ._clipboard_helpers import Clip, file_paths, kind_of, looks_secret
+    from ._clipboard_helpers import Clip, file_paths, is_forgotten, kind_of
 
     THUMBNAIL_SIDE = 250
     READ_DELAY = 20
@@ -265,7 +265,7 @@ def get_plugin_class():
         async def add_item(self, content, app=""):
             """Records a copy. One that is there already moves to the top."""
             paths = file_paths(content)
-            if self.secret_seconds > 0 and not paths and looks_secret(content):
+            if self.secret_seconds > 0 and not paths and is_forgotten(content, app):
                 if not await self._is_stored(content):
                     await self._add_secret(content, app)
                     return

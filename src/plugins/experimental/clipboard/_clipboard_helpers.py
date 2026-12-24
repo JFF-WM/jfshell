@@ -5,11 +5,12 @@ import json
 import mimetypes
 import os
 import re
-import string
 import time
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
+
+from . import _secrets
 
 LINK, COLOR, IMAGE, FILES, CODE, TEXT = "link", "color", "image", "files", "code", "text"
 KIND_NAMES = {
@@ -29,12 +30,6 @@ _TRACKING = re.compile(
 )
 # "si" and the like mean something else on most sites
 _ONLY_ON = {"si": ("youtube.com", "youtu.be", "spotify.com")}
-
-_TOKEN = re.compile(
-    r"^(gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|sk-[\w-]{20,}|"
-    r"xox[abpr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|"
-    r"eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)$"
-)
 
 _CODE_LINE = re.compile(
     r"(^\s*(def|class|import|from|fn|let|const|var|function|return|if|for|while|"
@@ -76,12 +71,22 @@ class Clip:
     def __post_init__(self):
         self.paths = file_paths(self.content)
         self.kind = kind_of(self.content, self.paths)
-        self.secret = (
-            self.expires is not None
-            or not self.plain
-            and not self.paths
-            and looks_secret(self.content)
+        searched = not self.plain and not self.paths
+        found = _secrets.whole(self.content) if searched else None
+        # All of it is hidden
+        self.secret = found is not None or self.expires is not None
+        self.secret_name = found.name if found else _secrets.PASSWORD
+        # Or only these parts
+        self.hidden_parts = (
+            _secrets.spans(self.content) if searched and not self.secret else []
         )
+
+    @property
+    def shown(self) -> str:
+        """The content for everyone to see."""
+        if self.secret:
+            return _secrets.MASK
+        return _secrets.masked(self.content, self.hidden_parts)
 
     @property
     def image(self) -> Optional[str]:
@@ -146,35 +151,10 @@ def looks_like_code(text: str) -> bool:
     return hits >= max(2, len(lines) * 0.3)
 
 
-def looks_secret(text: str) -> bool:
-    """Is this a password or an access token?
-
-    Rather no than yes: names, paths, versions and ids are copied all day, and
-    what is taken for a password is forgotten.
-    """
-    text = text.strip()
-    if _TOKEN.match(text):
-        return True
-    if not 10 <= len(text) <= 128 or re.search(r"\s", text):
-        return False
-    if is_link(text) or parse_color(text) or re.match(r"^\S+@\S+\.\w+$", text):
-        return False
-    if re.fullmatch(r"[0-9a-fA-F-]+", text) or "://" in text:
-        return False
-    # Paths, file names, versions, code, identifiers
-    if re.search(r"[(){}<>\[\];=`\"']|^[~./]|/.*/|\.\w{1,5}$|\d\.\d|::|->", text):
-        return False
-    kinds = [
-        1 if c.islower() else 2 if c.isupper() else 3 if c.isdigit() else 4
-        for c in text
-    ]
-    marks = {c for c in text if c in string.punctuation}
-    if not {1, 2, 3} <= set(kinds):
-        return False
-    changes = sum(a != b for a, b in zip(kinds, kinds[1:])) / (len(text) - 1)
-    if marks - set("-_./:,+"):
-        return changes >= 0.3
-    return len(text) >= 14 and changes >= 0.45 and kinds.count(3) >= 3
+def is_forgotten(text: str, app: str = "") -> bool:
+    """Is this surely a password or a token, which the history must not keep?"""
+    found = _secrets.whole(text)
+    return bool(found and found.sure) or _secrets.from_manager(text, app)
 
 
 # Changing a text
@@ -260,7 +240,7 @@ def title_of(clip: Clip, limit: int, now: Optional[float] = None) -> str:
     if clip.label:
         return clip.label
     if clip.secret:
-        return "•" * 12
+        return clip.shown
     if clip.kind == IMAGE:
         name = os.path.basename(clip.image)
         return "Image" if re.match(r"clip_\d+\.png$", name) else name
@@ -268,7 +248,7 @@ def title_of(clip: Clip, limit: int, now: Optional[float] = None) -> str:
         name = os.path.basename(clip.paths[0].rstrip("/")) or "/"
         more = len(clip.paths) - 1
         return f"{name} and {more} more" if more else name
-    text = clip.content.strip()
+    text = clip.shown.strip()
     if clip.kind == LINK:
         text = re.sub(r"^https?://(www\.)?", "", text).rstrip("/")
     for line in text.splitlines():
@@ -295,16 +275,22 @@ def group_of(clip: Clip, now: Optional[float] = None) -> str:
 def matches(clip: Clip, query: str, app_name: str) -> bool:
     """Every word of the query is in the text, the name, the app or the picture.
 
-    A hidden password is not searched, or typing would give it away.
+    What is hidden is not searched, or typing would give it away.
     """
-    text = "" if clip.secret else clip.content
+    text = clip.shown
     pile = "\n".join((text, clip.label or "", clip.app, app_name, clip.words)).lower()
     return all(word in pile for word in query.lower().split())
 
 
-def joined(clips: Sequence[Clip]) -> str:
-    """Several entries as one text: one on each line, pictures by their words."""
-    texts = [clip.words if clip.kind == IMAGE else clip.content for clip in clips]
+def joined(clips: Sequence[Clip], shown: bool = False) -> str:
+    """Several entries as one text: one on each line, pictures by their words.
+
+    ``shown`` leaves hidden what is hidden.
+    """
+    texts = [
+        clip.words if clip.kind == IMAGE else clip.shown if shown else clip.content
+        for clip in clips
+    ]
     return "\n".join(text.strip("\n") for text in texts if text.strip())
 
 

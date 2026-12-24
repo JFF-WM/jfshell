@@ -34,7 +34,7 @@ def test_kinds(text, kind):
     ["Xk9#vQ2!mZp4Lw", "ghp_abcdefghijklmnopqrstuvwxyz0123", "aK7dP2xQ9mL4vT8z"],
 )
 def test_passwords_and_tokens(text):
-    assert clips.looks_secret(text)
+    assert clips.is_forgotten(text)
 
 
 @pytest.mark.parametrize(
@@ -56,7 +56,7 @@ def test_passwords_and_tokens(text):
     ],
 )
 def test_everyday_texts_are_no_passwords(text):
-    assert not clips.looks_secret(text)
+    assert not clips.is_forgotten(text)
 
 
 def test_an_entry_can_be_kept_as_plain():
@@ -95,7 +95,7 @@ def test_a_hidden_password_is_not_searched():
     clip = Clip(1, "Xk9#vQ2!mZp4Lw", app="org.keepassxc.KeePassXC")
     assert not clips.matches(clip, "Xk9", "KeePassXC")
     assert clips.matches(clip, "keepass", "KeePassXC")
-    assert clips.title_of(clip, 50) == "•" * 12
+    assert clips.title_of(clip, 50) == "•" * 8
 
 
 def test_search_looks_at_every_word_everywhere():
@@ -125,3 +125,21 @@ def test_paste_keys():
     for app in ("firefox", "org.gnome.Nautilus", "football-manager", "org.mario", ""):
         assert clips.paste_key(app) == "ctrl+v"
     assert clips.paste_key("My.App", "other, my.app") == "ctrl+shift+v"
+
+
+def test_a_secret_in_a_text_is_hidden_everywhere_but_pasted():
+    clip = Clip(1, "HOST=a\nDB_PASSWORD=hunter2")
+    assert not clip.secret and "hunter2" not in clip.shown
+    assert clips.title_of(Clip(1, "PASSWORD=hunter2"), 50) == "PASSWORD=" + "•" * 8
+    assert not clips.matches(clip, "hunter2", "")
+    assert clips.matches(clip, "db_password", "")
+    assert clips.joined([clip]).endswith("hunter2")
+    assert not clips.joined([clip], shown=True).endswith("hunter2")
+    assert Clip(1, clip.content, plain=True).shown == clip.content
+
+
+def test_a_guess_is_hidden_but_not_forgotten():
+    clip = Clip(1, "Senha@123")
+    assert clip.secret and clips.title_of(clip, 50) == "•" * 8
+    assert not clips.is_forgotten("Senha@123")
+    assert clips.is_forgotten("hunter2", "org.keepassxc.KeePassXC")
