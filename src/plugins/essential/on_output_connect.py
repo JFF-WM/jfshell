@@ -1,114 +1,94 @@
 def get_plugin_metadata(_):
-    about = "Automatically moves the panel to a valid monitor when the current one is disabled."
+    about = (
+        "Moves the panel to another monitor when its own one is turned off, and "
+        "back when that one is on again."
+    )
     return {
         "id": "org.jfshell.plugin.on_output_connect",
         "name": "Panel Output Mover",
-        "version": "1.1.2",
+        "version": "1.2.0",
         "enabled": True,
-        "deps": ["event_manager"],
         "description": about,
     }
 
 
 def get_plugin_class():
-    from gi.repository import Gtk4LayerShell as LayerShell  # pyright: ignore
+    from gi.repository import Gdk
+
     from src.core.create_panel import get_monitor_info, get_target_monitor
     from src.plugins.core._base import BasePlugin
 
-    class PanelOutputMoverPlugin(BasePlugin):
-        """Move the panel to the first available output when its current one is disabled."""
+    # A monitor is in the list a little before its name is known.
+    MAX_TRIES = 10
 
-        def __init__(self, panel_instance):
-            super().__init__(panel_instance)
-            self.panel = panel_instance
+    class PanelOutputMoverPlugin(BasePlugin):
+        """Keeps the panel on its monitor whenever that one is connected."""
 
         def on_start(self):
-            self.current_output_name = None
-            self._debounce_timeout_id = None
+            self.delay_ms = self.setting(["debounce_delay_ms"])
+            self._update_id = 0
+            self._tries = 0
+            # Where the panel started, for a config that names no monitor
+            self._home = self._name_of(self._configured())
+            self._monitors = Gdk.Display.get_default().get_monitors()
+            self._handler = self._monitors.connect(
+                "items-changed", self._on_monitors_changed
+            )
 
-            self.primary_output_name = self.config_handler.get_root_setting(
+        def on_disable(self):
+            self._monitors.disconnect(self._handler)
+            if self._update_id:
+                self.glib.source_remove(self._update_id)
+                self._update_id = 0
+
+        def _on_monitors_changed(self, *_):
+            self._tries = 0
+            self._schedule()
+
+        def _schedule(self):
+            """Moves the panel soon; a burst of changes moves it once."""
+            if self._update_id:
+                self.glib.source_remove(self._update_id)
+            self._update_id = self.glib.timeout_add(self.delay_ms, self._update)
+
+        def _update(self):
+            self._update_id = 0
+            if None in get_monitor_info() and self._tries < MAX_TRIES:
+                self._tries += 1
+                self._schedule()
+                return False
+            target = self._target()
+            if target is not None:
+                self._move_to(target["monitor"])
+            return False
+
+        def _configured(self):
+            return get_target_monitor(
+                self.config_handler.config_data, get_monitor_info()
+            )
+
+        def _target(self):
+            """The monitor of the config, else the first home, else any."""
+            target = self._configured()
+            wanted = self.config_handler.get_root_setting(
                 ["org.jfshell.panel", "primary_output", "name"], None
             )
+            if self._name_of(target) != wanted:
+                return get_monitor_info().get(self._home) or target
+            return target
 
-            self.debounce_delay_ms = self.setting(["debounce_delay_ms"])
+        @staticmethod
+        def _name_of(monitor):
+            return monitor["monitor"].get_connector() if monitor else None
 
-            # FIX: Access event_manager via self.plugins
-            self.event_mgr = self.plugins.get("event_manager")
-            if self.event_mgr:
-                self.event_mgr.subscribe_to_event(
-                    "OutputsChanged", self.on_outputs_changed
-                )
-            else:
-                self.logger.error("Event Manager dependency not found.")
-
-            self.glib.idle_add(self._apply_initial_output)
-
-        def on_stop(self):
-            """Cleanup subscriptions on disable."""
-            if hasattr(self, "event_mgr") and self.event_mgr:
-                self.event_mgr.unsubscribe_from_event(
-                    "OutputsChanged", self.on_outputs_changed
-                )
-
-        def get_first_output(self):
-            outputs = self.ipc.list_outputs()
-            if outputs and len(outputs) > 0:
-                return outputs[0]["name"]
-            return None
-
-        def _apply_initial_output(self):
-            if not self.primary_output_name:
-                self.primary_output_name = self.get_first_output()
-
-            try:
-                self._set_panel_on_output()
-            except Exception as e:
-                self.logger.error(f"Initial assignment failed: {e}")
-            return False
-
-        def on_outputs_changed(self, event_message):
-            if self._debounce_timeout_id:
-                self.glib.source_remove(self._debounce_timeout_id)
-
-            self._debounce_timeout_id = self.glib.timeout_add(
-                self.debounce_delay_ms, self._debounced_update
-            )
-
-        def _debounced_update(self):
-            self._debounce_timeout_id = None
-            try:
-                active_outputs = self.ipc.list_outputs()
-                if not active_outputs:
-                    return False
-
-                active_names = [o["name"] for o in active_outputs]
-
-                if self.primary_output_name in active_names:
-                    self.current_output_name = self.primary_output_name
-                else:
-                    self.current_output_name = active_names[0] if active_names else None
-
-                if self.current_output_name:
-                    self._set_panel_on_output()
-            except Exception as e:
-                self.logger.error(f"Error during debounced monitor move: {e}")
-
-            return False
-
-        def _set_panel_on_output(self):
-            monitors = get_monitor_info()
-            monitor = get_target_monitor(self.config_handler.config_data, monitors)
-
-            if not monitor:
-                return
-
-            monitor_gdk_obj = monitor.get("monitor")
-            if not monitor_gdk_obj:
-                return
-
-            LayerShell.set_monitor(self.top_panel, monitor_gdk_obj)
-            LayerShell.set_monitor(self.bottom_panel, monitor_gdk_obj)
-
-            self.logger.info(f"Panel anchored to: {monitor_gdk_obj.get_connector()}")
+        def _move_to(self, monitor):
+            moved = False
+            for panel in (self.top_panel, self.bottom_panel):
+                if panel is None or self.layer_shell.get_monitor(panel) == monitor:
+                    continue
+                self.layer_shell.set_monitor(panel, monitor)
+                moved = True
+            if moved:
+                self.logger.info(f"Panel moved to {monitor.get_connector()}")
 
     return PanelOutputMoverPlugin

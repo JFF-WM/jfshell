@@ -897,8 +897,8 @@ msgid "On output connect"
 msgstr "Ao conectar um monitor"
 
 #: src/plugins/essential/on_output_connect.py
-msgid "Automatically moves the panel to a valid monitor when the current one is disabled."
-msgstr "Move o painel para um monitor válido automaticamente quando o atual é desativado."
+msgid "Moves the panel to another monitor when its own one is turned off, and back when that one is on again."
+msgstr "Move o painel para outro monitor quando o dele é desligado, e de volta quando ele é ligado de novo."
 
 #: src/plugins/essential/overview/overview.kdl
 msgid "Configuration for the Overview button."

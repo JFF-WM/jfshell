@@ -897,7 +897,7 @@ msgid "On output connect"
 msgstr ""
 
 #: src/plugins/essential/on_output_connect.py
-msgid "Automatically moves the panel to a valid monitor when the current one is disabled."
+msgid "Moves the panel to another monitor when its own one is turned off, and back when that one is on again."
 msgstr ""
 
 #: src/plugins/essential/overview/overview.kdl
