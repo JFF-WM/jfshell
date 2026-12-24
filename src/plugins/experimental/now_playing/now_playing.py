@@ -28,6 +28,7 @@ def get_plugin_class():
     gi.require_version("Gtk", "4.0")
     from gi.repository import Gtk
     from src.plugins.core._base import BasePlugin
+    from src.shared.cover_store import CoverStore
     from src.shared.dbus_helpers import DbusHelpers
     from dbus_fast.aio import MessageBus
     from dbus_fast import BusType
@@ -48,6 +49,7 @@ def get_plugin_class():
             Initializes state and starts the asynchronous DBus monitoring loop.
             """
             self.local_dbus = None
+            self.covers = CoverStore()
             self.main_button = None
             self.calendar = None
             self.page = None
@@ -148,6 +150,7 @@ def get_plugin_class():
                 if not status or status.lower() == "unknown":
                     continue
                 data["title"], data["status"] = title, status
+                data["art_url"] = self.covers.address(name, data.get("art_url") or "")
                 players[name] = data
             return players
 

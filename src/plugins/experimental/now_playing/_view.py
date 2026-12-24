@@ -21,6 +21,8 @@ from ._player_format import (
 
 COVER_PIXELS = 360
 COVERS_KEPT = 12
+LOAD_TRIES = 3
+RETRY_SECONDS = 2
 SEEK_DELAY_MS = 180
 # After a jump, the position the player reports is old for a moment.
 SEEK_HOLD_SECONDS = 2.0
@@ -54,16 +56,25 @@ class Covers:
         # address -> (texture, colour)
         self._known: Dict[str, tuple] = {}
 
-    def load(self, address: str, show: Callable[[Any, Any], None]) -> None:
+    def load(
+        self, address: str, show: Callable[[Any, Any], None], tries: int = LOAD_TRIES
+    ) -> None:
         """Calls ``show(texture, colour)`` once the picture is there."""
         if address in self._known:
             show(*self._known[address])
             return
 
+        def failed() -> None:
+            if tries > 1:
+                GLib.timeout_add_seconds(
+                    RETRY_SECONDS, lambda: self.load(address, show, tries - 1)
+                )
+
         def scaled(stream, result) -> None:
             try:
                 pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result)
             except GLib.Error:
+                failed()
                 return
             small = pixbuf.scale_simple(32, 32, GdkPixbuf.InterpType.BILINEAR)
             colour = cover_colour(
@@ -79,6 +90,7 @@ class Covers:
             try:
                 stream = file.read_finish(result)
             except GLib.Error:
+                failed()
                 return
             GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
                 stream, COVER_PIXELS, COVER_PIXELS, True, None, scaled

@@ -15,6 +15,8 @@ FADE_MS = 220
 # Below this height there is no room for two lines.
 TWO_LINES_HEIGHT = 40
 ART_SCALE = 2
+LOAD_TRIES = 3
+RETRY_SECONDS = 2
 
 
 class Tile(Gtk.Stack):
@@ -47,7 +49,7 @@ class Tile(Gtk.Stack):
             self.set_visible_child_name("icon")
             self._load(item.art)
 
-    def _load(self, address: str) -> None:
+    def _load(self, address: str, tries: int = LOAD_TRIES) -> None:
         if self._cancel is not None:
             self._cancel.cancel()
         self._cancel = None
@@ -56,10 +58,19 @@ class Tile(Gtk.Stack):
         cancel = self._cancel = Gio.Cancellable()
         side = self._size * ART_SCALE
 
+        def failed() -> None:
+            def again() -> None:
+                if self._cancel is cancel:
+                    self._load(address, tries - 1)
+
+            if tries > 1 and not cancel.is_cancelled():
+                GLib.timeout_add_seconds(RETRY_SECONDS, again)
+
         def scaled(_stream: Any, result: Any) -> None:
             try:
                 pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result)
             except GLib.Error:
+                failed()
                 return
             if address != self._address:
                 return
@@ -76,6 +87,7 @@ class Tile(Gtk.Stack):
             try:
                 stream = file.read_finish(result)
             except GLib.Error:
+                failed()
                 return
             GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
                 stream, side * 2, side * 2, True, cancel, scaled
