@@ -55,6 +55,15 @@ def set_done(text: str, line: int, done: bool) -> str:
     return "\n".join(lines)
 
 
+def tick(text: str, item: Item, done: bool) -> str:
+    """Like :func:`set_done`, for a text that may have changed meanwhile."""
+    same = [found for found in items(text) if found.text == item.text]
+    if not same:
+        return text
+    nearest = min(same, key=lambda found: abs(found.line - item.line))
+    return set_done(text, nearest.line, done)
+
+
 def tags(*texts: str) -> List[str]:
     """Every tag once, without the ``#``, in lower case."""
     return list(dict.fromkeys(t.lower() for text in texts for t in TAG.findall(text or "")))

@@ -210,3 +210,27 @@ def test_a_deleted_note_is_remembered(manager):
     assert uid == gone.uid and changed > gone.changed
     run(manager.add_note("b"))
     assert notes_of(manager)[0].changed > changed
+
+
+def test_the_last_change(manager):
+    assert run(manager.last_change()) == 0
+    first = run(manager.add_note("a"))
+    run(manager.add_note("b"))
+    run(manager.update(first, pinned=True))
+    note = run(manager.get_note(first))
+    assert note.pinned and run(manager.last_change()) == note.changed
+    assert run(manager.get_note(99)) is None
+
+
+def test_many_changes_of_a_text_at_once(manager):
+    note_id = run(manager.add_note("a", "x"))
+
+    async def write():
+        await asyncio.gather(
+            *(manager.rewrite(note_id, lambda t, n=n: f"{t}{n}", pinned=True) for n in range(9))
+        )
+
+    run(write())
+    (note,) = notes_of(manager)
+    assert sorted(note.description) == sorted("x012345678") and note.pinned
+    run(manager.rewrite(99, str.upper))

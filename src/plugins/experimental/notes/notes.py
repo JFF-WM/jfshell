@@ -91,6 +91,8 @@ def get_plugin_class():
             self._loading = self._load_again = False
             # Saves run one after the other, the last one wins
             self._saving, self._unsaved = False, []
+            # What the window stored last, by note
+            self._own_texts = {}
             self._reading = False
             self._app = ""
             self._last_app = ""
@@ -362,17 +364,11 @@ def get_plugin_class():
                     join_content(new_stamp(), "Tasks"), f"- [ ] {text}", **reminder
                 )
             else:
-                if note.next_reminder:
-                    reminder = {}
-                fields = {
-                    **reminder,
-                    "description": glance_model.add_item(note.description, text),
-                }
-                stored = self.manager.update(note.id, **fields)
-                # The next one starts from this text.
-                self.notes = [
-                    n._replace(**fields) if n.id == note.id else n for n in self.notes
-                ]
+                stored = self.manager.rewrite(
+                    note.id,
+                    lambda stored: glance_model.add_item(stored, text),
+                    **({} if note.next_reminder else reminder),
+                )
             self._then_refresh(stored)
 
         def _tell(self, text):
@@ -462,6 +458,17 @@ def get_plugin_class():
             async def store():
                 if note_id is None:
                     return await self.manager.add_note(content, text, images, **fields)
+                now = await self.manager.get_note(note_id)
+                known = [(content, text), self._own_texts.get(note_id)]
+                if old is not None:
+                    known.append((old.content, old.description))
+                if now is not None and (now.content, now.description) not in known:
+                    # Written on the phone meanwhile: both stay.
+                    stamp, theirs = split_content(now.content)
+                    await self.manager.add_note(
+                        join_content(stamp, f"{theirs} (phone)".strip()), now.description
+                    )
+                self._own_texts[note_id] = content, text
                 await self.manager.update(
                     note_id, content=content, description=text, images=images
                 )
@@ -504,7 +511,10 @@ def get_plugin_class():
                 return False
 
             self.run_in_async_task(
-                self.manager.update(note_id, description=text), on_finish=later
+                self.manager.rewrite(
+                    note_id, lambda stored: notes_text.tick(stored, item, done)
+                ),
+                on_finish=later,
             )
 
         def trash_notes(self, note_ids):
@@ -835,9 +845,10 @@ def get_plugin_class():
             due = await self.manager.get_due_reminders(now)
             for note in due:
                 await self.manager.update(note.id, **after_reminder(note, now))
-            return due
+            return due, await self.manager.last_change()
 
-        def _remind(self, due):
+        def _remind(self, found):
+            due, last_change = found
             for note in due:
                 self.alerts.send(
                     note.id,
@@ -846,7 +857,8 @@ def get_plugin_class():
                     [("done", "Done"), ("snooze", "In 10 minutes"), ("open", "Open")],
                     urgent=True,
                 )
-            if due:
+            if last_change != max((n.changed for n in self.notes + self.trash), default=0):
+                # Also what the phone changed
                 self.refresh_notes()
 
         def _on_alert(self, note_id, key):

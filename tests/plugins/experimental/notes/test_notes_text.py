@@ -22,6 +22,13 @@ def test_ticking():
     assert text.set_done(STORED, 99, True) == STORED
 
 
+def test_ticking_in_a_text_that_changed():
+    milk = text.items(STORED)[0]
+    moved = "- [ ] tea\n" + STORED
+    assert text.tick(moved, milk, True) == moved.replace("[ ] milk", "[x] milk")
+    assert text.tick("- [ ] tea", milk, True) == "- [ ] tea"
+
+
 def test_tags():
     assert text.tags("Buy #Casa", "#casa #a-b https://x.y/#top c#d #12") == ["casa", "a-b"]
     notes = [("#a", ""), ("", "#b #a"), ("#c", "")]

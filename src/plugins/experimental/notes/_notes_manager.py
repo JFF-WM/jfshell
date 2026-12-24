@@ -5,7 +5,7 @@ import json
 import os
 import time
 import uuid
-from typing import Dict, List, NamedTuple
+from typing import Callable, Dict, List, NamedTuple, Optional
 
 import aiosqlite
 
@@ -193,6 +193,14 @@ class NotesManager:
     async def get_trash(self) -> List[Note]:
         return await self._select("WHERE trashed > 0 ORDER BY trashed DESC, id DESC")
 
+    async def get_note(self, note_id: int) -> Optional[Note]:
+        return next(iter(await self._select("WHERE id = ?", (note_id,))), None)
+
+    async def last_change(self) -> int:
+        """The ``changed`` of the newest change, also one that the phone made."""
+        notes = await self._select("ORDER BY changed DESC LIMIT 1")
+        return notes[0].changed if notes else 0
+
     async def get_due_reminders(self, now: int) -> List[Note]:
         return await self._select(
             "WHERE trashed = 0 AND ((remind_remaining > 0 AND remind_at > 0 "
@@ -230,6 +238,28 @@ class NotesManager:
 
     async def update(self, note_id: int, **fields):
         """Stores the given fields of a note."""
+        await self.initialize_db()
+        async with aiosqlite.connect(self.db_path) as db:
+            await self._write(db, note_id, fields)
+            await db.commit()
+
+    async def rewrite(self, note_id: int, change: Callable[[str], str], **fields):
+        """Stores ``change(text)`` of the text as it is now, whoever wrote it last."""
+        await self.initialize_db()
+        async with aiosqlite.connect(self.db_path) as db:
+            # Nobody writes between the reading and the writing.
+            await db.execute("BEGIN IMMEDIATE")
+            cursor = await db.execute(
+                "SELECT description FROM notes WHERE id = ?", (note_id,)
+            )
+            row = await cursor.fetchone()
+            if row is not None:
+                text = change(row[0] or "")
+                await self._write(db, note_id, {**fields, "description": text})
+            await db.commit()
+
+    @staticmethod
+    async def _write(db, note_id: int, fields: dict):
         unknown = set(fields) - _FIELDS
         if unknown or not fields:
             raise ValueError(f"no such fields: {unknown or fields}")
@@ -251,13 +281,9 @@ class NotesManager:
         if _WRITTEN & set(fields):
             names += ["timestamp = CURRENT_TIMESTAMP", f"written = {_NEXT}"]
             values.append(now)
-        await self.initialize_db()
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute(
-                f"UPDATE notes SET {', '.join(names)} WHERE id = ?",
-                (*values, note_id),
-            )
-            await db.commit()
+        await db.execute(
+            f"UPDATE notes SET {', '.join(names)} WHERE id = ?", (*values, note_id)
+        )
 
     async def set_words(self, note_id: int, image: str, words: str):
         """Remembers what an image says; "" for an image without words."""
