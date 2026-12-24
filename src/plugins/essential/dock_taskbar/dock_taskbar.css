@@ -131,11 +131,12 @@
 popover.dock-preview > contents {
   padding: 9px;
   border-radius: 17px;
+  color: var(--main-text, #ffffff);
   background-image: none;
   background-color: rgba(14, 14, 16, 0.92);
   background-color: color-mix(
     in srgb,
-    color-mix(in srgb, var(--primary-bg, #141416) 65%, #070709 35%) 92%,
+    color-mix(in srgb, var(--primary-bg, #141416) 65%, var(--panel-shade, #070709) 35%) 92%,
     transparent
   );
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -146,65 +147,112 @@ popover.dock-preview > contents {
     0 2px 8px rgba(0, 0, 0, 0.42);
 }
 
+.dock-preview-frame {
+  border-radius: 12px;
+}
+
+.dock-preview-placeholder {
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 8%, transparent);
+}
+
 .dock-preview-card {
-  padding: 7px;
-  border-radius: 13px;
-  background-color: transparent;
-  border: 2px solid transparent;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
+  border-radius: 12px;
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  transition: outline-color 130ms ease;
 }
 
 .dock-preview-card:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  background-color: color-mix(
-    in srgb,
-    var(--main-text, #ffffff) 11%,
-    transparent
-  );
+  outline-color: color-mix(in srgb, var(--main-text, #ffffff) 45%, transparent);
 }
 
-.dock-preview-card.focused {
-  border-color: var(--theme-status-accent, #3584e4);
-  background-color: rgba(255, 255, 255, 0.09);
-  background-color: color-mix(
-    in srgb,
-    var(--main-text, #ffffff) 9%,
-    transparent
+.dock-preview-card.front {
+  outline-color: var(--theme-status-accent, #3584e4);
+}
+
+/* The name on the picture: opaque, a white page may be behind it. */
+.dock-preview-bar {
+  margin: 6px;
+  padding: 5px 9px 5px 6px;
+  border-radius: 9px;
+  background-color: var(--panel-shade, #07090a);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--primary-bg, #141416) 60%, transparent),
+    color-mix(in srgb, var(--primary-bg, #141416) 60%, transparent)
   );
 }
 
 .dock-preview-title {
-  font-size: 0.9em;
-  margin-bottom: 5px;
+  font-size: 0.92em;
+  color: var(--main-text, #ffffff);
 }
 
-.dock-preview-picture {
-  border-radius: 9px;
-}
-
-.dock-preview-placeholder {
-  border-radius: 9px;
-  background-color: rgba(255, 255, 255, 0.08);
-  background-color: color-mix(
-    in srgb,
-    var(--main-text, #ffffff) 9%,
-    transparent
-  );
-}
-
-.dock-preview-close {
-  min-width: 22px;
-  min-height: 22px;
+popover.dock-preview button.dock-preview-button {
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
   padding: 0;
+  border: none;
   border-radius: 50%;
-  background: transparent;
+  background-image: none;
+  background-color: transparent;
   box-shadow: none;
 }
 
-.dock-preview-close:hover {
+.dock-preview-button image {
+  -gtk-icon-size: 14px;
+  color: var(--main-text, #ffffff);
+}
+
+popover.dock-preview button.dock-preview-button.over {
+  margin: 6px;
+}
+
+popover.dock-preview button.dock-preview-close.over:not(:hover) {
+  background-color: #16161c;
+}
+
+.dock-preview-button.over image {
+  color: #ffffff;
+}
+
+popover.dock-preview button.dock-preview-close:hover {
   background-color: #e5484d;
+}
+
+popover.dock-preview button.dock-preview-audio {
+  background-color: #1f8f59;
+}
+
+popover.dock-preview button.dock-preview-audio:hover {
+  background-color: #27ab6b;
+}
+
+popover.dock-preview button.dock-preview-audio.muted {
+  background-color: #6d6c73;
+}
+
+.dock-preview-audio image,
+.dock-preview-close:hover image {
+  color: #ffffff;
+}
+
+.dock-preview-tab {
+  min-height: 26px;
+  padding: 5px 7px;
+  border-radius: 11px;
+}
+
+.dock-preview-tab.open {
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 15%, transparent);
+}
+
+.dock-preview-tab:not(.open) .dock-preview-title {
+  opacity: 0.7;
+}
+
+.dock-preview-tab.front {
+  box-shadow: inset 0 -2px 0 0 var(--theme-status-accent, #3584e4);
 }
 
 .dock-preview-badge {
@@ -212,7 +260,6 @@ popover.dock-preview > contents {
   border-radius: 999px;
   font-size: 0.78em;
   color: var(--theme-status-accent, #3584e4);
-  background-color: rgba(53, 132, 228, 0.18);
   background-color: color-mix(
     in srgb,
     var(--theme-status-accent, #3584e4) 18%,
@@ -220,25 +267,8 @@ popover.dock-preview > contents {
   );
 }
 
-.dock-preview-audio {
-  padding: 2px;
-  border-radius: 50%;
-  color: #ffffff;
-  background-color: #26a269;
-}
-
-.dock-preview-audio.muted {
-  color: rgba(255, 255, 255, 0.8);
-  background-color: #77767b;
-}
-
-.dock-preview-card.in-container .dock-preview-picture {
-  box-shadow: 0 0 0 1px
-    color-mix(in srgb, var(--theme-status-accent, #3584e4) 55%, transparent);
-}
-
 .dock-preview-box-header {
-  padding: 2px 8px 0;
+  padding: 1px 6px 0;
 }
 
 .dock-preview-box-name {

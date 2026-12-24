@@ -392,6 +392,50 @@ def box_is_tiled(views):
     return len(places) > 1
 
 
+def tile_places(views, room, gap=6):
+    """Where the windows of a tiled container go in a picture of it.
+
+    Returns ``(size, {window id: (x, y, width, height)})``, the size within
+    ``room``, or None when the windows are not side by side.
+    """
+    boxes = {}
+    for view in views:
+        geometry = view.get("geometry") or {}
+        box = tuple(geometry.get(k) or 0 for k in ("x", "y", "width", "height"))
+        if box[2] <= 0 or box[3] <= 0:
+            return None
+        boxes[view.get("id")] = box
+    if len(boxes) < 2:
+        return None
+    found = list(boxes.values())
+    for i, (ax, ay, aw, ah) in enumerate(found):
+        for bx, by, bw, bh in found[i + 1 :]:
+            over_x = min(ax + aw, bx + bw) - max(ax, bx)
+            over_y = min(ay + ah, by + bh) - max(ay, by)
+            if over_x > 8 and over_y > 8:
+                return None
+    left, top = min(b[0] for b in found), min(b[1] for b in found)
+    width = max(b[0] + b[2] for b in found) - left
+    height = max(b[1] + b[3] for b in found) - top
+    scale = min(room[0] / width, room[1] / height)
+
+    def edges(start, length, origin, whole):
+        first = round((start - origin) * scale)
+        last = round((start + length - origin) * scale)
+        # The gap between two tiles is the same everywhere; none at the rim.
+        first += gap // 2 if start - origin > 8 else -first
+        end = origin + whole
+        last = round(whole * scale) if end - start - length <= 8 else last - gap // 2
+        return first, max(1, last - first)
+
+    places = {}
+    for view_id, (x, y, w, h) in boxes.items():
+        px, pw = edges(x, w, left, width)
+        py, ph = edges(y, h, top, height)
+        places[view_id] = (px, py, pw, ph)
+    return (round(width * scale), round(height * scale)), places
+
+
 def container_choices(views, view):
     """Where ``view`` can go: ``(containers, windows)``.
 

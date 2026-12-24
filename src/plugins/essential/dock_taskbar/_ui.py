@@ -219,7 +219,9 @@ class DockTaskbarUI:
 }
 
 .dock-preview-card.frozen .dock-preview-picture,
-.dock-preview-card.frozen .dock-preview-placeholder {
+.dock-preview-card.frozen .dock-preview-placeholder,
+.dock-preview-frame.frozen .dock-preview-picture,
+.dock-preview-frame.frozen .dock-preview-placeholder {
   filter: grayscale(1);
 }
 """
