@@ -37,15 +37,23 @@ def get_plugin_class():
     from src.shared.layer_keyboard import take_keyboard
 
     from . import _notes_dates as dates
+    from . import _notes_glance_model as glance_model
     from . import _notes_text as notes_text
     from ._notes_alerts import NoteAlerts
     from ._notes_calendar import CalendarNotes
     from ._notes_capture import CaptureError, capture_area
     from ._notes_format import join_content, new_stamp, split_content
+    from ._notes_glance import GlanceView
     from ._notes_images import EXTENSIONS, ImageStore
     from ._notes_manager import NotesManager, after_reminder, done_early, later_than
     from ._notes_quick import QuickNote
-    from ._notes_window import NO_REMINDER, NotesWindow, image_size_ok, title_of
+    from ._notes_window import (
+        NO_REMINDER,
+        NotesWindow,
+        image_size_ok,
+        reminder_fields,
+        title_of,
+    )
 
     SNOOZE_SECONDS = 600
     # The panel has enough to do while it starts.
@@ -54,11 +62,12 @@ def get_plugin_class():
     SETTLE_SECONDS = 6
     COPIES_SHOWN = 8
     REFRESH_AFTER_TICK_MS = 1500
+    GLANCE_SIZE = 1160, 776
 
     class MenuNotes(BasePlugin):
         """
         Stores notes and opens their windows. What the windows show and change is
-        in ``_notes_window.py`` and ``_notes_quick.py``.
+        in ``_notes_window.py``, ``_notes_glance.py`` and ``_notes_quick.py``.
 
         Database work runs on the shared asyncio loop (another thread), so every
         widget is touched only from ``on_finish`` callbacks, which run in the GTK
@@ -77,6 +86,7 @@ def get_plugin_class():
             self.view = self.quick = None
             self.dialog = self.backdrop = None
             self.quick_window = self.quick_backdrop = None
+            self.glance = self.glance_window = self.glance_backdrop = None
             self._busy_elsewhere = False
             self._loading = self._load_again = False
             # Saves run one after the other, the last one wins
@@ -118,7 +128,14 @@ def get_plugin_class():
                 self._tick_source = None
             for name in ("show_searchbar", "notes", "note"):
                 self.obj.remove_action(name)
-            for name in ("dialog", "backdrop", "quick_window", "quick_backdrop"):
+            for name in (
+                "dialog",
+                "backdrop",
+                "quick_window",
+                "quick_backdrop",
+                "glance_window",
+                "glance_backdrop",
+            ):
                 window = getattr(self, name)
                 if window is not None:
                     window.destroy()
@@ -159,6 +176,10 @@ def get_plugin_class():
         def toggle_dialog(self, *_):
             if self.dialog is not None and self.dialog.get_visible():
                 self.close_dialog()
+            elif self.glance_window is not None and self.glance_window.get_visible():
+                self.close_glance()
+            elif self.setting("overview"):
+                self.open_glance()
             else:
                 self.open_dialog()
 
@@ -171,6 +192,7 @@ def get_plugin_class():
                 return
             self._app = self._app_in_use()
             self.close_quick()
+            self.close_glance()
             if self.dialog is None:
                 self.view = NotesWindow(self)
                 self.dialog, self.backdrop = self._layer_window(
@@ -193,12 +215,69 @@ def get_plugin_class():
                 self.backdrop.set_visible(False)
             return True
 
+        def open_glance(self):
+            """What comes next, a list and the last notes, as tiles."""
+            if self._busy_elsewhere:
+                return
+            self.close_quick()
+            self.close_dialog()
+            if self.glance_window is None:
+                self.glance = GlanceView(self)
+                self.glance_window, self.glance_backdrop = self._layer_window(
+                    "JFShell-Notes-Overview",
+                    self.glance,
+                    self.close_glance,
+                    self._on_glance_key,
+                    "notes-dim-backdrop",
+                    keep_keys=True,
+                )
+            areas = [m.get_geometry() for m in Gdk.Display.get_default().get_monitors()]
+            width, height = GLANCE_SIZE
+            self.glance.set_size_request(
+                min([width, *(int(area.width * 0.94) for area in areas)]),
+                min([height, *(int(area.height * 0.9) for area in areas)]),
+            )
+            self.glance.update(self.notes)
+            self.glance_backdrop.set_visible(True)
+            self.glance_window.present()
+            self.glance.start()
+            self.refresh_notes()
+
+        def close_glance(self, *_):
+            if self.glance_window is not None:
+                self.glance_window.set_visible(False)
+                self.glance_backdrop.set_visible(False)
+            return True
+
+        def _on_glance_key(self, _controller, key, _code, _state):
+            if key == Gdk.KEY_Escape:
+                self.close_glance()
+                return True
+            return False
+
+        def new_empty(self):
+            self.open_dialog()
+            if self.view is not None:
+                self.view.new_note()
+
+        def new_capture(self):
+            self.new_empty()
+            if self.view is not None:
+                self.capture()
+
+        def new_images(self):
+            self.new_empty()
+            if self.view is not None:
+                self.choose_images()
+
         def open_note(self, note_id):
             self.open_dialog()
             if self.view is not None:
                 self.view.open_note(note_id)
 
-        def _layer_window(self, name, child, close, on_key):
+        def _layer_window(
+            self, name, child, close, on_key, ground="notes-backdrop", keep_keys=False
+        ):
             """A window over the others that closes with a click beside it."""
             window = Gtk.Window(child=child)
             window.add_css_class("notes-window")
@@ -209,14 +288,17 @@ def get_plugin_class():
             shell.set_namespace(window, name)
             # Above the backdrop, however late that one is mapped again.
             shell.set_layer(window, shell.Layer.OVERLAY)
-            take_keyboard(shell, window)
+            if keep_keys:
+                shell.set_keyboard_mode(window, shell.KeyboardMode.EXCLUSIVE)
+            else:
+                take_keyboard(shell, window)
             window.connect("close-request", close)
             keys = Gtk.EventControllerKey()
             keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
             keys.connect("key-pressed", on_key)
             window.add_controller(keys)
             return window, create_backdrop(
-                shell, f"{name}-Backdrop", "notes-backdrop", close
+                shell, f"{name}-Backdrop", ground, close
             )
 
         def _on_key(self, _controller, key, _code, state):
@@ -243,8 +325,9 @@ def get_plugin_class():
                 return
             app = self._app_in_use()
             self.close_dialog()
+            self.close_glance()
             if self.quick_window is None:
-                self.quick = QuickNote(self._add_quick, self.close_quick)
+                self.quick = QuickNote(self.add_line, self.close_quick)
                 self.quick_window, self.quick_backdrop = self._layer_window(
                     "JFShell-Quick-Note", self.quick, self.close_quick, self._on_quick_key
                 )
@@ -264,10 +347,33 @@ def get_plugin_class():
                 return True
             return False
 
-        def _add_quick(self, title, fields):
+        def add_line(self, title, fields):
             self._then_refresh(
                 self.manager.add_note(join_content(new_stamp(), title), "", **fields)
             )
+
+        def add_task(self, text):
+            """An item at the end of the list of the overview, or of a new one."""
+            found = dates.find_date(text)
+            reminder = reminder_fields(found) if found and found.sure else {}
+            note = glance_model.main_list(self.notes)
+            if note is None:
+                stored = self.manager.add_note(
+                    join_content(new_stamp(), "Tasks"), f"- [ ] {text}", **reminder
+                )
+            else:
+                if note.next_reminder:
+                    reminder = {}
+                fields = {
+                    **reminder,
+                    "description": glance_model.add_item(note.description, text),
+                }
+                stored = self.manager.update(note.id, **fields)
+                # The next one starts from this text.
+                self.notes = [
+                    n._replace(**fields) if n.id == note.id else n for n in self.notes
+                ]
+            self._then_refresh(stored)
 
         def _tell(self, text):
             """In the window when it is open, else as a notification."""
@@ -312,6 +418,8 @@ def get_plugin_class():
             self.calendar.update(self.notes)
             if self.view is not None:
                 self.view.update(self.notes, self.trash)
+            if self.glance_window is not None and self.glance_window.get_visible():
+                self.glance.update(self.notes)
 
         async def _tidy(self):
             """Empties what was in the trash for long; returns the images in use."""

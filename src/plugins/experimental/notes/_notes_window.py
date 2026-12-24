@@ -262,6 +262,9 @@ class NotesWindow(Gtk.Box):
         top.append(
             make_button("", self.new_note, "plus", "New note (Ctrl+N)", "notes-go")
         )
+        top.append(
+            make_button("", self.actions.open_glance, "layout-dashboard", "Overview")
+        )
         side.append(top)
 
         self.filters = Gtk.Box(spacing=5)
@@ -867,6 +870,8 @@ class NotesWindow(Gtk.Box):
 
     def is_blank(self):
         text = self.editor.shown().strip()
+        # Boxes without words are no list yet.
+        text = text if notes_text.preview(self.editor.stored()) else ""
         only_tag = self.kind.startswith("#") and text == self.kind
         return not self.title.get_text().strip() and not self.images and (
             not text or (self.draft and only_tag)

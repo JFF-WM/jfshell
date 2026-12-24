@@ -3,6 +3,11 @@
 "org.jfshell.plugin.notes" {
     description "Notes with checklists, tags and images, reminders that understand dates, and a bar to write one line down."
     settings {
+        overview {
+            type "bool"
+            default true
+            hint "The notes button opens the overview: what comes next, a list to tick and the last notes as tiles. Off, it opens the list of notes."
+        }
         dialog_width {
             type "int"
             default 980

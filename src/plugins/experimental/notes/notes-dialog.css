@@ -301,3 +301,330 @@ window.notes-backdrop {
   color: var(--theme-status-accent, #3584e4);
   font-weight: 600;
 }
+
+/* ---- The overview ------------------------------------------------------- */
+
+window.notes-dim-backdrop {
+  background: rgba(5, 7, 12, 0.5);
+}
+
+.glance-day {
+  color: #ffffff;
+  font-size: 1.7em;
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+.notes-glance button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background-image: none;
+  box-shadow: none;
+}
+
+.notes-glance button.glance-button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background-color: var(--primary-bg, #1c1c23);
+  font-weight: 600;
+}
+
+.notes-glance button.glance-button.icon {
+  padding: 0;
+}
+
+.glance-tile,
+.notes-glance button.glance-tile {
+  padding: 20px 22px;
+  border-radius: 28px;
+  font-weight: normal;
+  transition: filter 140ms ease;
+}
+
+.notes-glance button.glance-tile:hover {
+  filter: brightness(1.09);
+}
+
+.notes-glance button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.glance-plain,
+.notes-glance button.glance-plain {
+  background-color: var(--primary-bg, #1c1c23);
+}
+
+.glance-empty {
+  background-color: alpha(var(--primary-bg, #1c1c23), 0.45);
+}
+
+.glance-title {
+  font-size: 1.12em;
+  font-weight: 600;
+}
+
+.glance-larger {
+  font-size: 1.4em;
+}
+
+.glance-reading {
+  font-size: 1.1em;
+  opacity: 0.86;
+}
+
+.glance-strong {
+  font-weight: 700;
+}
+
+.glance-soft {
+  opacity: 0.76;
+}
+
+.glance-big {
+  font-size: 2.2em;
+  font-weight: 700;
+}
+
+.glance-number {
+  font-size: 3.3em;
+  font-weight: 700;
+}
+
+.glance-next,
+.notes-glance button.glance-next {
+  background-color: #fac24d;
+}
+
+.glance-next label,
+.glance-next-buttons label {
+  color: #241800;
+}
+
+.glance-next .glance-count {
+  font-size: 5.2em;
+  font-weight: 700;
+  letter-spacing: -3px;
+  margin-bottom: -12px;
+}
+
+.glance-next .glance-count.glance-count-small {
+  font-size: 3em;
+  letter-spacing: -1px;
+  margin-bottom: -4px;
+}
+
+.glance-next-buttons {
+  margin: 15px 16px;
+}
+
+.notes-glance button.glance-ink {
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 17px;
+  background-color: rgba(36, 24, 0, 0.13);
+  font-weight: 600;
+}
+
+.notes-glance button.glance-ink:hover {
+  background-color: rgba(36, 24, 0, 0.24);
+}
+
+.notes-glance button.glance-raised {
+  background-color: #3a2f63;
+}
+
+.glance-raised label {
+  color: #ece6ff;
+}
+
+.notes-glance button.glance-progress {
+  background-color: #17405a;
+}
+
+.glance-progress label {
+  color: #e0f3ff;
+}
+
+.glance-ring {
+  color: #6fc7f2;
+}
+
+.notes-glance button.glance-later {
+  background-color: #1f4a33;
+}
+
+.glance-later label {
+  color: #eafbef;
+}
+
+.glance-later image {
+  color: #73d98c;
+}
+
+.notes-glance button.glance-picture {
+  padding: 0;
+  background-color: #2857bd;
+}
+
+.notes-glance button.glance-blue {
+  background-color: #2857bd;
+}
+
+.glance-blue label {
+  color: #ffffff;
+}
+
+.glance-chip {
+  margin: 12px;
+  padding: 7px 14px;
+  border-radius: 15px;
+  background-color: #0b1020;
+  color: #f2f2f7;
+  font-weight: 600;
+}
+
+.glance-add {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #6b9bf5) 64%,
+    #ffffff
+  );
+}
+
+.glance-add label,
+.glance-add image,
+.glance-add entry,
+.glance-add entry text {
+  color: #0b1020;
+}
+
+.notes-glance entry.glance-entry {
+  min-height: 0;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 2em;
+  font-weight: 700;
+  caret-color: #0b1020;
+}
+
+.glance-entry placeholder {
+  color: #0b1020;
+  opacity: 0.82;
+}
+
+.notes-glance button.glance-round {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background-color: rgba(255, 255, 255, 0.34);
+  font-weight: 600;
+}
+
+.notes-glance button.glance-round:hover {
+  background-color: rgba(255, 255, 255, 0.55);
+}
+
+.glance-add button.glance-ink {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  background-color: #0b1020;
+}
+
+.glance-add button.glance-ink:hover {
+  background-color: #1d2740;
+}
+
+.glance-add button.glance-ink label,
+.glance-add button.glance-ink image {
+  color: #ffffff;
+}
+
+.notes-glance entry.glance-task {
+  min-height: 42px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 21px;
+  background-color: alpha(var(--main-text, #a3a3b2), 0.13);
+  box-shadow: none;
+  outline: none;
+}
+
+.notes-glance button.glance-plus {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 21px;
+  background-color: color-mix(in srgb, var(--theme-status-accent, #6b9bf5) 64%, #ffffff);
+}
+
+.glance-plus image {
+  color: #0b1020;
+}
+
+.notes-glance button.glance-open {
+  padding: 0;
+  margin-bottom: 8px;
+  background-color: transparent;
+}
+
+.notes-glance button.glance-link {
+  padding: 7px 12px;
+  margin-left: -12px;
+  border-radius: 14px;
+  background-color: transparent;
+  font-weight: 600;
+}
+
+.notes-glance button.glance-link:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+.notes-glance checkbutton {
+  padding: 5px 0;
+}
+
+.notes-glance checkbutton check {
+  min-width: 19px;
+  min-height: 19px;
+  margin-right: 11px;
+  border-radius: 7px;
+  border: 2px solid alpha(var(--main-text, #a3a3b2), 0.55);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: transparent;
+}
+
+.notes-glance checkbutton check:checked {
+  border-color: color-mix(in srgb, var(--theme-status-accent, #6b9bf5) 64%, #ffffff);
+  background-color: color-mix(in srgb, var(--theme-status-accent, #6b9bf5) 64%, #ffffff);
+  color: #0b1020;
+}
+
+.glance-bar {
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.18);
+}
+
+.glance-bar.on {
+  background-color: var(--theme-status-accent, #6b9bf5);
+}
+
+.notes-glance button.glance-bar-button {
+  padding: 4px 0;
+  font-weight: normal;
+  border-radius: 14px;
+  background-color: transparent;
+}
+
+.notes-glance button.glance-bar-button:hover {
+  background-color: alpha(currentColor, 0.08);
+}
