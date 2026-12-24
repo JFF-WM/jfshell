@@ -760,6 +760,10 @@ def get_plugin_class():
                 return window
             return None
 
+        @property
+        def more_terminals(self):
+            return self.setting(["client", "terminals"])
+
         def can_paste(self):
             return bool(
                 self.target and self.setting(["client", "paste_directly"])
@@ -811,6 +815,13 @@ def get_plugin_class():
                     ]
                 )
             clipboard.set_content(provider)
+
+        def copy_unfocused(self, clip):
+            """Copies an entry while an app has the keyboard. False when it can't."""
+            if shutil.which("wl-copy") is None:
+                return False
+            self._put(clip, unfocused=True)
+            return True
 
         def _wl_copy(self, kind, data):
             """False when wl-copy is missing or fails."""
@@ -875,8 +886,8 @@ def get_plugin_class():
             GLib.timeout_add(LOOK_MS, look)
 
         def _press(self, target, contents, tab):
-            more = self.setting(["client", "terminals"])
-            self.ipc.type_key(clips.paste_key(target.get("app_id") or "", more))
+            app = target.get("app_id") or ""
+            self.ipc.type_key(clips.paste_key(app, self.more_terminals))
             rest = contents[1:]
             if not rest:
                 return

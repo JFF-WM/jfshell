@@ -1,0 +1,31 @@
+// Settings of clipboard_cycle: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.clipboard_cycle {
+    settings {
+        shortcut {
+            type "string"
+            default "Ctrl+Alt+V"
+            hint "Pastes the newest entry, and each time after that the one before it in its place. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
+        }
+        shortcut_back {
+            type "string"
+            default ""
+            hint "The same in the other direction, like Ctrl+Alt+Shift+V. Empty: none."
+        }
+        entries {
+            type "int"
+            default 5
+            hint "How many of the newest entries the shortcut goes through, 2 to 20."
+        }
+        seconds {
+            type "int"
+            default 2
+            hint "The entry stays when the shortcut is not used again for so many seconds, 1 to 10."
+        }
+        pictures {
+            type "bool"
+            default false
+            hint "Go through copied pictures too, not only text."
+        }
+    }
+}

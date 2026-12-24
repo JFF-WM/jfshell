@@ -645,6 +645,14 @@ class IPC:
         """Press and release a key (``ctrl+v``) in the window with the keyboard."""
         return bool(jff_msg(f"type-key {key}").get("ok"))
 
+    def type_key_only(self, key: str, times: int = 1) -> str:
+        """``type_key``, several times and without the modifiers the user holds. Why not, or ""."""
+        try:
+            reply = jff_msg(f"type-key-only {key} {int(times)}")
+        except Exception as e:
+            return str(e)
+        return "" if reply.get("ok") else str(reply.get("error") or "jff refused the key")
+
     @handle_ipc_error
     def get_output(self, output_id):
         for o in self.list_outputs() or []:

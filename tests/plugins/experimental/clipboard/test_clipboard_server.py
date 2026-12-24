@@ -157,3 +157,20 @@ def test_languages_for_pictures():
     assert picture_words.languages("", installed, "pt_BR") == "por+eng"
     assert picture_words.languages("", ["eng"], "pt_BR") == "eng"
     assert picture_words.languages("deu+por", installed, "pt_BR") == "por"
+
+
+def test_a_cycle_does_not_change_the_order(server, monkeypatch):
+    recorded = []
+    server._in_cycle = []
+    monkeypatch.setattr(
+        type(server),
+        "run_in_async_task",
+        lambda _self, task: (recorded.append(task), task.close()),
+    )
+    server.hold_order(["one", "two"])
+    server._record("two\n", "")
+    assert recorded == []
+    server._record("something new", "")
+    server.hold_order([])
+    server._record("two", "")
+    assert len(recorded) == 2

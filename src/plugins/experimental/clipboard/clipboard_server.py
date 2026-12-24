@@ -73,6 +73,8 @@ def get_plugin_class():
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
             self._self_copy = None
+            # Entries a shortcut goes through, which keep their place meanwhile
+            self._in_cycle = []
             # While on, nothing that is copied is recorded.
             self.private = False
             # Called in the loop's thread after the history changed
@@ -151,7 +153,26 @@ def get_plugin_class():
                 self.run_in_async_task(self.touch_item(marked))
             return same
 
+        def hold_order(self, contents):
+            """Copying one of ``contents`` changes nothing until this is called again."""
+            self._in_cycle = [content.strip() for content in contents]
+
+        def _is_in_cycle(self, content):
+            if not self._in_cycle:
+                return False
+            if content.strip() in self._in_cycle:
+                return True
+            # A picture or a file comes back in another form
+            paths = file_paths(content)
+            if not paths or not any(file_paths(held) for held in self._in_cycle):
+                return False
+            if self._is_ours(paths[0]):
+                self._cleanup_files(content, None)
+            return True
+
         def _record(self, content, app):
+            if self._is_in_cycle(content):
+                return
             if content.strip() and not self._is_self_copy(content):
                 self.run_in_async_task(self.add_item(content.strip(), app))
 

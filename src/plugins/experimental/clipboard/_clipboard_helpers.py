@@ -317,9 +317,11 @@ _TERMINALS = re.compile(
 )
 
 
+def is_terminal(app_id: str, more_terminals: str = "") -> bool:
+    own = more_terminals.lower().replace(",", " ").split()
+    return bool(_TERMINALS.search(app_id)) or app_id.lower() in own
+
+
 def paste_key(app_id: str, more_terminals: str = "") -> str:
     """The keys that paste in an app: terminals keep Ctrl+V for themselves."""
-    own = more_terminals.lower().replace(",", " ").split()
-    if _TERMINALS.search(app_id) or app_id.lower() in own:
-        return "ctrl+shift+v"
-    return "ctrl+v"
+    return "ctrl+shift+v" if is_terminal(app_id, more_terminals) else "ctrl+v"

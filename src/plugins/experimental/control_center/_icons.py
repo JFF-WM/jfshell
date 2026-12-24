@@ -16,6 +16,7 @@ _CATEGORIES = {
     "bluetooth": "bluetooth",
     "calendar": "calendar",
     "clipboard": "clipboard",
+    "clipboard_cycle": "repeat",
     "clipboard_server": "clipboard-data",
     "clock": "clock",
     "css_generator": "brush",
