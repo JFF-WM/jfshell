@@ -52,6 +52,9 @@ def get_plugin_class():
     from ._notes_images import EXTENSIONS, ImageStore
     from ._notes_manager import NotesManager, after_reminder, done_early, later_than
     from ._notes_quick import QuickNote
+    from ._notes_videos import EXTENSIONS as VIDEO_EXTENSIONS
+    from ._notes_videos import VideoPictures, is_video
+    from src.plugins.extra.screen_recorder._stage import time_text
     from ._notes_window import (
         NO_REMINDER,
         NotesWindow,
@@ -86,6 +89,13 @@ def get_plugin_class():
             path = str(self.path_handler.get_data_path("db/notes/notes.db"))
             self.manager = NotesManager(path)
             self.images = ImageStore(os.path.join(os.path.dirname(path), "images"))
+            self.video_pictures = VideoPictures(
+                self.path_handler.get_cache_path("notes"),
+                self.images.path,
+                self.run_in_thread,
+                self.schedule_in_gtk_thread,
+                self._video_read,
+            )
             self.alerts = NoteAlerts(self._on_alert, self.logger)
             self.notes, self.trash = [], []
             self.view = self.quick = None
@@ -273,6 +283,11 @@ def get_plugin_class():
             if self.view is not None:
                 self.choose_images()
 
+        def new_recording(self):
+            self.new_empty()
+            if self.view is not None:
+                self.record()
+
         def open_note(self, note_id):
             self.open_dialog()
             if self.view is not None:
@@ -423,7 +438,7 @@ def get_plugin_class():
             try:
                 before = int(time.time()) - self.trash_days() * 86400
                 await self.manager.delete_trashed(before)
-                return await self.manager.image_names()
+                return await self.manager.file_names()
             except Exception as e:
                 self.logger.error(f"Notes: could not tidy up: {e}")
                 return None
@@ -444,21 +459,41 @@ def get_plugin_class():
         def image_path(self, name):
             return self.images.path(name)
 
-        def save_note(self, note_id, title, text, images, fields):
+        def picture_path(self, name):
+            """What to show of an image or a video, "" while there is nothing."""
+            if is_video(name):
+                return self.video_pictures.get(name).picture or ""
+            return self.images.path(name)
+
+        def video_length(self, name):
+            seconds = self.video_pictures.get(name).seconds
+            return "" if seconds is None else time_text(seconds)
+
+        def _video_read(self):
+            if self.view is not None:
+                self.view.pictures_changed()
+            if self.glance_window is not None and self.glance_window.get_visible():
+                self.glance.update(self.notes)
+
+        def save_note(self, note_id, title, text, files, fields):
             """Stores what was written; ``note_id`` None makes a new note."""
             if self._saving:
                 # A draft that is being stored has no number yet.
                 waiting = [s for s in self._unsaved if s[0] != note_id]
-                self._unsaved = [*waiting, (note_id, title, text, images, fields)]
+                self._unsaved = [*waiting, (note_id, title, text, files, fields)]
                 return
             self._saving = True
             old = next((n for n in self.notes if n.id == note_id), None)
             stamp = split_content(old.content)[0] if old else new_stamp()
             content = join_content(stamp, title) or " "
+            images = [name for name in files if not is_video(name)]
+            videos = [name for name in files if is_video(name)]
 
             async def store():
                 if note_id is None:
-                    return await self.manager.add_note(content, text, images, **fields)
+                    return await self.manager.add_note(
+                        content, text, images, videos=videos, **fields
+                    )
                 now = await self.manager.get_note(note_id)
                 known = [(content, text), self._own_texts.get(note_id)]
                 if old is not None:
@@ -474,7 +509,11 @@ def get_plugin_class():
                     )
                 self._own_texts[note_id] = content, text
                 await self.manager.update(
-                    note_id, content=content, description=text, images=images
+                    note_id,
+                    content=content,
+                    description=text,
+                    images=images,
+                    videos=videos,
                 )
                 return note_id
 
@@ -533,14 +572,18 @@ def get_plugin_class():
 
         def empty_trash(self):
             self._then_refresh(
-                self.manager.delete_trashed(int(time.time())), self.images.remove
+                self.manager.delete_trashed(int(time.time())), self._remove_files
             )
+
+        def _remove_files(self, names):
+            self.images.remove(names)
+            self.video_pictures.remove(filter(is_video, names))
 
         def copy_text(self, text):
             Gdk.Display.get_default().get_clipboard().set(text)
 
         def open_file(self, path):
-            # The window would cover the image viewer.
+            # The window would cover the viewer or the player.
             self.close_dialog()
             try:
                 uri = Gio.File.new_for_path(path).get_uri()
@@ -551,7 +594,11 @@ def get_plugin_class():
         # Images
 
         def add_image_file(self, path):
-            """Copies an image into the note on the page. False: it is none."""
+            """Copies an image or a video into the note on the page. False: it is
+            neither."""
+            if path and is_video(path) and os.path.isfile(path):
+                self._keep_videos([path], self.view.page)
+                return True
             if not path or not path.lower().endswith(EXTENSIONS):
                 return False
             if not image_size_ok(path):
@@ -566,7 +613,7 @@ def get_plugin_class():
         def add_files(self, files):
             added = [self.add_image_file(file.get_path()) for file in files]
             if not all(added):
-                self.view.say(tr("Only images can be added"))
+                self.view.say(tr("Only images and videos can be added"))
             return any(added)
 
         def _add_png(self, data):
@@ -589,12 +636,12 @@ def get_plugin_class():
 
         def choose_images(self):
             images = Gtk.FileFilter()
-            images.set_name(tr("Images"))
-            for extension in EXTENSIONS:
+            images.set_name(tr("Images and videos"))
+            for extension in EXTENSIONS + VIDEO_EXTENSIONS:
                 images.add_suffix(extension[1:])
             filters = Gio.ListStore.new(Gtk.FileFilter)
             filters.append(images)
-            chooser = Gtk.FileDialog(title=tr("Add images"), filters=filters)
+            chooser = Gtk.FileDialog(title=tr("Add images or videos"), filters=filters)
             self._step_aside()
 
             def chosen(dialog, result):
@@ -642,6 +689,79 @@ def get_plugin_class():
                     self.view.say(error)
 
             self.run_in_thread(work)
+
+        # Videos
+
+        def record(self):
+            """Records the screen into the note on the page. The windows can be
+            used meanwhile, the video still goes to this note."""
+            recorder = self.plugins.get("screen_recorder")
+            if recorder is None:
+                self.view.say(tr("Turn on the Screen Recorder plugin first"))
+                return
+            page = self.view.page
+
+            def recorded(files):
+                if files:
+                    self._keep_videos(files, page, move=True)
+                elif self.view is not None and self.view.page is page:
+                    self.open_dialog()
+
+            problem = recorder.record_for(recorded)
+            if problem:
+                self.view.say(problem)
+                return
+            self.close_dialog()
+
+        def _keep_videos(self, paths, page, move=False):
+            """Puts videos in the note of ``page``. They can be big, so another
+            thread copies them."""
+
+            def work():
+                names = []
+                for path in paths:
+                    try:
+                        names.append(self.images.add(path, move))
+                    except (OSError, ValueError) as e:
+                        self.logger.error(f"Notes: could not attach {path}: {e}")
+                self.schedule_in_gtk_thread(done, names)
+
+            def done(names):
+                if len(names) < len(paths):
+                    self._tell(tr("Could not save the video"))
+                if names:
+                    self._attach(names, page, show=move)
+
+            self.run_in_thread(work)
+
+        def _attach(self, names, page, show):
+            """``show`` opens the note, unless another one is being used."""
+            view = self.view
+            if view is not None and view.page is page:
+                for name in names:
+                    view.add_image(name)
+                if show:
+                    self.open_dialog()
+                return
+
+            async def store():
+                note_id = page.note_id
+                if note_id is None or not await self.manager.add_videos(note_id, names):
+                    note_id = await self.manager.add_note(
+                        join_content(new_stamp(), "") or " ", videos=names
+                    )
+                return note_id, await self._load()
+
+            def stored(result):
+                note_id, found = result
+                if found is not None:
+                    self.notes, self.trash = found
+                if show and not (self.dialog is not None and self.dialog.get_visible()):
+                    self.open_note(note_id)
+                else:
+                    self.refresh_notes()
+
+            self.run_in_async_task(store(), on_finish=stored)
 
         def paste_image(self):
             """Ctrl+V with an image or image files; False leaves it to the text."""

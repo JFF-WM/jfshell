@@ -1,8 +1,11 @@
-"""Image files attached to notes, kept in one directory next to the database."""
+"""Image and video files attached to notes, kept in one directory next to the
+database."""
 
 import os
 import shutil
 import uuid
+
+from ._notes_videos import EXTENSIONS as VIDEO_EXTENSIONS
 
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg")
 
@@ -18,13 +21,17 @@ class ImageStore:
         os.makedirs(self.directory, exist_ok=True)
         return f"{uuid.uuid4().hex}{extension.lower()}"
 
-    def add(self, source: str) -> str:
-        """Copy ``source`` into the store and return its new name."""
+    def add(self, source: str, move: bool = False) -> str:
+        """Copy (or move) ``source`` into the store and return its new name."""
         extension = os.path.splitext(source)[1].lower()
-        if extension not in EXTENSIONS:
-            raise ValueError(f"unsupported image type: {extension or source}")
+        if extension not in EXTENSIONS + VIDEO_EXTENSIONS:
+            raise ValueError(f"unsupported file type: {extension or source}")
         name = self.new_name(extension)
-        shutil.copyfile(source, self.path(name))
+        try:
+            (shutil.move if move else shutil.copyfile)(source, self.path(name))
+        except OSError:
+            self.remove([name])  # half a file, when the disk is full
+            raise
         return name
 
     def remove(self, names):

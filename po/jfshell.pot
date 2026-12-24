@@ -778,6 +778,7 @@ msgid "Phone on screen"
 msgstr ""
 
 #: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/notes/_notes_window.py
 #: src/plugins/experimental/now_playing/_view.py
 msgid "Play"
 msgstr ""
@@ -2172,7 +2173,6 @@ msgid "File"
 msgstr ""
 
 #: src/plugins/experimental/clipboard/_clipboard_helpers.py
-#: src/plugins/experimental/notes/_notes_window.py
 #: src/plugins/experimental/notes/notes.py
 msgid "Image"
 msgstr ""
@@ -2350,6 +2350,7 @@ msgid "Could not open it: {message}"
 msgstr ""
 
 #: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
 msgid "Files"
 msgstr ""
 
@@ -2369,7 +2370,6 @@ msgid "Give it a name"
 msgstr ""
 
 #: src/plugins/experimental/clipboard/clipboard_client.py
-#: src/plugins/experimental/notes/notes.py
 msgid "Images"
 msgstr ""
 
@@ -4699,6 +4699,12 @@ msgid "Add a task"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/experimental/notes/notes.py
+msgid "Add images or videos"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
 msgid "Add note"
 msgstr ""
 
@@ -4751,7 +4757,9 @@ msgid "Open the note"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_glance.py
-msgid "Picture"
+#: src/plugins/extra/screen_recorder/_stage.py
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Record the screen"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_glance.py
@@ -4830,10 +4838,6 @@ msgstr ""
 
 #: src/plugins/experimental/notes/_notes_window.py
 msgid "Add an area of the screen"
-msgstr ""
-
-#: src/plugins/experimental/notes/_notes_window.py
-msgid "Add image files"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_window.py
@@ -4945,6 +4949,14 @@ msgid "Open the app first, then choose it here"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_window.py
+msgid "Record"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Record the screen into this note"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
 msgid "Remind"
 msgstr ""
 
@@ -4959,6 +4971,10 @@ msgstr ""
 
 #: src/plugins/experimental/notes/_notes_window.py
 msgid "Remove the reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Remove the video"
 msgstr ""
 
 #: src/plugins/experimental/notes/_notes_window.py
@@ -5113,16 +5129,20 @@ msgid "Trash days"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
-msgid "Add images"
+msgid "Could not save the image"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
-msgid "Could not save the image"
+msgid "Could not save the video"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
 #, python-brace-format
 msgid "Image: {words}"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Images and videos"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
@@ -5134,7 +5154,7 @@ msgid "Moved to the trash"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
-msgid "Only images can be added"
+msgid "Only images and videos can be added"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
@@ -5148,6 +5168,10 @@ msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
 msgid "The screenshot did not work"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Turn on the Screen Recorder plugin first"
 msgstr ""
 
 #: src/plugins/experimental/notes/notes.py
@@ -6737,11 +6761,6 @@ msgid "Record both monitors"
 msgstr ""
 
 #: src/plugins/extra/screen_recorder/_stage.py
-#: src/plugins/extra/screen_recorder/screen_recorder.py
-msgid "Record the screen"
-msgstr ""
-
-#: src/plugins/extra/screen_recorder/_stage.py
 #, python-brace-format
 msgid "Record {output}"
 msgstr ""
@@ -6973,6 +6992,14 @@ msgstr ""
 
 #: src/plugins/extra/screen_recorder/screen_recorder.py
 msgid "Systray button that records the whole desktop, one monitor, one window or a region selected with slurp to a video file on the GPU. The plugin build step for its jff-desktop-encode helper runs automatically."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "The screen recorder is busy"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "The screen recorder is not ready yet"
 msgstr ""
 
 #: src/plugins/extra/screen_recorder/screen_recorder.py

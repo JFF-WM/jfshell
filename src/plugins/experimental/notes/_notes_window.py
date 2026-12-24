@@ -11,6 +11,7 @@ from src.shared.i18n import tr
 from . import _notes_dates as dates
 from . import _notes_text as notes_text
 from ._notes_editor import NoteEditor
+from ._notes_videos import is_video
 from ._notes_format import (
     format_age,
     format_created,
@@ -83,6 +84,16 @@ def set_class(widget, name, on):
     (widget.add_css_class if on else widget.remove_css_class)(name)
 
 
+def play_mark(size=18):
+    """The round mark in the middle of a video's picture."""
+    mark = tabler("player-play", size)
+    mark.add_css_class("notes-play")
+    mark.set_halign(Gtk.Align.CENTER)
+    mark.set_valign(Gtk.Align.CENTER)
+    mark.set_can_target(False)
+    return mark
+
+
 def clear(box):
     while child := box.get_first_child():
         box.remove(child)
@@ -95,6 +106,13 @@ def popup(parent, content):
     popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
     popover.popup()
     return popover
+
+
+class Page:
+    """The note that is written on. A draft has no number until it is stored."""
+
+    def __init__(self, note_id=None):
+        self.note_id = note_id
 
 
 def title_of(note):
@@ -230,7 +248,9 @@ class NotesWindow(Gtk.Box):
         self.draft = False
         # Fields of a draft that were chosen before it was stored
         self.draft_fields = {}
+        # Images and videos, by their names
         self.images = []
+        self.page = self._stored_page = Page()
         self._dirty = False
         self._save_source = None
         self._message_source = None
@@ -390,7 +410,16 @@ class NotesWindow(Gtk.Box):
                 tr("Add an area of the screen"),
             ),
             make_button(
-                tr("Image"), self.actions.choose_images, "photo", tr("Add image files")
+                tr("Record"),
+                self.actions.record,
+                "video",
+                tr("Record the screen into this note"),
+            ),
+            make_button(
+                tr("Files"),
+                self.actions.choose_images,
+                "photo",
+                tr("Add images or videos"),
             ),
         ):
             tools.append(button)
@@ -666,8 +695,8 @@ class NotesWindow(Gtk.Box):
         row.group = self._group(note, target)[1]
         row.add_css_class("notes-row")
         box = Gtk.Box(spacing=10)
-        if note.images:
-            texture = load_texture(self.actions.image_path(note.images[0]), 72, 72)
+        if note.files:
+            texture = load_texture(self.actions.picture_path(note.files[0]), 72, 72)
             if texture is not None:
                 picture = Gtk.Picture(
                     paintable=texture, content_fit=Gtk.ContentFit.COVER, can_shrink=True
@@ -834,13 +863,14 @@ class NotesWindow(Gtk.Box):
         self.title.set_text(title)
         self.editor.load(note.description)
         self._filling = False
-        self.images = list(note.images)
+        self.images = list(note.files)
         self._start_page(f"{title}\n{self.editor.shown()}")
         self._show_facts(note)
         self.pages.set_visible_child_name("note")
 
     def _start_page(self, text):
         self._dirty = False
+        self.page = Page(None if self.draft else self.note_id)
         self._from_text = None
         self._suggested = None
         found = dates.find_date(text) if text.strip() else None
@@ -852,8 +882,8 @@ class NotesWindow(Gtk.Box):
 
     def _refresh_page(self, note):
         """The parts of the page that change without the user writing."""
-        if tuple(self.images) != note.images:
-            self.images = list(note.images)
+        if tuple(self.images) != note.files:
+            self.images = list(note.files)
             self._draw_images()
         if self.editor.stored().rstrip() != note.description.rstrip():
             # Done on a notification ticks an item
@@ -937,6 +967,8 @@ class NotesWindow(Gtk.Box):
         if not self._dirty or (self.draft and self.is_blank()):
             return
         self._dirty = False
+        if self.draft:
+            self._stored_page = self.page
         self.actions.save_note(
             None if self.draft else self.note_id,
             self.title.get_text().strip(),
@@ -947,6 +979,8 @@ class NotesWindow(Gtk.Box):
 
     def on_saved(self, note_id, was_draft):
         """The plugin has stored it."""
+        if was_draft:
+            self._stored_page.note_id = note_id
         if was_draft and self.draft:
             self.draft, self.note_id, self.draft_fields = False, note_id, {}
         if note_id == self.note_id and not self._dirty:
@@ -1127,19 +1161,26 @@ class NotesWindow(Gtk.Box):
     def _draw_images(self):
         clear(self.image_strip)
         for name in self.images:
-            path = self.actions.image_path(name)
-            texture = load_texture(path, *THUMB)
+            video = is_video(name)
+            texture = load_texture(self.actions.picture_path(name), *THUMB)
             if texture is not None:
                 picture = Gtk.Picture(paintable=texture, can_shrink=False)
             else:
-                picture = tabler("photo", 34)
+                picture = tabler("video" if video else "photo", 34)
                 picture.set_size_request(*THUMB)
-            thumb = Gtk.Button(child=picture, sensitive=texture is not None)
+            if video:
+                picture = self._with_length(picture, name)
+            thumb = Gtk.Button(child=picture, sensitive=video or texture is not None)
             thumb.add_css_class("notes-thumb")
-            thumb.set_tooltip_text(tr("View"))
-            thumb.connect("clicked", lambda _, p=path: self._view(p))
+            thumb.set_tooltip_text(tr("Play") if video else tr("View"))
+            path = self.actions.image_path(name)
+            show = self.actions.open_file if video else self._view
+            thumb.connect("clicked", lambda _, s=show, p=path: s(p))
             remove = make_button(
-                "", lambda n=name: self._remove_image(n), "x", tr("Remove the image")
+                "",
+                lambda n=name: self._remove_image(n),
+                "x",
+                tr("Remove the video") if video else tr("Remove the image"),
             )
             remove.add_css_class("notes-thumb-remove")
             remove.set_halign(Gtk.Align.END)
@@ -1148,6 +1189,24 @@ class NotesWindow(Gtk.Box):
             overlay.add_overlay(remove)
             self.image_strip.append(overlay)
         self.image_scroll.set_visible(bool(self.images))
+
+    def _with_length(self, picture, name):
+        overlay = Gtk.Overlay(child=picture)
+        overlay.add_overlay(play_mark())
+        words = self.actions.video_length(name)
+        if words:
+            length = Gtk.Label(
+                label=words, halign=Gtk.Align.START, valign=Gtk.Align.END
+            )
+            length.add_css_class("notes-length")
+            overlay.add_overlay(length)
+        return overlay
+
+    def pictures_changed(self):
+        """There is more to show of a video."""
+        if any(map(is_video, self.images)):
+            self._draw_images()
+        self._draw_list()
 
     def _view(self, path):
         texture = load_texture(path, 1600, 1600, upscale=False)

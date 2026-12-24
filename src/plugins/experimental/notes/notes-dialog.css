@@ -249,6 +249,22 @@ window.notes-backdrop {
   color: #ffffff;
 }
 
+.notes-play {
+  padding: 8px;
+  border-radius: 50%;
+  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+.notes-length {
+  margin: 5px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  font-size: 0.8em;
+  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.62);
+}
+
 .notes-card {
   padding: 10px 14px;
   border-radius: 15px;

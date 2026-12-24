@@ -77,7 +77,7 @@ def test_trash(manager):
     run(manager.trash([gone], 1000))
     assert [n.id for n in notes_of(manager)] == [kept]
     assert [n.id for n in run(manager.get_trash())] == [gone]
-    assert sorted(run(manager.image_names())) == ["a.png", "b.png"]
+    assert sorted(run(manager.file_names())) == ["a.png", "b.png"]
     assert run(manager.delete_trashed(999)) == []
     run(manager.restore([gone]))
     assert len(notes_of(manager)) == 2
@@ -234,3 +234,15 @@ def test_many_changes_of_a_text_at_once(manager):
     (note,) = notes_of(manager)
     assert sorted(note.description) == sorted("x012345678") and note.pinned
     run(manager.rewrite(99, str.upper))
+
+
+def test_videos_are_apart_from_images(manager):
+    note = run(manager.add_note("a", "", ("a.png",), videos=["a.mp4"]))
+    assert run(manager.add_videos(note, ["b.mp4"]))
+    (stored,) = notes_of(manager)
+    assert stored.images == ("a.png",) and stored.videos == ("a.mp4", "b.mp4")
+    assert stored.files == ("a.png", "a.mp4", "b.mp4")
+    assert sorted(run(manager.file_names())) == ["a.mp4", "a.png", "b.mp4"]
+    run(manager.trash([note], 1000))
+    assert not run(manager.add_videos(note, ["c.mp4"]))
+    assert run(manager.delete_trashed(1000)) == ["a.png", "a.mp4", "b.mp4"]

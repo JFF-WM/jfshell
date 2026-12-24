@@ -34,6 +34,7 @@ def get_plugin_class():
 
     from gi.repository import Gdk
     from src.plugins.core._base import BasePlugin
+    from src.shared.layer_keyboard import with_keyboard
     from . import _stage as stage
     from ._app_audio import APP_PREFIX, AppCapture, list_app_choices, window_audio
     from ._audio import default_audio, list_audio_choices, split_choices
@@ -114,6 +115,8 @@ def get_plugin_class():
             self.view = None
             self.building = False
             self.selecting = False
+            # Who asked for the next recording, see ``record_for``
+            self.receiver = None
             self.needs_build = current_helper() is None
             self.btn = self.gtk.Button()
             self.btn.add_css_class("panel-button")
@@ -259,6 +262,8 @@ def get_plugin_class():
             if not visible:
                 self.meter.stop()
                 self.view.keep_recording()
+                if not (self.recording or self.waiting or self.selecting):
+                    self.hand_over(None)
                 return
             self.listen()
             self.meter.start()
@@ -305,6 +310,35 @@ def get_plugin_class():
             elif not self.selecting:
                 self.run_in_thread(self.fetch)
 
+        def record_for(self, receiver) -> str:
+            """Opens the popover for a recording that another plugin keeps.
+
+            Args:
+                receiver: Called once with the files, or with None when there is
+                    no recording after all.
+
+            Returns:
+                Why it can't be done now, "" when the popover opens.
+            """
+            if self.needs_build:
+                return tr("The screen recorder is not ready yet")
+            if self.recording or self.waiting or self.selecting or self.receiver:
+                return tr("The screen recorder is busy")
+            self.receiver = receiver
+            # The popover needs its button, also when the user hides the icon.
+            self.plugin_loader.tray.set_needed(PLUGIN_ID, True)
+            self.run_in_thread(self.fetch)
+            return ""
+
+        def hand_over(self, files) -> bool:
+            """Gives the files to who asked for them; False when nobody did."""
+            receiver, self.receiver = self.receiver, None
+            if receiver is None:
+                return False
+            self.plugin_loader.tray.set_needed(PLUGIN_ID, False)
+            receiver(files)
+            return True
+
         def fetch(self) -> None:
             """Worker thread: ask jff for the monitors and the windows and the sound
             server for the sources, then open the popover."""
@@ -324,6 +358,7 @@ def get_plugin_class():
         def show_popover(self, outputs, windows, audio) -> None:
             """Open the popover on what there is to record (GTK thread)."""
             if self.view is None or self.recording or self.selecting or self.waiting:
+                self.hand_over(None)
                 return
             self.fill_audio(audio)
             options = Options(
@@ -333,7 +368,12 @@ def get_plugin_class():
                 countdown=self.setting(["countdown"]),
             )
             self.view.show_setup(outputs, windows, options)
-            self.popover.popup()
+            if self.receiver is None:
+                self.popover.popup()
+            else:
+                # The click was in the window of the other plugin.
+                panel = self.btn.get_root()
+                with_keyboard(self.layer_shell, panel, self.popover.popup)
             self.run_in_thread(self.fetch_pictures, [card.id for card in windows])
 
         def fetch_pictures(self, windows) -> None:
@@ -484,8 +524,8 @@ def get_plugin_class():
             audio = self.chosen_audio()
             self.save_audio(audio)
             if view.mode == REGION:
-                self.popover.popdown()
                 self.selecting = True
+                self.popover.popdown()
                 self.run_in_thread(self.pick_region)
                 return
             if view.mode == WINDOW:
@@ -537,7 +577,9 @@ def get_plugin_class():
                 return
             if error:
                 self.notify_send(tr("Screen recorder"), error, "dialog-error")
-            elif region is not None:
+            if region is None or error:
+                self.hand_over(None)
+            else:
                 title = stage.recording_title(None, None, True)
                 self.count_down(
                     title, self.chosen_audio(), output=region.output, region=region
@@ -653,6 +695,7 @@ def get_plugin_class():
                 settings = self.read_settings(output, None, window)
             except RecorderError as err:
                 self.notify_send(tr("Screen recorder"), str(err), "dialog-error")
+                self.hand_over(None)
                 return
             self.stop_event = threading.Event()
             self.pause_event = threading.Event()
@@ -756,6 +799,9 @@ def get_plugin_class():
             self.btn.set_tooltip_text(TIP_IDLE)
             self.btn.remove_css_class("recording")
             self.plugin_loader.tray.set_needed(PLUGIN_ID, False)
+            # Before the popover closes, which would hand over nothing.
+            wanted = files if files and not self.discarding and not error else None
+            handed = self.hand_over(wanted)
             if self.popover is not None:
                 self.popover.popdown()
             if self.discarding:
@@ -763,7 +809,8 @@ def get_plugin_class():
             elif error:
                 self.notify_send(tr("Recording failed"), error, "dialog-error")
             elif files:
-                self.notify_saved(files)
+                if not handed:
+                    self.notify_saved(files)
             else:
                 self.logger.warning("Screen recorder: stopped without writing a file")
                 self.notify_send(

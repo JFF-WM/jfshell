@@ -36,7 +36,7 @@ def main_list(notes: Sequence):
 
 def says_something(note) -> bool:
     title = split_content(note.content)[1]
-    return bool(title or note.images or notes_text.preview(note.description))
+    return bool(title or note.files or notes_text.preview(note.description))
 
 
 def add_item(text: str, item: str) -> str:
@@ -69,7 +69,7 @@ def arrange(notes: Sequence) -> List[Tile]:
     special = {
         LATER: take(timed),
         PROGRESS: take(lists),
-        PICTURE: take(note for note in notes if note.images),
+        PICTURE: take(note for note in notes if note.files),
     }
     text = take(notes)
 

@@ -14,10 +14,12 @@ from . import _notes_glance_model as model
 from . import _notes_text as notes_text
 from ._notes_calendar import coming_reminders
 from ._notes_quick import without_date
+from ._notes_videos import is_video
 from ._notes_window import (
     label,
     load_texture,
     make_button,
+    play_mark,
     reminder_fields,
     reminder_words,
     set_class,
@@ -315,7 +317,8 @@ class GlanceView(Gtk.Box):
         return self._tile(note, "glance-later", body)
 
     def _picture(self, note):
-        texture = load_texture(self.actions.image_path(note.images[0]), 720, 720, False)
+        name = note.files[0]
+        texture = load_texture(self.actions.picture_path(name), 720, 720, False)
         if texture is None:
             return self._text(note)
         # An overlay does not count for the size, so a wide picture stays in.
@@ -324,6 +327,8 @@ class GlanceView(Gtk.Box):
             paintable=texture, content_fit=Gtk.ContentFit.COVER, can_shrink=True
         )
         overlay.add_overlay(picture)
+        if is_video(name):
+            overlay.add_overlay(play_mark(26))
         name = label(title_of(note), "glance-chip")
         name.set_halign(Gtk.Align.START)
         name.set_valign(Gtk.Align.END)
@@ -398,13 +403,17 @@ class GlanceView(Gtk.Box):
         box.append(self.hint)
         box.append(push())
         row = Gtk.Box(spacing=8)
-        for icon, words, css, run in (
-            ("checkbox", tr("Add task"), "glance-ink", self._line_to_task),
-            ("note", tr("Add note"), "glance-ink", self._line_to_note),
-            ("screenshot", tr("Screenshot"), "glance-round", self.actions.new_capture),
-            ("photo", tr("Picture"), "glance-round", self.actions.new_images),
+        for icon, words, run in (
+            ("checkbox", tr("Add task"), self._line_to_task),
+            ("note", tr("Add note"), self._line_to_note),
         ):
-            row.append(make_button(words, run, icon, css=css))
+            row.append(make_button(words, run, icon, css="glance-ink"))
+        for icon, words, run in (
+            ("screenshot", tr("Screenshot"), self.actions.new_capture),
+            ("video", tr("Record the screen"), self.actions.new_recording),
+            ("photo", tr("Add images or videos"), self.actions.new_images),
+        ):
+            row.append(make_button("", run, icon, words, "glance-round"))
         box.append(row)
         self._read()
         return box

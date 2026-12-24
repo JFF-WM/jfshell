@@ -39,11 +39,18 @@ def make_picture(path: str, cache: str, run: Callable[..., Any]) -> Optional[str
     picture = picture_path(path, cache)
     if os.path.exists(picture):
         return picture
-    os.makedirs(cache, exist_ok=True)
+    return draw_picture(path, picture, run)
+
+
+def draw_picture(
+    path: str, picture: str, run: Callable[..., Any], width: int = PICTURE_WIDTH
+) -> Optional[str]:
+    """Saves a frame of a video as ``picture``; None when ffmpeg can't read it."""
+    os.makedirs(os.path.dirname(picture), exist_ok=True)
     unfinished = picture + ".part"
     # The filter picks a frame that says something, the first one may still be black.
     command = ["ffmpeg", "-v", "error", "-y", "-i", path, "-frames:v", "1"]
-    command += ["-vf", f"thumbnail=30,scale={PICTURE_WIDTH}:-2", "-f", "mjpeg"]
+    command += ["-vf", f"thumbnail=30,scale={width}:-2", "-f", "mjpeg"]
     run(command + [unfinished], capture_output=True, timeout=TIMEOUT)
     if not os.path.exists(unfinished) or not os.path.getsize(unfinished):
         return None

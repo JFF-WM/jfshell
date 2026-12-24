@@ -32,6 +32,11 @@ class Note(NamedTuple):
     uid: str = ""  # the same on every device
     changed: int = 0  # grows with each change of any note, about unix ms
     written: int = 0  # ``changed`` of the last change of the text or images
+    videos: tuple = ()  # apart from the images, which the phone shows too
+
+    @property
+    def files(self) -> tuple:
+        return self.images + self.videos
 
     @property
     def reminds(self) -> bool:
@@ -49,7 +54,7 @@ class Note(NamedTuple):
 _COLUMNS = (
     "id, content, description, remind_at, remind_interval, remind_remaining, "
     "CAST(strftime('%s', timestamp) AS INTEGER), images, pinned, app, repeat, "
-    "snooze_at, trashed, words, uid, changed, written"
+    "snooze_at, trashed, words, uid, changed, written, videos"
 )
 # Added to databases of older versions
 _ADDED = (
@@ -67,9 +72,10 @@ _ADDED = (
     ("uid", "TEXT DEFAULT ''"),
     ("changed", "INTEGER DEFAULT 0"),
     ("written", "INTEGER DEFAULT 0"),
+    ("videos", "TEXT DEFAULT ''"),
 )
 # Changing these is a change of the note, and moves it to the top.
-_WRITTEN = {"content", "description", "images"}
+_WRITTEN = {"content", "description", "images", "videos"}
 # Kept by the manager itself
 _OWN = {"uid", "changed", "written"}
 _FIELDS = {name for name, _ in _ADDED} - _OWN | {"content"}
@@ -93,6 +99,7 @@ def _to_note(row) -> Note:
     values[9] = values[9] or ""
     values[10] = values[10] or ""
     values[13] = json.loads(values[13]) if values[13] else {}
+    values[17] = tuple(json.loads(values[17])) if values[17] else ()
     return Note(*values)
 
 
@@ -208,9 +215,17 @@ class NotesManager:
             (now, now),
         )
 
-    async def image_names(self) -> List[str]:
-        """The images of every note, also of those in the trash."""
-        return [name for note in await self._select("") for name in note.images]
+    async def file_names(self) -> List[str]:
+        """The images and videos of every note, also of those in the trash."""
+        return [name for note in await self._select("") for name in note.files]
+
+    async def add_videos(self, note_id: int, names) -> bool:
+        """False when the note is gone, or in the trash."""
+        note = await self.get_note(note_id)
+        if note is None or note.trashed:
+            return False
+        await self.update(note_id, videos=(*note.videos, *names))
+        return True
 
     async def add_note(
         self, content: str, description: str = "", images=(), **fields
@@ -263,7 +278,7 @@ class NotesManager:
         unknown = set(fields) - _FIELDS
         if unknown or not fields:
             raise ValueError(f"no such fields: {unknown or fields}")
-        for name in ("images", "words"):
+        for name in ("images", "videos", "words"):
             if name in fields:
                 value = fields[name]
                 fields[name] = json.dumps(
@@ -309,7 +324,7 @@ class NotesManager:
         """Deletes what went to the trash until ``before``, for good.
 
         Returns:
-            The images that belonged to those notes.
+            The images and videos that belonged to those notes.
         """
         notes = await self._select(
             "WHERE trashed > 0 AND trashed <= ?", (before,)
@@ -324,4 +339,4 @@ class NotesManager:
                 [(note.id,) for note in notes],
             )
             await db.commit()
-        return [name for note in notes for name in note.images]
+        return [name for note in notes for name in note.files]
