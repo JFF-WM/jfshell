@@ -70,9 +70,9 @@ class _Store:
         return self.accepts
 
 
-def test_unset_mode_is_classic():
-    assert get_panel_mode(_Store()) == MODE_CLASSIC
-    assert not is_single_mode(_Store())
+def test_unset_mode_is_single():
+    assert get_panel_mode(_Store()) == MODE_SINGLE
+    assert is_single_mode(_Store())
 
 
 def test_stored_mode_is_read_case_insensitively():
@@ -80,22 +80,23 @@ def test_stored_mode_is_read_case_insensitively():
     assert is_single_mode(_Store("single"))
 
 
-def test_unknown_mode_falls_back_to_classic():
-    assert normalize_panel_mode("floating") == MODE_CLASSIC
-    assert normalize_panel_mode(None) == MODE_CLASSIC
+def test_unknown_mode_falls_back_to_single():
+    assert normalize_panel_mode("floating") == MODE_SINGLE
+    assert normalize_panel_mode(None) == MODE_SINGLE
+    assert normalize_panel_mode(" Classic ") == MODE_CLASSIC
 
 
 def test_toggle_target_alternates_between_the_two_modes():
     assert other_panel_mode(MODE_CLASSIC) == MODE_SINGLE
     assert other_panel_mode(MODE_SINGLE) == MODE_CLASSIC
-    assert other_panel_mode("floating") == MODE_SINGLE
+    assert other_panel_mode("floating") == MODE_CLASSIC
 
 
 def test_changing_the_mode_stores_it():
     store = _Store()
-    assert set_panel_mode(store, "single") is True
-    assert store.writes == [(["org.jfshell.panel", "mode"], MODE_SINGLE)]
-    assert get_panel_mode(store) == MODE_SINGLE
+    assert set_panel_mode(store, "classic") is True
+    assert store.writes == [(["org.jfshell.panel", "mode"], MODE_CLASSIC)]
+    assert get_panel_mode(store) == MODE_CLASSIC
 
 
 def test_asking_for_the_active_mode_writes_nothing():
@@ -105,7 +106,7 @@ def test_asking_for_the_active_mode_writes_nothing():
 
 
 def test_a_mode_that_could_not_be_stored_is_not_reported_as_changed():
-    assert set_panel_mode(_Store(accepts=False), "single") is False
+    assert set_panel_mode(_Store(accepts=False), "classic") is False
 
 
 def _single(height):
@@ -114,7 +115,9 @@ def _single(height):
 
 def test_dock_button_is_as_tall_as_the_panel_buttons():
     metrics = single_panel_metrics(_single(40))
-    icon = single_dock_icon_size(_single(40), 2)
+    config = _single(40)
+    config.values[("org.jfshell.panel", "single", "style")] = "standard"
+    icon = single_dock_icon_size(config, 2)
     # icon + padding and border on both sides
     assert icon + 2 * 2 + 2 == metrics["button_height"]
 

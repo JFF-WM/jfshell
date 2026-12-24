@@ -67,7 +67,7 @@ def test_the_panel_declares_its_settings_like_the_plugins():
 
     settings = load_schema(PLUGINS.parent / "panel.kdl").settings
     assert settings[("mode",)].options == list(PANEL_MODES)
-    assert settings[("mode",)].resolve("sideways") == "classic"
+    assert settings[("mode",)].resolve("sideways") == "single"
     assert settings[("single", "height")].default == SINGLE_DEFAULT_HEIGHT
     assert settings[("single", "height")].accepts(40.0)
     assert {("top", "height"), ("bottom", "height")} <= set(settings)

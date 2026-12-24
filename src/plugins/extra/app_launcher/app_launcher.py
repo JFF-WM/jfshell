@@ -28,6 +28,7 @@ def get_plugin_class():
     import shlex
     import shutil
 
+    from src.core.panel_mode import get_panel_mode, other_panel_mode, set_panel_mode
     from src.plugins.core._base import BasePlugin
     from ._apps import by_name, first_pins, new_hits, recent_apps, search
     from ._database import RecentAppsDatabase
@@ -80,7 +81,6 @@ def get_plugin_class():
             self.container = f"{self.dock_side}-panel-center"
             self.panel_window = self.panel_for_container(self.container)
             # Popovers must open away from the panel edge they are attached to
-            self.opens_upward = self.container.startswith("bottom")
             self.search_timeout_id = None
             self.popover_width = self.setting(["layout", "popover_width"])
             self.popover_height = self.setting(["layout", "popover_height"])
@@ -197,6 +197,7 @@ def get_plugin_class():
                     "show_ignored": self.show_ignored,
                     "only_flatpak": self.only_flatpak,
                 },
+                other_mode=other_panel_mode(get_panel_mode(self._config_handler)),
             )
             self.view.set_size_request(int(self.popover_width), -1)
             self.popover_launcher.set_child(self.view)
@@ -236,13 +237,6 @@ def get_plugin_class():
             except (IndexError, ValueError):
                 return False
             return shutil.which(program) is not None
-
-        def view_id_found(self, title="Configuration"):
-            return [
-                i["id"]
-                for i in self.ipc.list_windows()
-                if i["app-id"] == "org.jfshell" and i["title"] == title
-            ]
 
         # ---- What the user does ------------------------------------------
 
@@ -284,6 +278,8 @@ def get_plugin_class():
                     control_center.do_activate()
             elif action == "restart_panel":
                 self.restart_panel()
+            elif action == "panel_mode":
+                self.change_panel_mode()
             elif action == "jff_settings":
                 self.start(self.jff_settings_command, detached=True)
             else:
@@ -296,6 +292,12 @@ def get_plugin_class():
                 )
             except (OSError, ValueError) as e:
                 self.logger.error(f"AppLauncher: {command!r} failed: {e}")
+
+        def change_panel_mode(self):
+            """Goes to the other layout, which takes a restart of the panel."""
+            other = other_panel_mode(get_panel_mode(self._config_handler))
+            if set_panel_mode(self._config_handler, other):
+                self._panel_instance.restart_shell()
 
         def restart_panel(self):
             """Starts the panel again from its own run.py."""
@@ -493,12 +495,5 @@ def get_plugin_class():
         def install_remote_app(self, hit: dict):
             """Opens the installer of a Flathub app."""
             self.menu_handler.pkg_helper.install_flatpak(hit)
-
-            def configure_view_later():
-                id_found = self.view_id_found(title=hit.get("name"))
-                if id_found:
-                    self.compositor_helper.center_view_on_output(id_found[0], 900, 640)
-
-            self.glib.timeout_add(100, configure_view_later)
 
     return AppLauncher

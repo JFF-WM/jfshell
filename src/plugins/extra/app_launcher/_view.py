@@ -28,6 +28,11 @@ PANEL = (
     ("restart_panel", "Restart panel", "tabler-rocket-symbolic", ""),
     ("exit_panel", "Exit panel", "tabler-x-symbolic", "Close the panel?"),
 )
+# The button that changes the layout, named after what it changes to
+LAYOUTS = {
+    "single": ("panel_mode", "Single panel", "tabler-layout-bottombar-symbolic", ""),
+    "classic": ("panel_mode", "Two panels", "tabler-layout-navbar-symbolic", ""),
+}
 
 
 def _label(text: str = "", css: str = "") -> Gtk.Label:
@@ -69,7 +74,7 @@ class LauncherView(Gtk.Box):
         on_action: Called as ``on_action(name, value)``: ``open`` (an app),
             ``install`` (a Flathub result), ``search`` (the text), ``filter``
             (name and state), ``discover`` (the name of a list of Flathub),
-            ``close``, ``store``, ``settings``, ``jff_settings``, ``lock`` and the ones of ``POWER`` and ``PANEL``.
+            ``close``, ``store``, ``settings``, ``jff_settings``, ``lock``, ``panel_mode`` and the ones of ``POWER`` and ``PANEL``.
         on_menu: Called as ``on_menu(widget, app)`` for a right click.
         add_cursor: Gives a widget the pointer cursor.
         columns: Apps in a row.
@@ -77,6 +82,7 @@ class LauncherView(Gtk.Box):
         buttons: Which of ``store`` (the site of Flathub) and ``jff_settings``
             there are.
         filters: State of ``show_ignored`` and ``only_flatpak``.
+        other_mode: The panel mode that is not in use, a key of ``LAYOUTS``.
     """
 
     def __init__(
@@ -88,6 +94,7 @@ class LauncherView(Gtk.Box):
         height: int,
         buttons: List[str],
         filters: Mapping[str, bool],
+        other_mode: str,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.add_css_class("launcher")
@@ -102,6 +109,7 @@ class LauncherView(Gtk.Box):
         self._before_power = "home"
         self._before_search = "home"
         self._height = height
+        self._other_mode = other_mode
         self._colours = Colours()
 
         self.search = Gtk.SearchEntry(placeholder_text="Search apps")
@@ -352,7 +360,7 @@ class LauncherView(Gtk.Box):
         page.append(tiles)
         line = _box(spacing=10)
         line.set_homogeneous(True)
-        for action, name, icon, question in PANEL:
+        for action, name, icon, question in (LAYOUTS[self._other_mode], *PANEL):
             content = _box(spacing=10)
             content.set_halign(Gtk.Align.CENTER)
             content.append(Gtk.Image.new_from_icon_name(icon))

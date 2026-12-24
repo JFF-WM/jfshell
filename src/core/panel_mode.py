@@ -1,8 +1,8 @@
 """Panel layout mode helpers.
 
 Two layout modes exist:
-  * "classic": top and bottom panels (default)
-  * "single":  one exclusive bottom panel hosting every widget
+  * "single":  one exclusive bottom panel hosting every widget (default)
+  * "classic": top and bottom panels
 
 The mode is read once, at startup, and every part of the shell builds itself
 for it. Changing the mode therefore means storing it and starting again, see
@@ -12,12 +12,14 @@ for it. Changing the mode therefore means storing it and starting again, see
 PANEL_MODE_KEY = ["org.jfshell.panel", "mode"]
 MODE_CLASSIC = "classic"
 MODE_SINGLE = "single"
-PANEL_MODES = (MODE_CLASSIC, MODE_SINGLE)
+PANEL_MODES = (MODE_SINGLE, MODE_CLASSIC)
+DEFAULT_MODE = MODE_SINGLE
 
 
 def normalize_panel_mode(value: object) -> str:
-    """Any stored value as one of PANEL_MODES; unknown values mean classic."""
-    return MODE_SINGLE if str(value).strip().lower() == MODE_SINGLE else MODE_CLASSIC
+    """Any stored value as one of PANEL_MODES; unknown values mean the default."""
+    mode = str(value).strip().lower()
+    return mode if mode in PANEL_MODES else DEFAULT_MODE
 
 
 def other_panel_mode(mode: str) -> str:
@@ -27,9 +29,9 @@ def other_panel_mode(mode: str) -> str:
 
 def get_panel_mode(config_handler) -> str:
     try:
-        value = config_handler.get_root_setting(PANEL_MODE_KEY, MODE_CLASSIC)
+        value = config_handler.get_root_setting(PANEL_MODE_KEY, DEFAULT_MODE)
     except Exception:
-        return MODE_CLASSIC
+        return DEFAULT_MODE
     return normalize_panel_mode(value)
 
 
@@ -55,7 +57,6 @@ def is_single_mode(source) -> bool:
 SINGLE_STYLE_KEY = ["org.jfshell.panel", "single", "style"]
 STYLE_QUIET = "quiet"
 STYLE_STANDARD = "standard"
-SINGLE_STYLES = (STYLE_QUIET, STYLE_STANDARD)
 
 
 def is_quiet_style(source) -> bool:
@@ -221,16 +222,3 @@ def single_dock_icon_size(config_handler, padding: int) -> int:
         return max(height - 2 * max(padding, 0), DOCK_MIN_ICON)
     return max(height - 2 * max(padding, 0) - DOCK_BUTTON_BORDER, DOCK_MIN_ICON)
 
-
-# Stock icon size of panel buttons (px), the -gtk-icon-size of the base CSS.
-BOTTOM_STOCK_ICON = 22
-
-
-def bottom_bar_metrics(config_handler, icon_override: int = 0) -> dict:
-    """Button height and icon size for widgets hosted in a bottom bar."""
-    if is_single_mode(config_handler):
-        return single_panel_metrics(config_handler, icon_override)
-    metrics = single_panel_metrics(config_handler, icon_override, "bottom")
-    # Never smaller than the stock size, so small classic panels look as before
-    metrics["icon_size"] = max(metrics["icon_size"], BOTTOM_STOCK_ICON)
-    return metrics

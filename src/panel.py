@@ -6,7 +6,7 @@ from typing import Any
 import gc
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # pyright: ignore
 from src.core.panel_mode import (
-    MODE_CLASSIC,
+    DEFAULT_MODE,
     PANEL_MODE_KEY,
     SINGLE_DEFAULT_HEIGHT,
     STYLE_QUIET,
@@ -32,7 +32,6 @@ GTK_HELPERS_MODULE = lazy.load("src.shared.gtk_helpers")
 PLUGIN_LOADER_MODULE = lazy.load("src.core.plugin_loader.loader")
 DATA_HELPERS_MODULE = lazy.load("src.shared.data_helpers")
 PATH_HELPERS_MODULE = lazy.load("src.shared.path_handler")
-GLOBAL_LOOP_MODULE = lazy.load("src.plugins.core._event_loop")
 
 # Panel windows stay transparent while plugins, CSS and layout are still
 # settling, so the bar appears once, fully built, instead of visibly growing.
@@ -375,9 +374,9 @@ class Panel(Adw.Application):
         panel_kdl = self.config_data.get("org.jfshell.panel", {})
         self.get_setting_add_hint(
             list(PANEL_MODE_KEY),
-            MODE_CLASSIC,
-            "Panel layout: 'classic' (top and bottom panels) or 'single' (one "
-            "exclusive bottom panel). Takes effect on restart; the panel_mode IPC "
+            DEFAULT_MODE,
+            "Panel layout: 'single' (one exclusive bottom panel) or 'classic' (top "
+            "and bottom panels). Takes effect on restart; the panel_mode IPC "
             "command stores the mode and restarts.",
         )
         if is_single_mode(self):

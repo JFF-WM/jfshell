@@ -5,9 +5,9 @@ org.jfshell.panel {
     settings {
         mode {
             type "string"
-            default "classic"
-            (list)options "classic" "single"
-            hint "'classic' has a top and a bottom panel, 'single' has one bottom panel with everything in it."
+            default "single"
+            (list)options "single" "classic"
+            hint "'single' has one bottom panel with everything in it, 'classic' has a top and a bottom panel."
         }
         single {
             description "The one bottom panel of the single mode."

@@ -657,7 +657,7 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(self.p.content_title.title, "Panel")
         self.assertEqual(list(self.p.category_rows)[:2], ["theme", "org.jfshell.panel"])
         self.assertEqual(w["single"]["height"].value, 40)
-        self.assertEqual(w["mode"].model.items, ["classic", "single"])
+        self.assertEqual(w["mode"].model.items, ["single", "classic"])
         self.assertNotIn("theme", w)
         titles = [r.title for g in self._page("org.jfshell.panel").children for r in g.children]
         self.assertNotIn("Enabled", titles[:1])
