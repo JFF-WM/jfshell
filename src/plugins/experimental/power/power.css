@@ -44,7 +44,7 @@
 
 .power-profile:checked {
   background-color: var(--theme-status-accent, #3daee9);
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .power-error {

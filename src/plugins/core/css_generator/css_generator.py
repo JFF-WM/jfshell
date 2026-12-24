@@ -17,7 +17,7 @@ def get_plugin_class():
     from pathlib import Path
     from gi.repository import Adw, Gio
     from src.plugins.core._base import BasePlugin
-    from src.shared import theme_mode
+    from src.shared import jff_theme, theme_mode
 
     DEFAULT_THEME = "alpha"
     OUTPUT_CSS_FILE_NAME = "jfshell-styles.css"
@@ -25,6 +25,7 @@ def get_plugin_class():
     # Identify themes by the standard resource path pattern
     THEME_INDICATOR = "resources/themes/css/"
     THEME_KEY = ["org.jfshell.panel", "theme"]
+    FOLLOW_KEY = THEME_KEY + ["follow_jff"]
     # The preference that applications (and the desktop portal) read.
     INTERFACE = "org.gnome.desktop.interface"
     SCHEME = "color-scheme"
@@ -42,6 +43,7 @@ def get_plugin_class():
             self._last_content_hash = None
             self._mode_listeners = []
             self._desktop = None
+            self._jff_theme = None
             self._import_regex = re.compile(r'@import\s+url\("([^"]+)"\);')
 
         def on_start(self):
@@ -52,11 +54,55 @@ def get_plugin_class():
             if self.custom_css_path.exists():
                 self._register_and_monitor(self.custom_css_path)
 
+            self._jff_theme = self._read_jff_theme()
+            events = self.plugins.get("event_manager")
+            if events is not None:
+                events.subscribe_to_event(
+                    "config-reloaded", self._on_jff_reloaded, "css_generator"
+                )
+
             # 3. Register font settings
             self.generate_styles_css(is_startup=True)
             self.log_monitored_files()
             self._apply_mode_to_widgets()
             self._follow_desktop()
+
+        # ------------------------------------------------- the colours of jff
+        def _read_jff_theme(self):
+            try:
+                return jff_theme.read_theme(self.ipc.get_theme())
+            except Exception as e:
+                self.logger.error(f"Could not read the theme of jff: {e}")
+                return None
+
+        def has_jff_theme(self) -> bool:
+            """Whether this jff gives its colours to other programs."""
+            return self._jff_theme is not None
+
+        def follows_jff(self) -> bool:
+            """Whether the panel draws with them."""
+            wanted = self._config_handler.get_root_setting(FOLLOW_KEY, True)
+            return self.has_jff_theme() and bool(wanted)
+
+        def follow_jff(self, on: bool) -> None:
+            self._config_handler.set_root_setting(FOLLOW_KEY, on)
+            self.generate_styles_css()
+
+        def _on_jff_reloaded(self, _msg) -> None:
+            def read():
+                self.schedule_in_gtk_thread(self._use_jff_theme, self._read_jff_theme())
+
+            self.run_in_thread(read)
+
+        def _use_jff_theme(self, theme) -> None:
+            before = self._jff_theme
+            if theme is None or theme == before:
+                return
+            self._jff_theme = theme
+            turned = before is not None and theme.mode != before.mode
+            if turned and self.follows_jff() and theme.mode != self.mode():
+                self.set_mode(theme.mode)
+            self.generate_styles_css()
 
         # ------------------------------------------------- dark and light mode
         def themes(self) -> dict:
@@ -315,6 +361,7 @@ def get_plugin_class():
 :root {{
   --font-family-default: {font_stack};
   --panel-shade: {shade};
+  --theme-fg-on-accent: #FFFFFF;
 
   /* Fallbacks for variables that plugin CSS uses but not every theme defines.
      Themes are imported after this block, so any theme that defines one of
@@ -376,9 +423,13 @@ menubutton > button.toggle {{
 
             custom_import = ""
             if self.custom_css_path.exists():
-                custom_import = f'\n@import url("custom.css");'
+                custom_import = '\n@import url("custom.css");'
 
-            content = base_block + import_block + custom_import
+            content = base_block + import_block
+            if self.follows_jff():
+                colors = jff_theme.css_of(self._jff_theme, self.mode())
+                content += f"\n\n{colors}"
+            content += custom_import
             new_hash = hashlib.md5(content.encode()).hexdigest()
 
             if new_hash == self._last_content_hash:

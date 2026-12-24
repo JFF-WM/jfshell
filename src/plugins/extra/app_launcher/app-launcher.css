@@ -389,12 +389,12 @@ window#jfshell-installer {
 .store-side button.store-install,
 .store-side button.store-install:hover {
   background: var(--theme-status-accent, #3584e4);
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
   font-weight: 700;
 }
 
 .store-side button.store-install label {
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .store-side button.store-install:hover {

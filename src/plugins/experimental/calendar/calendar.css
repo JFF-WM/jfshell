@@ -151,13 +151,13 @@
 }
 
 .calendar-day.today label {
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
   font-weight: 700;
 }
 
 .calendar-day.today.noted .calendar-dot,
 .calendar-day.today.holiday .calendar-dot {
-  background-color: #ffffff;
+  background-color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .calendar-day-line {

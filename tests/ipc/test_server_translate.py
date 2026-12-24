@@ -214,3 +214,11 @@ class FrozenStateTests(unittest.TestCase):
 
         assert IPC._window_to_jfshell(_win(frozen=True))["frozen"] is True
         assert IPC._window_to_jfshell(_win())["frozen"] is False
+
+
+class ConfigReloadTests(unittest.TestCase):
+    def test_only_a_reload_that_worked_is_forwarded(self):
+        failed = {"event": "config-reload", "ok": False, "error": "line 3"}
+        assert _run([failed]) == []
+        worked = {"event": "config-reload", "ok": True, "error": None}
+        assert _run([worked]) == [{"event": "config-reloaded"}]

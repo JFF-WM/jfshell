@@ -370,6 +370,12 @@ class IPC:
         }
 
     @handle_ipc_error
+    def get_theme(self) -> Optional[Dict[str, Any]]:
+        """The ``theme`` block of jff's config, None from a jff that has none."""
+        r = jff_msg("theme")
+        return r.get("theme") if r.get("ok") else None
+
+    @handle_ipc_error
     def get_active_workspace_number(self) -> Optional[int]:
         r = jff_msg("workspaces")
         return r.get("workspace") if r.get("ok") else None

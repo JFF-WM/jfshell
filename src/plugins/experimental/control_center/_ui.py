@@ -259,12 +259,13 @@ def get_ui_class():
                 css.add_mode_listener(self._on_mode)
             self._mode_switch = switch
             rows: List[Gtk.Widget] = [switch]
+            choices: List[Gtk.Widget] = []
             modes = css.themes()
             for mode, title in (
                 (theme_mode.DARK, "Dark theme"),
                 (theme_mode.LIGHT, "Light theme"),
             ):
-                rows.append(
+                choices.append(
                     self._create_choice_row(
                         title,
                         f"The look of JFShell in {mode} mode.",
@@ -275,9 +276,33 @@ def get_ui_class():
                         ),
                     )
                 )
+            if css.has_jff_theme():
+                rows.append(self._create_jff_colors_row(css, choices))
+            rows += choices
             for row in rows:
                 row.add_css_class("control-center-setting-row")
             return rows
+
+        def _create_jff_colors_row(self, css, choices: List[Gtk.Widget]) -> Gtk.Widget:
+            """The switch for the colours of jff, which replace those of a theme."""
+            switch = self.adw.SwitchRow(
+                title="Colours of jff",
+                subtitle="Draw with the theme of jff's config, as its borders, "
+                "tabs and notices do. Off: the themes below.",
+            )
+
+            def show(on: bool) -> None:
+                for row in choices:
+                    row.set_sensitive(not on)
+
+            def on_switched(row, _pspec) -> None:
+                css.follow_jff(row.get_active())
+                show(row.get_active())
+
+            switch.set_active(css.follows_jff())
+            show(css.follows_jff())
+            switch.connect("notify::active", on_switched)
+            return switch
 
         def _create_gsettings_theme_row(
             self,

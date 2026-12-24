@@ -155,6 +155,7 @@ class DockTaskbarUI:
   padding: 2px;
   border-radius: 50%;
   color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
   background-color: #3584e4;
   background-color: var(--theme-status-accent, #3584e4);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -173,6 +174,7 @@ class DockTaskbarUI:
   font-size: 9px;
   font-weight: 700;
   color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
   background-color: #3584e4;
   background-color: var(--theme-status-accent, #3584e4);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.5);

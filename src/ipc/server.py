@@ -79,7 +79,7 @@ class EventServer:
         ``annotations``: id -> last known DBus annotation).
         Internal names: view-mapped, view-unmapped,
         view-focused, view-title-changed, view-app-id-changed,
-        workspace-changed, overview-changed, view-drag-changed,
+        workspace-changed, overview-changed, view-drag-changed, config-reloaded,
         dbus-annotation, dbus-annotation-removed.
         """
         kind = ev.get("event")
@@ -213,6 +213,10 @@ class EventServer:
                 "workspace": {"id": ev.get("workspace")},
                 "count": ev.get("count"),
             }
+
+        elif kind == "config-reload":
+            if ev.get("ok"):
+                yield {"event": "config-reloaded"}
 
         elif kind == "overview":
             is_open = bool(ev.get("open"))

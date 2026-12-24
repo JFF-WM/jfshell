@@ -24,9 +24,9 @@
 
 .clock-sidebar-button:checked {
   background-color: var(--theme-status-accent, #3daee9);
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .clock-sidebar-button:checked image {
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }

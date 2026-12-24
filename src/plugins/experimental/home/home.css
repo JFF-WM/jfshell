@@ -108,7 +108,7 @@
 
 .home-tile-active .home-tile-icon {
   background-color: var(--theme-status-accent, #3584e4);
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .home-tile-active .home-tile-status {
@@ -167,11 +167,11 @@
 .home-page button.home-panel-icon.home-panel-icon-shown {
   border: 1px solid transparent;
   background-color: var(--theme-status-accent, #3584e4);
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
 }
 
 .home-page button.home-panel-icon.home-panel-icon-shown image {
-  color: #ffffff;
+  color: var(--theme-fg-on-accent, #ffffff);
   opacity: 1;
 }
 
