@@ -31,6 +31,7 @@
 !*.cfg
 !*.kdl
 !/resources/icons/tabler/**
+!/resources/icons/app_launcher/jff-start.svg
 
 # Block caches, virtualenvs, and build/dist artifacts
 __pycache__/
