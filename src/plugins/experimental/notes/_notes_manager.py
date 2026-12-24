@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import os
+import time
+import uuid
 from typing import Dict, List, NamedTuple
 
 import aiosqlite
@@ -26,6 +29,9 @@ class Note(NamedTuple):
     snooze_at: int = 0
     trashed: int = 0  # when it went to the trash
     words: Dict[str, str] = {}  # what the images say
+    uid: str = ""  # the same on every device
+    changed: int = 0  # grows with each change of any note, about unix ms
+    written: int = 0  # ``changed`` of the last change of the text or images
 
     @property
     def reminds(self) -> bool:
@@ -43,7 +49,7 @@ class Note(NamedTuple):
 _COLUMNS = (
     "id, content, description, remind_at, remind_interval, remind_remaining, "
     "CAST(strftime('%s', timestamp) AS INTEGER), images, pinned, app, repeat, "
-    "snooze_at, trashed, words"
+    "snooze_at, trashed, words, uid, changed, written"
 )
 # Added to databases of older versions
 _ADDED = (
@@ -58,10 +64,25 @@ _ADDED = (
     ("snooze_at", "INTEGER DEFAULT 0"),
     ("trashed", "INTEGER DEFAULT 0"),
     ("words", "TEXT DEFAULT ''"),
+    ("uid", "TEXT DEFAULT ''"),
+    ("changed", "INTEGER DEFAULT 0"),
+    ("written", "INTEGER DEFAULT 0"),
 )
 # Changing these is a change of the note, and moves it to the top.
 _WRITTEN = {"content", "description", "images"}
-_FIELDS = {name for name, _ in _ADDED} | {"content"}
+# Kept by the manager itself
+_OWN = {"uid", "changed", "written"}
+_FIELDS = {name for name, _ in _ADDED} - _OWN | {"content"}
+# The next ``changed``: the clock in ms, but always more than the last one, so
+# a clock that was set back hides no change.
+_NEXT = (
+    "MAX(?, 1 + (SELECT COALESCE(MAX(changed), 0) FROM "
+    "(SELECT changed FROM notes UNION ALL SELECT changed FROM deleted)))"
+)
+
+
+def _now_ms() -> int:
+    return time.time_ns() // 1_000_000
 
 
 def _to_note(row) -> Note:
@@ -118,6 +139,7 @@ class NotesManager:
             if self._ready:
                 return
             async with aiosqlite.connect(self.db_path) as db:
+                await self._back_up(db)
                 await db.execute(
                     """
                     CREATE TABLE IF NOT EXISTS notes (
@@ -132,8 +154,29 @@ class NotesManager:
                 for name, ddl in _ADDED:
                     if name not in columns:
                         await db.execute(f"ALTER TABLE notes ADD COLUMN {name} {ddl}")
+                # What was deleted for good, or another device would bring it back
+                await db.execute(
+                    "CREATE TABLE IF NOT EXISTS deleted "
+                    "(uid TEXT PRIMARY KEY, changed INTEGER NOT NULL)"
+                )
+                # Notes of older versions
+                await db.execute(
+                    "UPDATE notes SET uid = lower(hex(randomblob(16))), "
+                    "changed = COALESCE(strftime('%s', timestamp), 1) * 1000, "
+                    "written = COALESCE(strftime('%s', timestamp), 1) * 1000 "
+                    "WHERE uid = ''"
+                )
                 await db.commit()
             self._ready = True
+
+    async def _back_up(self, db):
+        """Copies a database that has no uids yet, before it is changed."""
+        cursor = await db.execute("PRAGMA table_info(notes)")
+        columns = {row[1] for row in await cursor.fetchall()}
+        copy = f"{self.db_path}.before-sync"
+        if not columns or "uid" in columns or os.path.exists(copy):
+            return
+        await db.execute("VACUUM INTO ?", (copy,))
 
     async def _select(self, rest: str, values=()) -> List[Note]:
         await self.initialize_db()
@@ -165,10 +208,19 @@ class NotesManager:
         self, content: str, description: str = "", images=(), **fields
     ) -> int:
         await self.initialize_db()
+        now = _now_ms()
         async with aiosqlite.connect(self.db_path) as db:
             cursor = await db.execute(
-                "INSERT INTO notes (content, description, images) VALUES (?, ?, ?)",
-                (content, description, json.dumps(list(images))),
+                "INSERT INTO notes (content, description, images, uid, changed, "
+                f"written) VALUES (?, ?, ?, ?, {_NEXT}, {_NEXT})",
+                (
+                    content,
+                    description,
+                    json.dumps(list(images)),
+                    uuid.uuid4().hex,
+                    now,
+                    now,
+                ),
             )
             await db.commit()
             note_id = cursor.lastrowid
@@ -190,14 +242,20 @@ class NotesManager:
         for name in ("pinned",):
             if name in fields:
                 fields[name] = int(fields[name])
-        names = [f"{name} = ?" for name in fields]
+        names, values = [f"{name} = ?" for name in fields], list(fields.values())
+        now = _now_ms()
+        # The words of an image are found here, nobody changed the note.
+        if set(fields) != {"words"}:
+            names.append(f"changed = {_NEXT}")
+            values.append(now)
         if _WRITTEN & set(fields):
-            names.append("timestamp = CURRENT_TIMESTAMP")
+            names += ["timestamp = CURRENT_TIMESTAMP", f"written = {_NEXT}"]
+            values.append(now)
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 f"UPDATE notes SET {', '.join(names)} WHERE id = ?",
-                (*fields.values(), note_id),
+                (*values, note_id),
             )
             await db.commit()
 
@@ -216,8 +274,8 @@ class NotesManager:
         await self.initialize_db()
         async with aiosqlite.connect(self.db_path) as db:
             await db.executemany(
-                "UPDATE notes SET trashed = ? WHERE id = ?",
-                [(when, note_id) for note_id in note_ids],
+                f"UPDATE notes SET trashed = ?, changed = {_NEXT} WHERE id = ?",
+                [(when, _now_ms(), note_id) for note_id in note_ids],
             )
             await db.commit()
 
@@ -231,6 +289,10 @@ class NotesManager:
             "WHERE trashed > 0 AND trashed <= ?", (before,)
         )
         async with aiosqlite.connect(self.db_path) as db:
+            await db.executemany(
+                f"INSERT OR REPLACE INTO deleted (uid, changed) VALUES (?, {_NEXT})",
+                [(note.uid, _now_ms()) for note in notes],
+            )
             await db.executemany(
                 "DELETE FROM notes WHERE id = ? AND trashed > 0",
                 [(note.id,) for note in notes],

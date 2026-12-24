@@ -143,6 +143,13 @@ def test_an_old_database_keeps_its_notes(tmp_path):
     (old,) = notes_of(NotesManager(str(path)))
     assert (old.content, old.remind_at, old.remind_remaining) == ("old", 7, 2)
     assert old.images == ("x.png",) and old.words == {} and old.reminds
+    assert len(old.uid) == 32 and old.changed == old.written == old.updated * 1000
+    with sqlite3.connect(f"{path}.before-sync") as copy:
+        assert copy.execute("SELECT content FROM notes").fetchall() == [("old",)]
+        columns = {row[1] for row in copy.execute("PRAGMA table_info(notes)")}
+        assert "uid" not in columns
+    # The next start leaves both alone.
+    assert notes_of(NotesManager(str(path))) == [old]
 
 
 def test_words_of_images(manager):
@@ -150,3 +157,56 @@ def test_words_of_images(manager):
     run(manager.set_words(note_id, "x.png", "hello"))
     run(manager.set_words(note_id, "y.png", ""))
     assert notes_of(manager)[0].words == {"x.png": "hello", "y.png": ""}
+
+
+def test_a_new_database_needs_no_copy(manager, tmp_path):
+    run(manager.add_note("a"))
+    assert [p.name for p in tmp_path.iterdir()] == ["notes.db"]
+
+
+def test_every_note_has_its_own_uid(manager):
+    run(manager.add_note("a"))
+    run(manager.add_note("b"))
+    first, second = notes_of(manager)
+    assert len(first.uid) == 32 and first.uid != second.uid
+    with pytest.raises(ValueError):
+        run(manager.update(first.id, uid="x"))
+
+
+def test_changes_are_counted(manager):
+    note_id = run(manager.add_note("a", "", ("x.png",)))
+    (new,) = notes_of(manager)
+    assert new.changed == new.written > 0
+    run(manager.update(note_id, pinned=True))
+    (pinned,) = notes_of(manager)
+    assert pinned.changed > new.changed and pinned.written == new.written
+    run(manager.update(note_id, description="b"))
+    (edited,) = notes_of(manager)
+    assert edited.written == edited.changed > pinned.changed
+    run(manager.set_words(note_id, "x.png", "hello"))
+    assert notes_of(manager)[0].changed == edited.changed
+    run(manager.trash([note_id], 1000))
+    (trashed,) = run(manager.get_trash())
+    assert trashed.changed > edited.changed and trashed.uid == new.uid
+
+
+def test_a_clock_that_was_set_back(manager):
+    note_id = run(manager.add_note("a"))
+    ahead = 10**14
+    with sqlite3.connect(manager.db_path) as db:
+        db.execute("UPDATE notes SET changed = ?", (ahead,))
+    run(manager.update(note_id, description="b"))
+    assert notes_of(manager)[0].changed == ahead + 1
+    run(manager.add_note("c"))
+    assert notes_of(manager)[0].changed == ahead + 2
+
+
+def test_a_deleted_note_is_remembered(manager):
+    run(manager.trash([run(manager.add_note("a"))], 1000))
+    (gone,) = run(manager.get_trash())
+    run(manager.delete_trashed(1000))
+    with sqlite3.connect(manager.db_path) as db:
+        ((uid, changed),) = db.execute("SELECT uid, changed FROM deleted").fetchall()
+    assert uid == gone.uid and changed > gone.changed
+    run(manager.add_note("b"))
+    assert notes_of(manager)[0].changed > changed
