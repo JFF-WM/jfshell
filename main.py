@@ -282,6 +282,19 @@ def ensure_ipc_available():
         sys.exit(EXIT_NO_IPC)
 
 
+def leave(code):
+    """End the process now.
+
+    sys.exit() would wait for the worker threads, and some of them (the events
+    of jff, the audio watchers) never return: the panel was gone but the process
+    stayed, so run.py never started it again.
+    """
+    logging.shutdown()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
+
+
 def main():
     try:
         ensure_ipc_available()
@@ -291,10 +304,8 @@ def main():
         _warm_imports()
         if hasattr(panel, "run_gc_cleanup"):
             panel.run_gc_cleanup()
-        status = panel.run(["org.jfshell"])
-        if getattr(panel, "restart_requested", False):
-            sys.exit(EXIT_RESTART)
-        return status
+        panel.run(["org.jfshell"])
+        leave(EXIT_RESTART if getattr(panel, "restart_requested", False) else 0)
     except Exception:
         logger.critical("Fatal error during initialization", exc_info=True)
         raise
