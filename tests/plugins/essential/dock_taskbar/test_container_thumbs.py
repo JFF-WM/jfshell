@@ -82,6 +82,23 @@ class PreviewViewsTest(unittest.TestCase):
         self.assertEqual(ids(model.preview_views([None, win(1)])), [1])
 
 
+class CardsOfAnIconTest(unittest.TestCase):
+    def test_windows_in_a_capsule_have_a_card_each(self):
+        entry = model.Entry("pin:0:web", views=[win(3)])
+        entry.contained = [win(1, container=1), win(2, container=1)]
+        self.assertEqual(ids(entry.cards()), [3, 1, 2])
+        self.assertEqual(ids(entry.cards(2)), [3, 1])
+
+    def test_an_icon_with_all_its_windows_in_a_capsule_has_cards(self):
+        entry = model.Entry("pin:0:web", contained=[win(1, container=1)])
+        self.assertFalse(entry.running)
+        self.assertEqual(ids(entry.cards()), [1])
+
+    def test_without_capsules_a_container_is_one_card(self):
+        entry = model.Entry("pin:0:web", views=[win(1, container=1), win(2, container=1)])
+        self.assertEqual(ids(entry.cards()), [1])
+
+
 class CardAudioTest(unittest.TestCase):
     PLAY, MUTED = (True, False), (False, True)
 

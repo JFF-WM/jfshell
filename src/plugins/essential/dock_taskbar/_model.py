@@ -75,6 +75,15 @@ class Entry:
     def focused(self) -> bool:
         return any(v.get("is_focused") for v in self.views)
 
+    def cards(self, limit: int | None = None) -> list:
+        """The windows of an application that get a thumbnail of their own.
+
+        Those shown in a capsule come last, one each: the capsule already has the
+        picture of the whole container.
+        """
+        found = preview_views(self.views) + self.contained
+        return found[:limit] if limit else found
+
     @property
     def front_view(self) -> dict:
         """The window of a container that is in front (its shown tab)."""

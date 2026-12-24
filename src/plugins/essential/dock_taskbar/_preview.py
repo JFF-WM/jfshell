@@ -24,7 +24,7 @@ import time
 
 from src.shared.i18n import tr
 
-from ._model import BOX, card_audio, container_id, preview_views, tile_places
+from ._model import BOX, card_audio, container_id, tile_places
 
 
 class DockTaskbarPreview:
@@ -70,6 +70,8 @@ class DockTaskbarPreview:
         self._held = False
         # view id -> Thumb currently shown, for the refresh.
         self._pictures = {}
+        # Ids of those drawn without the rest of their container.
+        self._alone_shown = set()
         # The open container with tabs, and the tab it was left at.
         self._tabbed = None
         self._opened = None
@@ -103,7 +105,7 @@ class DockTaskbarPreview:
         from gi.repository import GLib
 
         entry = self._entry_of(button)
-        if not self._enabled() or entry is None or not entry.running:
+        if not self._enabled() or entry is None or not self._shown_views(entry):
             return
         if self.plugin.menu.is_open():
             return
@@ -158,7 +160,13 @@ class DockTaskbarPreview:
         """The windows of an entry that get a card."""
         if entry.kind == BOX:
             return entry.views[: self.BOX_LIMIT]
-        return preview_views(entry.views, self.plugin.config.preview_max_windows)
+        return entry.cards(self.plugin.config.preview_max_windows)
+
+    @staticmethod
+    def _alone(entry):
+        """Ids of the windows drawn without the rest of their container."""
+        views = entry.views if entry.kind == BOX else entry.contained
+        return {v.get("id") for v in views}
 
     # --- loading (worker thread) ---
 
@@ -225,10 +233,10 @@ class DockTaskbarPreview:
         """Timer callback on the GTK thread: fetch the pictures in the background."""
         self._show_id = 0
         entry = self._entry_of(button)
-        if entry is None or not entry.running:
+        views = self._shown_views(entry) if entry is not None else []
+        if not views:
             return False
         self._generation += 1
-        views = self._shown_views(entry)
         rooms = self._rooms(entry)
         first = views
         if entry.kind == BOX and self._places(entry) is None:
@@ -246,7 +254,7 @@ class DockTaskbarPreview:
             rooms,
             self._generation,
             max(1, button.get_scale_factor()),
-            entry.kind == BOX,
+            self._alone(entry),
         )
         return False
 
@@ -257,12 +265,12 @@ class DockTaskbarPreview:
         front = next((v for v in views if v.get("id") == entry.front), None)
         return focused or front or views[0]
 
-    def _load(self, button, key, first, rooms, generation, scale, own):
+    def _load(self, button, key, first, rooms, generation, scale, alone):
         """Thread: the pictures that show at once."""
         from gi.repository import GLib
 
         try:
-            textures = {i: self._fetch(i, scale, rooms[i], own) for i in first}
+            textures = {i: self._fetch(i, scale, rooms[i], i in alone) for i in first}
         except Exception as e:
             self.plugin.logger.debug(f"Preview load failed: {e}")
             return
@@ -272,7 +280,8 @@ class DockTaskbarPreview:
         """What the open thumbnails are built from."""
         ids = tuple(v.get("id") for v in self._shown_views(entry))
         tiled = self._places(entry)
-        return ids, tuple(sorted(tiled[1].items())) if tiled else ()
+        places = tuple(sorted(tiled[1].items())) if tiled else ()
+        return ids, places, self._alone(entry)
 
     def refresh_if_changed(self, key, views):
         """Rebuilds the open thumbnails when the windows of their group changed."""
@@ -303,6 +312,7 @@ class DockTaskbarPreview:
         content = self._build(entry, shown, textures, rooms, scale)
         self._ids = self._signature(entry)
         self._rooms_shown = rooms
+        self._alone_shown = self._alone(entry)
         if not (self.is_visible() and self.button is button and self.key == key):
             self._release_popover()
             self._open_popover(button, key)
@@ -476,7 +486,7 @@ class DockTaskbarPreview:
                 missing,
                 dict(self._rooms_shown),
                 scale,
-                True,
+                self._alone_shown,
                 False,
             )
 
@@ -493,8 +503,8 @@ class DockTaskbarPreview:
             flags = card_audio(
                 entry.views,
                 self.plugin.audio.view_flags(entry.views),
-                cfg.preview_max_windows,
             )
+            flags.update(self.plugin.audio.view_flags(entry.contained))
         for view_id, badge in self._audio_badges.items():
             badge.show_state(*flags.get(view_id, (False, False)))
 
@@ -549,7 +559,8 @@ class DockTaskbarPreview:
         views = [view]
         cid = container_id(view)
         if entry.kind != BOX and cid is not None:
-            views = [v for v in entry.views if container_id(v) == cid]
+            # A window shown alone is muted alone.
+            views = [v for v in entry.views if container_id(v) == cid] or [view]
         self.plugin.run_in_thread(self._toggle_mute, [v.get("pid") for v in views])
 
     def _toggle_mute(self, pids):
@@ -609,11 +620,11 @@ class DockTaskbarPreview:
                 shown,
                 dict(self._rooms_shown),
                 max(1, button.get_scale_factor()),
-                str(self.key).startswith("box:"),
+                self._alone_shown,
             )
         return True
 
-    def _refresh_pictures(self, generation, view_ids, rooms, scale, own, live=True):
+    def _refresh_pictures(self, generation, view_ids, rooms, scale, alone, live=True):
         """Thread. ``live`` is False for pictures fetched once, beside the timer."""
         from gi.repository import GLib
 
@@ -621,7 +632,7 @@ class DockTaskbarPreview:
             for view_id in view_ids:
                 if generation != self._generation:
                     break
-                texture = self._fetch(view_id, scale, rooms[view_id], own)
+                texture = self._fetch(view_id, scale, rooms[view_id], view_id in alone)
                 if texture is not None:
                     GLib.idle_add(self._apply_refresh, generation, view_id, texture)
         except Exception as e:
