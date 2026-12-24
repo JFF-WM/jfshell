@@ -129,6 +129,7 @@ def get_plugin_class():
                 self.audio.start_watch(lambda: self.glib.idle_add(self._audio_changed))
             self.watch_config()
             self.plugins["css_generator"].install_css("dock_taskbar.css")
+            self.plugins["css_generator"].add_mode_listener(self._on_mode)
             self._setup_exclusive_zone()
             if self.config.blur_to_dock:
                 self.region.start()
@@ -142,6 +143,15 @@ def get_plugin_class():
             Each has ``dock``, ``widgets``, ``launcher_button`` and ``region``.
             """
             return [self, *self.mirror_bars.values()]
+
+        def _on_mode(self, mode):
+            """Dark or light was turned on: the launcher may have an icon for each."""
+            launcher = self.plugins.get("app_launcher")
+            if launcher is None:
+                return
+            self.launcher_icon = launcher.icon_for(mode)
+            for bar in self.all_bars():
+                self.ui.show_launcher_icon(bar, self.launcher_icon)
 
         def all_widgets(self):
             """Every icon button and separator of every bar."""
@@ -753,6 +763,8 @@ def get_plugin_class():
         # --- lifecycle ---
 
         def on_disable(self):
+            if "css_generator" in self.plugins:
+                self.plugins["css_generator"].remove_mode_listener(self._on_mode)
             if self._sync_id:
                 self.glib.source_remove(self._sync_id)
                 self._sync_id = 0

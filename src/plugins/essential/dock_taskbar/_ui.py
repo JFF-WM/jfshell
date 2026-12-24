@@ -427,6 +427,7 @@ class DockTaskbarUI:
                 inner.append(dots)
                 inner.append(image)
         button.set_child(inner)
+        button.launcher_icon = icon_name  # pyright: ignore
         button.launcher_image = image  # pyright: ignore
         button.add_css_class("dock-taskbar-button")
         button.set_halign(Gtk.Align.CENTER)
@@ -436,6 +437,18 @@ class DockTaskbarUI:
         # First child: the revealer was added to the dock when the layout was built.
         bar.dock.prepend(button)
         bar.launcher_button = button
+
+    def show_launcher_icon(self, bar, icon_name):
+        """Puts another icon in the launcher button, at the size of the old one."""
+        button = bar.launcher_button
+        if button is None or button.launcher_icon == icon_name:
+            return
+        old, new = button.launcher_image, self._launcher_image(icon_name)
+        inner = old.get_parent()
+        inner.insert_child_after(new, old)
+        inner.remove(old)
+        button.launcher_icon, button.launcher_image = icon_name, new
+        self._refresh_launcher(bar)
 
     def _launcher_image(self, icon_name):
         """The launcher icon, sized like the app icons.
@@ -460,7 +473,7 @@ class DockTaskbarUI:
                 # A full colour icon keeps its own colours.
                 Gtk.IconLookupFlags.FORCE_SYMBOLIC
                 if icon_name.endswith("-symbolic")
-                else Gtk.IconLookupFlags.NONE,
+                else Gtk.IconLookupFlags(0),
             )
             gfile = icon.get_file()
             path = gfile.get_path() if gfile is not None else None

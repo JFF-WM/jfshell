@@ -30,9 +30,11 @@ def get_plugin_class():
 
     from src.core.panel_mode import get_panel_mode, other_panel_mode, set_panel_mode
     from src.plugins.core._base import BasePlugin
+    from src.shared.theme_mode import DARK
     from ._apps import by_name, first_pins, new_hits, recent_apps, search
     from ._database import RecentAppsDatabase
     from ._discover import PER_LIST, Discover
+    from ._own_icon import FOLDER as JFF_ICON_FOLDER, ICONS as JFF_ICONS
     from ._scanner import AppScanner
     from ._menu import AppMenuHandler
     from ._remote_apps import RemoteApps
@@ -151,10 +153,15 @@ def get_plugin_class():
             )
 
             self.dockbar_id = "org.jfshell.plugin.dock_taskbar"
-            icon_name = self._gtk_helper.icon_exist(
+            icons = self.gtk.IconTheme.get_for_display(self.appmenu.get_display())
+            icons.add_search_path(str(JFF_ICON_FOLDER))
+            self.icon_name = self._gtk_helper.icon_exist(
                 self.main_icon, self.fallback_main_icons
             )
-            self.appmenu.set_icon_name(icon_name)
+            # The dock puts its own image in the button and follows the mode.
+            self.appmenu.set_icon_name(
+                self.icon_for(self.plugins["css_generator"].mode())
+            )
             self.show_ignored = bool(self.setting(["behavior", "show_ignored"]))
             self.only_flatpak = bool(self.setting(["behavior", "only_flatpak"]))
             self.main_widget = (self.appmenu, "append")
@@ -163,6 +170,13 @@ def get_plugin_class():
             # The popover is built on first use (ensure_popover_launcher): scanning
             # every .desktop file and building the page would slow the startup.
             self.plugins["css_generator"].install_css("app-launcher.css")
+
+        def icon_for(self, mode):
+            """The icon of the button on a dark or light panel. The tile of jff's own
+            icon is light, so a light panel gets the dark one; a chosen icon stays."""
+            if self.main_icon != JFF_ICONS[DARK]:
+                return self.icon_name
+            return JFF_ICONS[mode]
 
         def _create_recent_apps_table(self):
             """Ensures the database table is ready."""
