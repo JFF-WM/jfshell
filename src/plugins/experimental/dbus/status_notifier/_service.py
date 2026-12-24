@@ -12,14 +12,16 @@ Everything in here runs on the global asyncio loop thread. The GTK side
 """
 
 import asyncio
+import html
+import os
 import re
 import typing
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from dbus_fast import BusType, DBusError, Message, PropertyAccess, Variant
+from dbus_fast import BusType, Message, PropertyAccess, Variant
 from dbus_fast import RequestNameReply
 from dbus_fast.aio import MessageBus
-from dbus_fast.constants import MessageType
+from dbus_fast.constants import ErrorType, MessageFlag, MessageType
 from dbus_fast.service import ServiceInterface, dbus_property, method, signal
 
 from src.plugins.core._base import BasePlugin
@@ -28,10 +30,13 @@ from src.shared.concurrency_helper import ConcurrencyHelper
 WATCHER_BUS_NAME = "org.kde.StatusNotifierWatcher"
 WATCHER_OBJECT_PATH = "/StatusNotifierWatcher"
 DEFAULT_ITEM_PATH = "/StatusNotifierItem"
+DBUS = "org.freedesktop.DBus"
+CALL_TIMEOUT = 10.0  # for an app that hangs
 
-_NAME_OWNER_CHANGED_RULE = (
-    "type='signal',sender='org.freedesktop.DBus',"
-    "interface='org.freedesktop.DBus',member='NameOwnerChanged'"
+_RULES = (
+    f"type='signal',sender='{DBUS}',interface='{DBUS}',member='NameOwnerChanged'",
+    # What another tray reports, while it owns the name.
+    f"type='signal',sender='{WATCHER_BUS_NAME}',interface='{WATCHER_BUS_NAME}'",
 )
 
 
@@ -48,9 +53,11 @@ class StatusNotifierWatcher(ServiceInterface):
         self.concurrency_helper = ConcurrencyHelper(panel_instance)
         # item_id ("<bus name><object path>") -> StatusNotifierItem
         self.items: Dict[str, "StatusNotifierItem"] = {}
-        # object path -> bus name of the last RegisterStatusNotifierItem caller
-        self._register_senders: Dict[str, str] = {}
-        self._registering: typing.Set[str] = set()
+        self._registering: Dict[str, "StatusNotifierItem"] = {}
+        self._tasks: typing.Set[asyncio.Task] = set()
+        # Unique name of another tray that owns the watcher's name, if any.
+        self._other: Optional[str] = None
+        self._closed = False
 
     # ------------------------------------------------------------------ run
     def run_server_in_background(self, panel_instance=None):
@@ -59,72 +66,159 @@ class StatusNotifierWatcher(ServiceInterface):
 
     async def _run(self):
         try:
-            self.bus = await MessageBus(bus_type=BusType.SESSION).connect()
-            self.bus.add_message_handler(self.handle_message)
-            # NameOwnerChanged is only delivered to connections that asked
-            # for it. Without this match rule vanished apps were never noticed
-            # and their icons stayed in the tray forever.
-            await self.bus.call(
-                Message(
-                    destination="org.freedesktop.DBus",
-                    path="/org/freedesktop/DBus",
-                    interface="org.freedesktop.DBus",
-                    member="AddMatch",
-                    signature="s",
-                    body=[_NAME_OWNER_CHANGED_RULE],
-                )
-            )
-            self.bus.export(WATCHER_OBJECT_PATH, self)
-            reply = await self.bus.request_name(WATCHER_BUS_NAME)
-            if reply != RequestNameReply.PRIMARY_OWNER:
-                self.logger.warning(
-                    f"{WATCHER_BUS_NAME} is owned by another tray host "
-                    f"(reply={reply!r}); apps will register with it instead."
-                )
+            bus = await MessageBus(bus_type=BusType.SESSION).connect()
+            self.bus = bus
+            if self._closed:
+                bus.disconnect()
                 return
-            self.logger.info("StatusNotifierWatcher is running.")
-            self.StatusNotifierHostRegistered()
+            bus.add_message_handler(self.handle_message)
+            for rule in _RULES:
+                await self._ask_bus("AddMatch", rule)
+            bus.export(WATCHER_OBJECT_PATH, self)
+            reply = await bus.request_name(WATCHER_BUS_NAME)
+            if reply == RequestNameReply.PRIMARY_OWNER:
+                self.logger.info("StatusNotifierWatcher is running.")
+                self.StatusNotifierHostRegistered()
+                return
+            # Queued for the name: it comes to this watcher once the other is gone.
+            self._other = await self._owner_of(WATCHER_BUS_NAME)
+            await self._follow_other()
         except Exception as e:
-            self.logger.error(f"Failed to start StatusNotifierWatcher: {e}")
+            if not self._closed:
+                self.logger.error(f"Failed to start StatusNotifierWatcher: {e}")
+
+    def close(self):
+        """Give up the name and drop all items. Runs on the asyncio thread."""
+        self._closed = True
+        for task in list(self._tasks):
+            task.cancel()
+        for item_id in list(self.items):
+            self.items.pop(item_id).announce_removed()
+        if self.bus is not None and self.bus.connected:
+            self.bus.disconnect()
+
+    def _start(self, coro):
+        task = asyncio.ensure_future(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _ask_bus(self, member: str, name: str) -> Any:
+        """Call a method of the bus itself that takes one string."""
+        reply = await self.bus.call(  # pyright: ignore
+            Message(
+                destination=DBUS,
+                path="/org/freedesktop/DBus",
+                interface=DBUS,
+                member=member,
+                signature="s",
+                body=[name],
+            )
+        )
+        if reply.message_type != MessageType.METHOD_RETURN:
+            return None
+        return reply.body[0] if reply.body else True
+
+    async def _owner_of(self, name: str) -> Optional[str]:
+        """The unique name of the connection that owns ``name``."""
+        return name if name.startswith(":") else await self._ask_bus("GetNameOwner", name)
+
+    # ------------------------------------------------------- another tray
+    async def _follow_other(self):
+        """Show the items that another tray keeps."""
+        self.logger.info(f"Showing the tray items kept by {self._other}")
+        host = f"org.kde.StatusNotifierHost-{os.getpid()}"
+        await self.bus.request_name(host)  # pyright: ignore
+        await self._call_other("RegisterStatusNotifierHost", "s", [host])
+        reply = await self._call_other(
+            "Get",
+            "ss",
+            [WATCHER_BUS_NAME, "RegisteredStatusNotifierItems"],
+            "org.freedesktop.DBus.Properties",
+        )
+        if reply.message_type == MessageType.METHOD_RETURN:
+            for name in reply.body[0].value:
+                self._start(self._register(*self.parse_registration(name, None)))
+
+    async def _call_other(self, member, signature, body, interface=WATCHER_BUS_NAME):
+        message = Message(
+            destination=WATCHER_BUS_NAME,
+            path=WATCHER_OBJECT_PATH,
+            interface=interface,
+            member=member,
+            signature=signature,
+            body=body,
+        )
+        call = self.bus.call(message)  # pyright: ignore
+        return await asyncio.wait_for(call, CALL_TIMEOUT)
+
+    def _on_watcher_owner(self, owner: str):
+        """The watcher's name went to this tray, to another one, or to nobody."""
+        if owner == self.bus.unique_name:  # pyright: ignore
+            if self._other is not None:
+                self._other = None
+                self.StatusNotifierHostRegistered()
+        elif owner:
+            self._other = owner
+            self._start(self._follow_other())
 
     # ------------------------------------------------------- bus messages
     def handle_message(self, message):
         """
-        Called for every message the connection sees. We only care about
-        * RegisterStatusNotifierItem(path) calls - to learn who the caller is
-          (apps that register by object path give no bus name), and
-        * NameOwnerChanged - to drop items whose app went away.
+        Called for every message the connection sees. Registrations are answered
+        here: only the message tells who the caller is, which an app that gives an
+        object path relies on, and an app may wait for the answer before it can
+        talk to anyone.
         """
-        try:
-            if (
-                message.message_type == MessageType.METHOD_CALL
-                and message.member == "RegisterStatusNotifierItem"
-                and message.sender
-                and message.body
-                and isinstance(message.body[0], str)
-                and message.body[0].startswith("/")
-            ):
-                self._register_senders[message.body[0]] = message.sender
-            elif (
-                message.message_type == MessageType.SIGNAL
-                and message.member == "NameOwnerChanged"
-                and message.interface == "org.freedesktop.DBus"
-            ):
-                name, _old_owner, new_owner = message.body
-                if not new_owner:
-                    self.handle_name_vanished(name)
-        except Exception as e:
-            self.logger.error(f"Error handling DBus message: {e}")
+        if (
+            message.message_type == MessageType.METHOD_CALL
+            and message.member == "RegisterStatusNotifierItem"
+            and message.path == WATCHER_OBJECT_PATH
+            and message.interface in (None, WATCHER_BUS_NAME)
+        ):
+            return self._answer_registration(message)
+        if message.message_type != MessageType.SIGNAL:
+            return None
+        if message.interface == DBUS and message.member == "NameOwnerChanged":
+            name, _old_owner, new_owner = message.body
+            if name == WATCHER_BUS_NAME:
+                self._on_watcher_owner(new_owner)
+            elif not new_owner:
+                self.handle_name_vanished(name)
+        elif message.interface == WATCHER_BUS_NAME and message.sender == self._other:
+            if message.member == "StatusNotifierItemRegistered":
+                name, path = self.parse_registration(message.body[0], None)
+                self._start(self._register(name, path))
+            elif message.member == "StatusNotifierItemUnregistered":
+                name, path = self.parse_registration(message.body[0], None)
+                self.unregister_item(f"{name}{path}")
+        return None
+
+    def _answer_registration(self, message):
+        argument = message.body[0] if message.signature == "s" else ""
+        name, path = self.parse_registration(argument, message.sender)
+        valid = bool(name) and name != DBUS
+        if valid:
+            self._start(self._register(name, path))
+        if message.flags & MessageFlag.NO_REPLY_EXPECTED:
+            return True
+        if valid:
+            return Message.new_method_return(message)
+        return Message.new_error(
+            message, ErrorType.INVALID_ARGS, f"Not a tray item: {argument!r}"
+        )
 
     def handle_name_vanished(self, bus_name: str):
-        gone = [i for i in self.items.values() if i.service_name == bus_name]
-        for item in gone:
-            self.unregister_item(item.item_id)
+        for item in list(self._registering.values()):
+            if bus_name in (item.service_name, item.owner):
+                item.gone = True
+        for item in list(self.items.values()):
+            if bus_name in (item.service_name, item.owner):
+                self.unregister_item(item.item_id)
 
     # -------------------------------------------------------- registration
     @staticmethod
     def parse_registration(
-        service_or_path: str, sender_for_path: Optional[str]
+        service_or_path: str, sender: Optional[str]
     ) -> typing.Tuple[Optional[str], str]:
         """
         Spec: the argument is a bus name, or (libappindicator) an object path
@@ -132,55 +226,62 @@ class StatusNotifierWatcher(ServiceInterface):
         Returns (bus_name, object_path); bus_name None if it cannot be found.
         """
         if service_or_path.startswith("/"):
-            return sender_for_path, service_or_path
-        if "/" in service_or_path:
-            name, path = service_or_path.split("/", 1)
-            return name, "/" + path
-        return service_or_path, DEFAULT_ITEM_PATH
+            return sender, service_or_path
+        name, slash, path = service_or_path.partition("/")
+        return name or None, f"/{path}" if slash else DEFAULT_ITEM_PATH
 
     @method()
-    async def RegisterStatusNotifierItem(self, service_or_path: "s"):  # pyright: ignore
-        if not service_or_path or service_or_path == "org.freedesktop.DBus":
-            self.logger.warning(f"Ignoring invalid registration: {service_or_path!r}")
-            return
-        service_name, object_path = self.parse_registration(
-            service_or_path, self._register_senders.pop(service_or_path, None)
+    def RegisterStatusNotifierItem(self, service_or_path: "s"):  # pyright: ignore
+        """Only here to be listed: ``handle_message`` answers it."""
+
+    def _is_known(self, owner: str, object_path: str) -> bool:
+        """An app may register twice, by its name and by the path of its item."""
+        return any(
+            (item.owner, item.object_path) == (owner, object_path)
+            for item in (*self.items.values(), *self._registering.values())
         )
-        if not service_name:
-            self.logger.warning(
-                f"Cannot find the caller of path registration {service_or_path}"
-            )
-            return
+
+    async def _register(self, service_name: str, object_path: str):
         item_id = f"{service_name}{object_path}"
-        if item_id in self.items or item_id in self._registering:
-            return  # apps often register twice
-        self._registering.add(item_id)
         try:
+            owner = await self._owner_of(service_name)
+            if not owner:
+                self.logger.warning(f"Nobody owns the tray item {item_id}")
+                return
+            if self._is_known(owner, object_path):
+                return
             item = StatusNotifierItem(
                 self.bus,  # pyright: ignore
                 service_name,
                 object_path,
                 self.obj,
             )
-            if not await item.initialize():
+            item.owner = owner
+            self._registering[item_id] = item
+            try:
+                ready = await item.initialize()
+            finally:
+                self._registering.pop(item_id, None)
+            if item.gone or not ready:
+                item.disconnect_signals()
                 self.logger.warning(f"Failed to initialize tray item {item_id}")
                 return
             self.items[item_id] = item
-            self.StatusNotifierItemRegistered(item_id)
-            self._emit_items_changed()
+            if self._other is None:
+                self.StatusNotifierItemRegistered(item_id)
+                self._emit_items_changed()
             await item.announce()
         except Exception as e:
             self.logger.error(f"Error registering tray item {item_id}: {e}")
-        finally:
-            self._registering.discard(item_id)
 
     def unregister_item(self, item_id: str):
         item = self.items.pop(item_id, None)
         if item is None:
             return
         self.logger.info(f"Removing tray icon {item_id}")
-        self.StatusNotifierItemUnregistered(item_id)
-        self._emit_items_changed()
+        if self._other is None:
+            self.StatusNotifierItemUnregistered(item_id)
+            self._emit_items_changed()
         item.announce_removed()
 
     def _emit_items_changed(self):
@@ -243,11 +344,18 @@ class StatusNotifierItem(BasePlugin):
         "type",
         "toggle-type",
         "toggle-state",
+        "children-display",
     ]
-    # (SNI signal handler name, what changed)
+    MENU_SIGNALS: typing.Final[typing.Tuple[str, ...]] = (
+        "layout_updated",
+        "items_properties_updated",
+    )
     SIGNALS: typing.Final[typing.List[str]] = [
         "on_new_icon",
         "on_new_attention_icon",
+        "on_new_overlay_icon",
+        "on_new_icon_theme_path",
+        "on_new_menu",
         "on_new_status",
         "on_new_title",
         "on_new_tool_tip",
@@ -263,6 +371,8 @@ class StatusNotifierItem(BasePlugin):
         super().__init__(panel_instance)
         self.bus: MessageBus = bus
         self.service_name: str = service_name
+        self.owner: str = service_name  # the unique name behind it
+        self.gone = False  # closed while it was being added
         self.object_path: str = object_path
         self.item_id: str = f"{service_name}{object_path}"
         self.item: typing.Any = None
@@ -272,6 +382,8 @@ class StatusNotifierItem(BasePlugin):
         self.icon_pixmap: typing.Optional[list] = None
         self.attention_icon_name: str = ""
         self.attention_icon_pixmap: typing.Optional[list] = None
+        self.overlay_icon_name: str = ""
+        self.overlay_icon_pixmap: typing.Optional[list] = None
         self.icon_theme_path: str = ""
         self.status: str = "Active"
         self.title: str = ""
@@ -282,6 +394,9 @@ class StatusNotifierItem(BasePlugin):
         self._dbusmenu: typing.Any = None
         self.on_layout_changed: typing.Optional[typing.Callable[[], None]] = None
         self._removed = False
+        self._menu_order = asyncio.Lock()
+        self._refreshing = False
+        self._changed_again = False
 
     # ------------------------------------------------------------ messages
     def get_message(self) -> typing.Dict[str, typing.Any]:
@@ -296,6 +411,8 @@ class StatusNotifierItem(BasePlugin):
                 "icon_pixmap": self.icon_pixmap,
                 "attention_icon_name": self.attention_icon_name,
                 "attention_icon_pixmap": self.attention_icon_pixmap,
+                "overlay_icon_name": self.overlay_icon_name,
+                "overlay_icon_pixmap": self.overlay_icon_pixmap,
                 "icon_theme_path": self.icon_theme_path,
                 "status": self.status,
                 "title": self.title,
@@ -315,6 +432,7 @@ class StatusNotifierItem(BasePlugin):
 
     def announce_removed(self):
         self._removed = True
+        self.disconnect_signals()
         try:
             self.ipc_server.handle_msg(
                 {
@@ -342,24 +460,41 @@ class StatusNotifierItem(BasePlugin):
 
     @staticmethod
     def _strip_markup(text: str) -> str:
-        return re.sub(r"<[^>]*>", "", text or "").strip()
+        text = re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I)
+        return html.unescape(re.sub(r"<[^>]*>", "", text)).strip()
 
     async def refresh_properties(self):
-        self.icon_name = await self._get("icon_name", "") or ""
-        self.icon_pixmap = await self._get("icon_pixmap") or None
-        self.attention_icon_name = await self._get("attention_icon_name", "") or ""
-        self.attention_icon_pixmap = await self._get("attention_icon_pixmap") or None
-        self.icon_theme_path = await self._get("icon_theme_path", "") or ""
-        self.status = await self._get("status", "Active") or "Active"
-        self.title = await self._get("title", "") or ""
-        self.item_is_menu = bool(await self._get("item_is_menu", False))
-        menu_path = await self._get("menu", "") or ""
-        self.menu_path = str(menu_path)
-        tip = await self._get("tool_tip")
-        if tip and len(tip) >= 4:
-            self.tooltip = (self._strip_markup(tip[2]), self._strip_markup(tip[3]))
-        else:
-            self.tooltip = (self.title, "")
+        defaults = {
+            "icon_name": "",
+            "icon_pixmap": None,
+            "attention_icon_name": "",
+            "attention_icon_pixmap": None,
+            "overlay_icon_name": "",
+            "overlay_icon_pixmap": None,
+            "icon_theme_path": "",
+            "status": "Active",
+            "title": "",
+            "item_is_menu": False,
+            "menu": "",
+            "tool_tip": None,
+        }
+        reads = asyncio.gather(*(self._get(prop) for prop in defaults))
+        values = await asyncio.wait_for(reads, CALL_TIMEOUT)
+        found = {
+            prop: value or default
+            for (prop, default), value in zip(defaults.items(), values)
+        }
+        tip = found.pop("tool_tip")
+        menu_path = str(found.pop("menu"))
+        for prop, value in found.items():
+            setattr(self, prop, value)
+        texts = tip[2:4] if tip and len(tip) >= 4 else ("", "")
+        title, text = (self._strip_markup(part) for part in texts)
+        self.tooltip = (title, text) if title or text else (self.title, "")
+        if menu_path != self.menu_path:
+            self._forget_menu()
+            self.menu_path = menu_path
+            self._on_layout_updated()
 
     async def _is_service_name_valid(self) -> bool:
         """The name must still have an owner, otherwise retrying is pointless."""
@@ -424,17 +559,33 @@ class StatusNotifierItem(BasePlugin):
             if subscribe is not None:
                 subscribe(self._on_item_changed)
 
+    def disconnect_signals(self):
+        for name in self.SIGNALS:
+            forget = getattr(self.item, name.replace("on_", "off_", 1), None)
+            if forget is not None:
+                try:
+                    forget(self._on_item_changed)
+                except Exception:
+                    pass  # was never connected
+        self._forget_menu()
+
     def _on_item_changed(self, *_args):
-        asyncio.ensure_future(self._refresh_and_announce())
+        # An animated icon changes faster than it can be read.
+        self._changed_again = True
+        if not self._refreshing:
+            self._refreshing = True
+            asyncio.ensure_future(self._refresh_and_announce())
 
     async def _refresh_and_announce(self):
-        if self._removed:
-            return
         try:
-            await self.refresh_properties()
-            await self.announce()
+            while self._changed_again and not self._removed:
+                self._changed_again = False
+                await self.refresh_properties()
+                await self.announce()
         except Exception as e:
-            self.logger.error(f"Could not refresh {self.item_id}: {e}")
+            self.logger.error(f"Could not refresh {self.item_id}: {e!r}")
+        finally:
+            self._refreshing = False
 
     # ------------------------------------------------------------- clicks
     async def _call(self, method_name: str, *args) -> bool:
@@ -442,11 +593,20 @@ class StatusNotifierItem(BasePlugin):
         if func is None:
             return False
         try:
-            await func(*args)
+            await asyncio.wait_for(func(*args), CALL_TIMEOUT)
             return True
         except Exception as e:
-            self.logger.warning(f"{method_name} failed for {self.item_id}: {e}")
+            self.logger.warning(f"{method_name} failed for {self.item_id}: {e!r}")
             return False
+
+    @property
+    def takes_token(self) -> bool:
+        """Whether the app can use a token to bring its window to the front."""
+        return hasattr(self.item, "call_provide_xdg_activation_token")
+
+    async def provide_token(self, token: str):
+        if token and self.takes_token:
+            await self._call("provide_xdg_activation_token", token)
 
     async def activate(self, x: int = 0, y: int = 0) -> bool:
         return await self._call("activate", x, y)
@@ -466,31 +626,52 @@ class StatusNotifierItem(BasePlugin):
             return self._dbusmenu
         if not self.menu_path or self.menu_path == "/":
             return None
-        introspection = await self.bus.introspect(self.service_name, self.menu_path)
-        proxy = self.bus.get_proxy_object(
-            self.service_name, self.menu_path, introspection
-        )
+        path = self.menu_path
+        introspection = await self.bus.introspect(self.service_name, path)
+        proxy = self.bus.get_proxy_object(self.service_name, path, introspection)
         iface = proxy.get_interface("com.canonical.dbusmenu")
+        if self._dbusmenu is not None or path != self.menu_path:
+            return self._dbusmenu  # changed, or someone else was faster
         # Subscribe exactly once; re-subscribing on every rebuild stacked up
         # handlers and caused rebuild storms.
-        iface.on_layout_updated(self._on_layout_updated)
+        for name in self.MENU_SIGNALS:
+            subscribe = getattr(iface, f"on_{name}", None)
+            if subscribe is not None:
+                subscribe(self._on_layout_updated)
         self._dbusmenu = iface
         return iface
+
+    def _forget_menu(self):
+        iface, self._dbusmenu = self._dbusmenu, None
+        for name in self.MENU_SIGNALS if iface is not None else ():
+            forget = getattr(iface, f"off_{name}", None)
+            if forget is not None:
+                forget(self._on_layout_updated)
 
     def _on_layout_updated(self, *_args):
         if self.on_layout_changed:
             self.on_layout_changed()
 
-    async def fetch_menu_layout(self) -> typing.List[dict]:
-        """Current menu as a nested list of dicts ([] if the item has none)."""
+    async def fetch_menu_layout(
+        self, parent: int = 0, about_to_show: bool = True
+    ) -> typing.List[dict]:
+        """The entries of the menu, or of the submenu ``parent``, as a nested list
+        of dicts ([] if there are none).
+
+        Args:
+            about_to_show: Tell the app that the menu opens. Many fill it only
+                then. Not for a menu that is open: some report a change each time.
+        """
         iface = await self._get_dbusmenu()
         if iface is None:
             return []
-        try:
-            await iface.call_about_to_show(0)  # apps fill menus lazily
-        except Exception:
-            pass
-        _revision, layout = await iface.call_get_layout(0, -1, self.MENU_PROPS)
+        if about_to_show:
+            try:
+                await asyncio.wait_for(iface.call_about_to_show(parent), CALL_TIMEOUT)
+            except Exception:
+                pass
+        call = iface.call_get_layout(parent, -1, self.MENU_PROPS)
+        _revision, layout = await asyncio.wait_for(call, CALL_TIMEOUT)
         return self.parse_layout(layout)
 
     @classmethod
@@ -520,18 +701,24 @@ class StatusNotifierItem(BasePlugin):
                 "toggle_type": props.get("toggle-type", ""),
                 "toggle_state": props.get("toggle-state", -1),
             }
-            if grand_children:
+            if grand_children or props.get("children-display") == "submenu":
                 entry["submenu"] = cls._parse_children(grand_children)
             items.append(entry)
         return items
 
-    async def menu_event(self, menu_item_id: int, event: str = "clicked") -> bool:
-        iface = await self._get_dbusmenu()
-        if iface is None:
-            return False
-        try:
-            await iface.call_event(menu_item_id, event, Variant("s", ""), 0)
-            return True
-        except DBusError as e:
-            self.logger.warning(f"Menu event failed for {self.item_id}: {e}")
-            return False
+    async def menu_event(
+        self, menu_item_id: int, event: str = "clicked", token: str = ""
+    ) -> bool:
+        """``clicked``, or ``opened`` and ``closed`` for a menu (0 is the root)."""
+        async with self._menu_order:
+            try:
+                iface = await self._get_dbusmenu()
+                if iface is None:
+                    return False
+                await self.provide_token(token)
+                call = iface.call_event(menu_item_id, event, Variant("s", ""), 0)
+                await asyncio.wait_for(call, CALL_TIMEOUT)
+                return True
+            except Exception as e:
+                self.logger.warning(f"Menu {event} failed for {self.item_id}: {e!r}")
+                return False

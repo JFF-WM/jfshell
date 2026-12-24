@@ -1,12 +1,7 @@
 def get_plugin_metadata(panel_instance):
     container = panel_instance.config_handler.get_root_setting(
-        ["org.jfshell.plugin.status_notifier", "panel"], None
+        ["org.jfshell.plugin.status_notifier", "panel"], "top-panel-center"
     )
-
-    if container is None:
-        container = "top-panel-center"
-        plugin_id = ["org.jfshell.plugin.status_notifier"]
-        panel_instance.config_handler.set_root_setting(plugin_id, container)
 
     about = (
         "This plugin acts as a system tray client for jfshell.",
@@ -30,10 +25,11 @@ def get_plugin_metadata(panel_instance):
 def get_plugin_class():
     import asyncio
     import os
-    import re
-    from gi.repository import Gdk, GLib, Gtk  # pyright: ignore
+    from gi.repository import Gdk, Gio, GLib, Gtk  # pyright: ignore
     from src.plugins.core._base import BasePlugin
+    from src.plugins.core._event_loop import get_global_loop
     from ._service import StatusNotifierWatcher, WATCHER_BUS_NAME
+    from ._tray_menu import TrayMenu
 
     class SystrayClientPlugin(BasePlugin):
         """
@@ -51,6 +47,7 @@ def get_plugin_class():
         """
 
         ICON_SIZE = 20
+        OVERLAY_SIZE = 10
 
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
@@ -63,8 +60,12 @@ def get_plugin_class():
             self._rebuild_pending = set()
             self._themes_added = set()
 
-            self.subscribe_to_icon_updates()
-            self.subscribe_to_removal_events()
+            self._subscriptions = (
+                ("tray_icon_name_updated", self.on_icon_updated),
+                ("tray_icon_removed", self.on_tray_icon_removed),
+            )
+            for event, callback in self._subscriptions:
+                self.ipc_server.add_event_subscriber(event, callback)
 
             container_id = "org.jfshell.plugin.status_notifier"
             default_container_name = "top_panel_box_systray"
@@ -103,16 +104,6 @@ def get_plugin_class():
             self.notifier_watcher.run_server_in_background()
             self.plugins["css_generator"].install_css("status-notifier.css")
 
-        def subscribe_to_icon_updates(self):
-            self.ipc_server.add_event_subscriber(
-                event_type="tray_icon_name_updated", callback=self.on_icon_updated
-            )
-
-        def subscribe_to_removal_events(self):
-            self.ipc_server.add_event_subscriber(
-                event_type="tray_icon_removed", callback=self.on_tray_icon_removed
-            )
-
         # ------------------------------------------------- event callbacks
         # These run on the asyncio thread: only hop to the GTK thread here.
         def on_icon_updated(self, message: dict):
@@ -126,6 +117,8 @@ def get_plugin_class():
         # ------------------------------------------------------ GTK thread
         def _apply_item_update(self, data: dict):
             item_id = data["item_id"]
+            if self.notifier_watcher is None:
+                return  # turned off in the meantime
             self.items[item_id] = data["item"]
             self._add_theme_path(data.get("icon_theme_path"))
             button = self.tray_button.get(item_id)
@@ -148,15 +141,14 @@ def get_plugin_class():
             self._rebuild_pending.discard(item_id)
             if button is None:
                 return
-            popover = getattr(button, "_tray_popover", None)
-            if popover is not None:
-                self._clear_listbox(popover.get_child())
-                popover.unparent()
+            button._tray_menu.destroy()  # pyright: ignore
             self.tray_box.remove(button)
 
         # ------------------------------------------------------------ icons
-        def _pixmap_to_texture(self, pixmap_data):
+        def _pixmap_to_texture(self, pixmap_data, size):
             """
+            The smallest picture that is sharp at ``size`` device pixels.
+
             SNI pixmaps are ARGB32 in network byte order (bytes A,R,G,B);
             GdkPixbuf wants R,G,B,A. Passing the bytes through unchanged
             swapped the colour channels.
@@ -164,11 +156,14 @@ def get_plugin_class():
             try:
                 if not pixmap_data:
                     return None
-                entries = [e for e in pixmap_data if len(e) == 3 and e[0] > 0]
+                entries = [
+                    e for e in pixmap_data if len(e) == 3 and e[0] > 0 and e[1] > 0
+                ]
                 if not entries:
                     return None
-                width, height, raw = min(
-                    entries, key=lambda e: abs(e[0] - self.ICON_SIZE)
+                entries.sort(key=lambda e: e[0])
+                width, height, raw = next(
+                    (e for e in entries if e[0] >= size), entries[-1]
                 )
                 argb = bytes(raw)
                 if len(argb) != width * height * 4:
@@ -193,7 +188,7 @@ def get_plugin_class():
                 self.logger.error(f"Failed to build tray pixmap: {e}")
                 return None
 
-        def _make_image(self, name, pixmap):
+        def _make_image(self, name, pixmap, size, fallback=True):
             """Icon name (or file path) if available, else the pixmap."""
             image = None
             if name:
@@ -205,15 +200,35 @@ def get_plugin_class():
                     if theme is None or theme.has_icon(name):
                         image = Gtk.Image.new_from_icon_name(name)
             if image is None:
-                texture = self._pixmap_to_texture(pixmap)
+                scale = self.tray_box.get_scale_factor()
+                texture = self._pixmap_to_texture(pixmap, size * scale)
                 if texture is not None:
                     image = Gtk.Image.new_from_paintable(texture)
             if image is None:
+                if not fallback:
+                    return None
                 image = Gtk.Image.new_from_icon_name(
                     name or "application-x-executable-symbolic"
                 )
-            image.set_pixel_size(self.ICON_SIZE)
+            image.set_pixel_size(size)
             return image
+
+        def _with_overlay(self, image, data: dict):
+            """The icon, with the small one that some apps put on its corner."""
+            badge = self._make_image(
+                data.get("overlay_icon_name"),
+                data.get("overlay_icon_pixmap"),
+                self.OVERLAY_SIZE,
+                fallback=False,
+            )
+            if badge is None:
+                return image
+            badge.add_css_class("tray-overlay")
+            badge.set_halign(Gtk.Align.END)
+            badge.set_valign(Gtk.Align.END)
+            overlay = Gtk.Overlay(child=image)
+            overlay.add_overlay(badge)
+            return overlay
 
         def _refresh_button(self, button, data: dict):
             attention = data.get("status") == "NeedsAttention" and (
@@ -228,7 +243,8 @@ def get_plugin_class():
             else:
                 name, pixmap = data.get("icon_name"), data.get("icon_pixmap")
                 button.remove_css_class("tray-attention")
-            button.set_child(self._make_image(name, pixmap))
+            image = self._make_image(name, pixmap, self.ICON_SIZE)
+            button.set_child(self._with_overlay(image, data))
 
             title, text = data.get("tooltip") or ("", "")
             tooltip = "\n".join(p for p in (title, text) if p)
@@ -262,10 +278,12 @@ def get_plugin_class():
             scroll.connect("scroll", self._on_scroll, item_id)
             button.add_controller(scroll)
 
-            popover = Gtk.Popover()
-            popover.set_parent(button)
-            popover.set_child(self._new_listbox(item_id))
-            button._tray_popover = popover  # pyright: ignore
+            button._tray_menu = TrayMenu(  # pyright: ignore
+                button,
+                0,
+                lambda entry, event: self._on_menu_event(item_id, entry, event),
+                lambda submenu: self._open_submenu(item_id, submenu.menu_id),
+            )
 
             data["item"].on_layout_changed = lambda i=item_id: (
                 self.schedule_in_gtk_thread(self._on_layout_changed, i)
@@ -274,13 +292,22 @@ def get_plugin_class():
             self.tray_box.append(button)
             return button
 
-        def _new_listbox(self, item_id: str):
-            listbox = Gtk.ListBox()
-            listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-            listbox.connect("row-activated", self._on_row_activated, item_id)
-            return listbox
-
         # ----------------------------------------------------------- clicks
+        def _token_for(self, item) -> str:
+            """Lets the app bring its window to the front, which a Wayland
+            compositor only allows for a click."""
+            if not item.takes_token:
+                return ""
+            try:
+                context = Gdk.Display.get_default().get_app_launch_context()
+                app = Gio.AppInfo.create_from_commandline(
+                    "true", None, Gio.AppInfoCreateFlags.NONE
+                )
+                return context.get_startup_notify_id(app, []) or ""
+            except Exception as e:
+                self.logger.warning(f"No activation token: {e}")
+                return ""
+
         def _on_primary_click(self, _button, item_id: str):
             item = self.items.get(item_id)
             if item is None:
@@ -288,11 +315,14 @@ def get_plugin_class():
             if item.item_is_menu:
                 self.run_in_async_task(self._show_menu(item_id))
             else:
-                self.run_in_async_task(self._activate_or_menu(item_id))
+                self.run_in_async_task(self._activate_or_menu(item_id, self._token_for(item)))
 
-        async def _activate_or_menu(self, item_id: str):
+        async def _activate_or_menu(self, item_id: str, token: str):
             item = self.items.get(item_id)
-            if item and not await item.activate(0, 0):
+            if item is None:
+                return
+            await item.provide_token(token)
+            if not await item.activate(0, 0):
                 await self._show_menu(item_id)
 
         def _on_middle_click(self, _gesture, _n_press, _x, _y, item_id: str):
@@ -322,141 +352,87 @@ def get_plugin_class():
                 # No dbusmenu: let the app draw its own context menu.
                 await item.context_menu(0, 0)
                 return
-            self.schedule_in_gtk_thread(self._populate_and_popup, item_id, layout, True)
+            self.schedule_in_gtk_thread(self._show_layout, item_id, 0, layout)
+
+        def _show_layout(self, item_id: str, menu_id: int, layout):
+            """Fills the menu, or a submenu of it, and opens it."""
+            button = self.tray_button.get(item_id)
+            if button is None:
+                return
+            menu = button._tray_menu  # pyright: ignore
+            if menu_id:
+                menu = menu.submenu(menu_id)
+            if menu is None:
+                return
+            if layout is not None:
+                menu.show_layout(layout)
+            menu.open()
+
+        def _open_submenu(self, item_id: str, menu_id: int):
+            if item := self.items.get(item_id):
+                self.run_in_async_task(self._fetch_submenu(item, menu_id))
+
+        async def _fetch_submenu(self, item, menu_id: int):
+            """Many apps fill a submenu only when it is about to open."""
+            try:
+                layout = await item.fetch_menu_layout(menu_id)
+            except Exception as e:
+                self.logger.warning(f"Submenu of {item.item_id} not read: {e!r}")
+                layout = None  # shows what came with the whole menu
+            self.schedule_in_gtk_thread(
+                self._show_layout, item.item_id, menu_id, layout
+            )
+
+        def _on_menu_event(self, item_id: str, entry: int, event: str):
+            item = self.items.get(item_id)
+            if item is None:
+                return
+            token = self._token_for(item) if event == "clicked" else ""
+            self.run_in_async_task(item.menu_event(entry, event, token))
 
         def _on_layout_changed(self, item_id: str):
-            """LayoutUpdated while the menu is open: refresh it (debounced)."""
+            """The menu changed while it is open: refresh it (debounced)."""
             button = self.tray_button.get(item_id)
-            popover = getattr(button, "_tray_popover", None)
-            if popover is None or not popover.is_visible():
+            if button is None or not button._tray_menu.is_visible():
                 return  # menus are fetched fresh on every open
             if item_id in self._rebuild_pending:
                 return
             self._rebuild_pending.add(item_id)
-            self.run_in_async_task(self._rebuild_open_menu(item_id))
+            self.run_in_async_task(self._refresh_open_menu(item_id))
 
-        async def _rebuild_open_menu(self, item_id: str):
+        async def _refresh_open_menu(self, item_id: str):
             try:
                 await asyncio.sleep(0.25)  # debounce bursts of LayoutUpdated
                 item = self.items.get(item_id)
                 if item is None:
                     return
-                layout = await item.fetch_menu_layout()
-                self.schedule_in_gtk_thread(
-                    self._populate_and_popup, item_id, layout, False
-                )
+                layout = await item.fetch_menu_layout(about_to_show=False)
+                self.schedule_in_gtk_thread(self._update_open_menu, item_id, layout)
             except Exception as e:
-                self.logger.error(f"Menu rebuild failed for {item_id}: {e}")
+                self.logger.error(f"Menu refresh failed for {item_id}: {e!r}")
             finally:
                 self._rebuild_pending.discard(item_id)
 
-        def _clear_listbox(self, listbox):
-            if not isinstance(listbox, Gtk.ListBox):
-                return
-            while row := listbox.get_first_child():
-                if sub := getattr(row, "_submenu_popover", None):
-                    self._clear_listbox(sub.get_child())
-                    sub.unparent()  # parented to the row: must go first
-                listbox.remove(row)
-
-        def _populate_and_popup(self, item_id: str, layout: list, popup: bool):
+        def _update_open_menu(self, item_id: str, layout: list):
             button = self.tray_button.get(item_id)
-            if button is None:
-                return
-            popover = button._tray_popover  # pyright: ignore
-            listbox = popover.get_child()
-            self._clear_listbox(listbox)
-            self._build_menu(listbox, layout, item_id)
-            if popup:
-                popover.popup()
-
-        def _on_row_activated(self, listbox, row, item_id: str):
-            if sub := getattr(row, "_submenu_popover", None):
-                sub.popup()
-                return
-            menu_item_id = row.get_name()
-            if not menu_item_id or not (item := self.items.get(item_id)):
-                return
-            if inner := listbox.get_ancestor(Gtk.Popover):
-                inner.popdown()
-            if button := self.tray_button.get(item_id):
-                button._tray_popover.popdown()  # pyright: ignore
-            self.run_in_async_task(item.menu_event(int(menu_item_id), "clicked"))
-
-        @staticmethod
-        def _normalize_label(label: str) -> str:
-            """Drop mnemonic underscores ("_Quit" -> "Quit", "__" -> "_")."""
-            if not isinstance(label, str):
-                return ""
-            return re.sub(r"_(.)?", lambda m: m.group(1) or "", label).strip()
-
-        def _build_menu(self, listbox, menu_data: list, item_id: str):
-            visible = [i for i in menu_data if i.get("visible", True)]
-            if not visible:
-                row = Gtk.ListBoxRow()
-                row.set_child(Gtk.Label(label="No actions available", xalign=0.5))
-                row.set_sensitive(False)
-                listbox.append(row)
-                return
-            for item in visible:
-                if item.get("type") == "separator":
-                    row = Gtk.ListBoxRow()
-                    row.set_child(Gtk.Separator())
-                    row.set_selectable(False)
-                    row.set_activatable(False)
-                    listbox.append(row)
-                    continue
-
-                label_text = self._normalize_label(item.get("label", ""))
-                if not label_text and not item.get("submenu"):
-                    continue
-
-                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-                for side in ("top", "bottom", "start", "end"):
-                    getattr(box, f"set_margin_{side}")(8)
-
-                if item.get("toggle_state") == 1:
-                    box.append(Gtk.Image.new_from_icon_name("object-select-symbolic"))
-                icon = self._menu_icon(item)
-                if icon:
-                    box.append(icon)
-                label = Gtk.Label(label=label_text, xalign=0)
-                label.set_hexpand(True)
-                box.append(label)
-
-                row = Gtk.ListBoxRow()
-                row.set_child(box)
-                if submenu_data := item.get("submenu"):
-                    sub_popover = Gtk.Popover()
-                    sub_listbox = self._new_listbox(item_id)
-                    sub_popover.set_child(sub_listbox)
-                    box.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-                    sub_popover.set_parent(row)
-                    row._submenu_popover = sub_popover  # pyright: ignore
-                    self._build_menu(sub_listbox, submenu_data, item_id)
-                row.set_name(str(item["id"]))
-                enabled = bool(item.get("enabled", True))
-                row.set_sensitive(enabled)
-                row.set_activatable(enabled)
-                listbox.append(row)
-
-        def _menu_icon(self, item: dict):
-            """dbusmenu icon-name, or PNG bytes in icon-data."""
-            icon_name = item.get("icon_name")
-            if isinstance(icon_name, str) and icon_name:
-                return Gtk.Image.new_from_icon_name(icon_name)
-            icon_data = item.get("icon_data")
-            if isinstance(icon_data, (bytes, bytearray)) and icon_data[:4] == b"\x89PNG":
-                try:
-                    texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(bytes(icon_data)))
-                    image = Gtk.Image.new_from_paintable(texture)
-                    image.set_pixel_size(16)
-                    return image
-                except GLib.Error:
-                    return None
-            return None
+            if button is not None and button._tray_menu.is_visible():
+                button._tray_menu.show_layout(layout)
 
         # --------------------------------------------------------- lifecycle
+        def on_disable(self):
+            """Gives the tray's name back, for another tray or the next start."""
+            watcher = getattr(self, "notifier_watcher", None)
+            if watcher is None:
+                return
+            self.notifier_watcher = None
+            get_global_loop().call_soon_threadsafe(watcher.close)
+            for event, callback in self._subscriptions:
+                callbacks = self.ipc_server.event_subscribers.get(event, [])
+                if callback in callbacks:
+                    callbacks.remove(callback)
+            for item_id in list(self.tray_button):
+                self._remove_button(item_id)
+
         def on_stop(self):
             self.logger.info("SystrayClientPlugin has stopped.")
 
