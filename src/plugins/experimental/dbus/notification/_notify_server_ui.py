@@ -21,12 +21,21 @@ def get_plugin_class():
     """
     Returns the UI plugin class.
     """
-    import re
+    import mimetypes
+    import os
+    import subprocess
+
     from src.core.panel_mode import is_single_mode
     from src.plugins.core._base import BasePlugin
     from src.shared.beside_clock import place_beside_clock
     from ._utils import NotifyUtils
     from ._activate import activate_notification, waits_for_answer
+    from ._files import target_of
+    from ._popup_view import PopupCard, PopupStack
+
+    # Older ones make room; they stay in the history.
+    MAX_CARDS = 4
+    MAX_HEIGHT = 640
 
     class UI(BasePlugin):
         """
@@ -40,7 +49,9 @@ def get_plugin_class():
             super().__init__(panel_instance)
             self.panel = panel_instance
             self.notify_utils = NotifyUtils(self.panel)
-            self.active_popups = {}
+            self.active_popups = {}  # id -> card
+            self.window = None
+            self.stack = None
             self.server = None  # set by the NotificationDaemon that owns us
 
         def on_start(self):
@@ -55,21 +66,8 @@ def get_plugin_class():
                 ["org.jfshell.plugin.notify_client", "show_messages"], True
             )
             self.timeout = self.get_root_setting(
-                ["org.jfshell.plugin.notify_client", "timeout"], 10
+                ["org.jfshell.plugin.notify_client", "server_timeout"], 10
             )
-
-        def _extract_first_uri_from_text(self, text: str) -> str | None:
-            url_regex = r"(?:https?|ftp|file)://\S+|www\.\S+"
-            matches = re.findall(url_regex, text)
-            if matches:
-                uri = matches[0].rstrip(".,;")
-                if uri.startswith("www.") and "://" not in uri:
-                    uri = "http://" + uri
-                return uri
-            return None
-
-        def _strip_html_tags(self, text: str) -> str:
-            return re.sub(r"<[^>]*>", "", text)
 
         def _get_server(self):
             return self.server
@@ -80,10 +78,15 @@ def get_plugin_class():
             ``notify_app`` says whether the app is told that the notification
             closed (NotificationClosed). It is not when the toast only timed out.
             """
-            window = self.active_popups.pop(notification_id, None)
-            if window is None:
-                return False  # already closed (e.g. timer fired after a click)
-            window.destroy()
+            card = self.active_popups.pop(notification_id, None)
+            if card is None:
+                return False  # already closed
+            self.stack.drop(card)
+            if self.active_popups:
+                self._fit_window()
+            else:
+                self.window.destroy()
+                self.window = self.stack = None
 
             server = self._get_server()
             if server and notify_app:
@@ -99,29 +102,53 @@ def get_plugin_class():
                 notification_id, reason=1, notify_app=False
             )
 
-        def on_notification_click(self, gesture, n_press, x, y, notification, *args):
+        def on_card_clicked(self, notification):
             nid = notification.get("id", 0)
-            # Right click just dismisses; left click opens the app/link.
-            if gesture.get_current_button() == 1:
-                server = self._get_server()
-                try:
-                    activate_notification(
-                        self,
-                        notification,
-                        emit_action=server.emit_action if server else None,
-                    )
-                except Exception as e:
-                    self.logger.error(f"Failed to open notification {nid}: {e}")
+            server = self._get_server()
+            try:
+                activate_notification(
+                    self,
+                    notification,
+                    emit_action=server.emit_action if server else None,
+                )
+            except Exception as e:
+                self.logger.error(f"Failed to open notification {nid}: {e}")
             self.dismiss_notification(nid)
 
-        def on_action_clicked(self, action_id, notification, window):
+        def on_action_clicked(self, action_id, nid):
             try:
                 server = self._get_server()
                 if server:
-                    server.emit_action(notification.get("id", 0), action_id)
+                    server.emit_action(nid, action_id)
             except Exception as e:
                 self.logger.error(f"Failed to invoke action {action_id}: {e}")
-            self.dismiss_notification(notification.get("id", 0))
+            self.dismiss_notification(nid)
+
+        def on_file_clicked(self, what, path, nid):
+            """The buttons of a saved file."""
+            if what == "copy":
+                self.run_in_thread(self._copy_picture, path)
+                return
+            self.cmd.open_url(
+                target_of(path) if what == "open" else os.path.dirname(path)
+            )
+            self.dismiss_notification(nid)
+
+        def _copy_picture(self, path):
+            """Thread: wl-copy, since a popup without the keyboard may not copy."""
+            kind = mimetypes.guess_type(path)[0] or "image/png"
+            try:
+                with open(path, "rb") as picture:
+                    subprocess.run(
+                        ["wl-copy", "--type", kind],
+                        stdin=picture,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=10,
+                        check=True,
+                    )
+            except (OSError, subprocess.SubprocessError) as e:
+                self.logger.error(f"Could not copy {path}: {e}")
 
         def _place_at_top(self, window, box):
             """At the top; jff centers what is anchored to one edge only."""
@@ -133,106 +160,63 @@ def get_plugin_class():
             box.set_margin_start(10)
             box.set_margin_end(10)
 
+        def _open_window(self):
+            """One window for all cards, above the clock of the single panel or at
+            the top of the focused output."""
+            single = is_single_mode(self.panel)
+            self.stack = PopupStack(newest_last=single)
+            self.window = self.gtk.Window()
+            self.window.add_css_class("notify-window")
+            self.layer_shell.init_for_window(self.window)
+            self.layer_shell.set_layer(self.window, self.layer_shell.Layer.TOP)
+            if single:
+                place_beside_clock(
+                    self.layer_shell, self.window, self.stack, self.config_handler
+                )
+            else:
+                self._place_at_top(self.window, self.stack)
+            self.window.set_child(self.stack)
+
         def show_popup(self, notification):
-            """
-            Renders a transient notification window: beside the clock of the single
-            panel, else at the top of the focused output.
-            """
+            """Shows a new notification, or the new text of one that is showing."""
             self.notify_reload_config()
             if not self.show_messages:
                 return
-
             nid = notification.get("id", 0)
-            popup_width = self.setting(["popup_width"])
-            popup_height = self.setting(["popup_height"])
+            stays = waits_for_answer(notification)
+            card = PopupCard(
+                notification,
+                width=self.setting(["popup_width"]),
+                seconds=None if stays else self.timeout,
+                icon_of=self.notify_utils.load_icon,
+                preview_of=self.notify_utils.load_picture,
+                on_open=lambda: self.on_card_clicked(notification),
+                on_action=lambda key: self.on_action_clicked(key, nid),
+                on_file=lambda what, path: self.on_file_clicked(what, path, nid),
+                on_close=lambda: self.dismiss_notification(nid),
+                on_expire=lambda: self._expire_notification(nid),
+            )
+            if self.window is None:
+                self._open_window()
+            self.stack.add(card, instead_of=self.active_popups.get(nid))
+            self.active_popups[nid] = card
+            self._fit_window()
+            self.window.present()
+            while len(self.active_popups) > 1 and (
+                len(self.active_popups) > MAX_CARDS or self.stack.height() > MAX_HEIGHT
+            ):
+                self._expire_notification(self._first_to_go())
 
-            # A replacing notification (same id) supersedes the old toast
-            old_window = self.active_popups.pop(nid, None)
-            if old_window is not None:
-                old_window.destroy()
+        def _fit_window(self):
+            """As small as its cards allow."""
+            self.window.set_default_size(self.setting(["popup_width"]), 1)
 
-            window = self.gtk.Window()
-            window.add_css_class("notify-window")
-
-            self.layer_shell.init_for_window(window)
-            self.layer_shell.set_layer(window, self.layer_shell.Layer.TOP)
-
-            # --- UI Construction ---
-            vbox = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=10)
-            vbox.add_css_class("notification-box")
-            if is_single_mode(self.panel):
-                place_beside_clock(
-                    self.layer_shell, window, vbox, self.config_handler
-                )
-            else:
-                self._place_at_top(window, vbox)
-
-            click_gesture = self.gtk.GestureClick.new()
-            click_gesture.set_button(0)
-            click_gesture.connect("released", self.on_notification_click, notification)
-            vbox.add_controller(click_gesture)
-            vbox.set_cursor(self.gdk.Cursor.new_from_name("pointer", None))
-
-            preview = self.notify_utils.load_preview(notification, 240, 135)
-            if preview:
-                vbox.append(preview)
-            else:
-                icon = self.notify_utils.load_icon(notification)
-                icon.set_pixel_size(48)
-                vbox.append(icon)
-
-            summary_label = self.gtk.Label(label=notification.get("summary", ""))
-            summary_label.add_css_class("notification-summary")
-            summary_label.set_wrap(True)
-            vbox.append(summary_label)
-
-            body_text = self._strip_html_tags(notification.get("body", ""))
-            body_label = self.gtk.Label(label=body_text)
-            body_label.add_css_class("notification-body")
-            body_label.set_wrap(True)
-            body_label.set_max_width_chars(100)
-            body_label.set_lines(5)
-            body_label.set_halign(self.gtk.Align.CENTER)
-            vbox.append(body_label)
-
-            # Actions
-            actions = notification.get("actions", [])
-            if actions:
-                action_box = self.gtk.Box(
-                    orientation=self.gtk.Orientation.HORIZONTAL, spacing=5
-                )
-                action_box.set_halign(self.gtk.Align.CENTER)
-                for i in range(0, len(actions), 2):
-                    if i + 1 < len(actions):
-                        action_id, action_label = actions[i], actions[i + 1]
-                        if action_id == "default":
-                            continue
-                        btn = self.gtk.Button(label=action_label)
-                        btn.add_css_class("notification-action-button")
-                        btn.connect(
-                            "clicked",
-                            lambda _, aid=action_id: self.on_action_clicked(
-                                aid, notification, window
-                            ),
-                        )
-                        action_box.append(btn)
-                if action_box.get_first_child():
-                    vbox.append(action_box)
-
-            close_button = self.gtk.Button(label="Close")
-            close_button.add_css_class("notify-close-button")
-            close_button.connect("clicked", lambda _: self.dismiss_notification(nid))
-            vbox.append(close_button)
-
-            window.set_child(vbox)
-            window.set_default_size(popup_width, popup_height)
-
-            self.active_popups[nid] = window
-            window.present()
-
-            if not waits_for_answer(notification):
-                self.glib.timeout_add_seconds(
-                    self.timeout, self._expire_notification, nid
-                )
+        def _first_to_go(self):
+            """The oldest card, an urgent one only when all are urgent."""
+            ids = list(self.active_popups)[:-1]
+            for nid in ids:
+                if not waits_for_answer(self.active_popups[nid].notification):
+                    return nid
+            return ids[0]
 
     return UI

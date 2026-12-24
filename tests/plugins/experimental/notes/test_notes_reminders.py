@@ -53,7 +53,8 @@ def test_the_date_leaves_the_line():
 def test_only_urgent_ones_without_a_timeout_wait():
     urgent = {"hints": {"urgency": 2}, "expire_timeout": 0}
     assert waits_for_answer(urgent)
-    assert not waits_for_answer({**urgent, "expire_timeout": -1})
+    assert waits_for_answer({**urgent, "expire_timeout": -1})
+    assert not waits_for_answer({**urgent, "expire_timeout": 5000})
     assert not waits_for_answer({"hints": {"urgency": 1}, "expire_timeout": 0})
     assert not waits_for_answer({"hints": None, "expire_timeout": 0})
 

@@ -15,7 +15,7 @@ def split_level(percent: float, limit: float) -> Tuple[float, float]:
     return fill, min((percent - 100) / (limit - 100), 1.0)
 
 
-class _Fill(Gtk.Widget):
+class Fill(Gtk.Widget):
     """The left part of its room, in its CSS ``color``; it glides to a new size."""
 
     __gtype_name__ = "JFShellCapsuleFill"
@@ -63,8 +63,8 @@ class LevelCapsule(Gtk.Overlay):
         self._limit = 100.0
         self.dragging = False
 
-        self._fill = _Fill("level-fill")
-        self._over = _Fill("level-over")
+        self._fill = Fill("level-fill")
+        self._over = Fill("level-over")
         self.set_child(self._fill)
         self.add_overlay(self._over)
 

@@ -4,13 +4,8 @@ org.jfshell.plugin.notify_server_ui {
     settings {
         popup_width {
             type "int"
-            default 399
+            default 360
             hint "Width of the notification popup, in pixels."
-        }
-        popup_height {
-            type "int"
-            default 150
-            hint "Height of the notification popup, in pixels."
         }
         popup_position_y {
             type "int"

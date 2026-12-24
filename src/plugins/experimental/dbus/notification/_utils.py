@@ -5,8 +5,9 @@ from io import BytesIO
 from typing import Optional, Dict, Any
 
 from PIL import Image
-from gi.repository import Gdk, Gtk, GdkPixbuf
+from gi.repository import Gdk, Gio, Gtk, GdkPixbuf
 from src.plugins.core._base import BasePlugin
+from ._activate import app_candidates
 from ._files import hinted_image
 
 CUSTOM_ICON = {"notify-send": "cs-notifications-symbolic"}
@@ -165,12 +166,19 @@ class NotifyUtils(BasePlugin):
             del self._previews[next(iter(self._previews))]
         picture.set_paintable(texture)
 
-    def _themed_icon(self, name: str) -> Gtk.Image:
-        """The icon ``name``, or a bell when the theme does not have it."""
+    def _themed_icon(self, name: str, notification: Dict[str, Any]) -> Gtk.Image:
+        """The icon ``name``, else the one of the app that sent it, else a bell."""
         theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
-        return Gtk.Image.new_from_icon_name(
-            name if theme.has_icon(name) else FALLBACK_ICON
-        )
+        if theme.has_icon(name):
+            return Gtk.Image.new_from_icon_name(name)
+        for app in app_candidates(notification):
+            try:
+                icon = Gio.DesktopAppInfo.new(f"{app}.desktop").get_icon()
+            except (TypeError, AttributeError):  # no such app
+                continue
+            if icon is not None:
+                return Gtk.Image.new_from_gicon(icon)
+        return Gtk.Image.new_from_icon_name(FALLBACK_ICON)
 
     def load_icon(self, notification: Dict[str, Any]) -> Gtk.Image:
         try:
@@ -208,13 +216,13 @@ class NotifyUtils(BasePlugin):
                 clean_path = app_icon.replace("file://", "")
                 if self.is_valid_path(clean_path):
                     return Gtk.Image.new_from_file(clean_path)
-                return self._themed_icon(app_icon)
+                return self._themed_icon(app_icon, notification)
 
             # Fallback
             icon_name = CUSTOM_ICON.get(
                 app_name.lower(), app_name.lower().replace(" ", "-")
             )
-            return self._themed_icon(icon_name)
+            return self._themed_icon(icon_name, notification)
 
         except Exception:
             return Gtk.Image.new_from_icon_name("message-new-symbolic")

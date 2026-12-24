@@ -174,7 +174,8 @@ def get_plugin_class():
         def CloseNotification(self, id: "u"):
             if id in self.notifications:
                 del self.notifications[id]
-                self.NotificationClosed(id, 1)
+                self.NotificationClosed(id, 3)
+                GLib.idle_add(self.ui.dismiss_notification, id, 3, False)
 
         @signal()
         def NotificationClosed(self, id: "u", reason: "u") -> "uu":

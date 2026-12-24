@@ -15,53 +15,120 @@ window.notify-window,
   background: transparent;
 }
 
-.notification-box {
-  background-color: var(--color-bg-popover);
-  border: 1px solid var(--color-separator-line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-window-float);
-  padding: 12px;
+.notify-popup {
+  border: 1px solid color-mix(in srgb, var(--main-text, #ffffff) 16%, transparent);
+  border-radius: 18px;
+  /* The shade is opaque: whatever is behind must not show through the text. */
+  background-color: var(--panel-shade, #07090a);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--color-bg-panel) 55%, transparent),
+    color-mix(in srgb, var(--color-bg-panel) 55%, transparent)
+  );
+  animation: notify-in 160ms ease;
 }
 
-.notification-summary {
-  font-weight: var(--font-weight-bold);
-  color: var(--theme-fg-label-primary);
+@keyframes notify-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.notification-body {
-  color: var(--theme-fg-label-secondary);
+.notify-popup.urgent {
+  border-color: var(--theme-status-danger, #e5484d);
 }
 
-.notification-action-button,
-.notify-close-button {
-  background-color: transparent;
-  background-image: none;
-  border-radius: var(--radius-m);
-  box-shadow: none;
+.notify-popup label {
+  color: var(--main-text, #ffffff);
 }
 
-.notification-action-button:hover,
-.notify-close-button:hover {
-  background-color: var(--color-bg-button-flat-hover);
+.notify-popup-row {
+  padding: 4px;
 }
 
-.notification-action-button {
-  background-color: var(--color-bg-button-normal);
+.notify-popup .notification-preview {
+  border-radius: 11px;
 }
 
-.notify-close-button {
-  min-width: 24px;
-  min-height: 24px;
+.notify-tile-icon {
+  border-radius: 12px;
+}
+
+.notify-tile-icon.drawn {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.notify-popup.urgent .notify-tile-icon.drawn {
+  background-color: var(--theme-status-danger, #e5484d);
+}
+
+.notify-tile-icon.drawn image {
+  color: var(--theme-fg-on-accent, #ffffff);
+}
+
+.notify-popup label.notify-popup-note {
+  font-size: 0.85em;
+  opacity: 0.65;
+  font-feature-settings: "tnum";
+}
+
+.notify-popup-title {
+  font-weight: 700;
+}
+
+.notify-popup label.notify-popup-text {
+  font-size: 0.95em;
+  opacity: 0.8;
+}
+
+.notify-popup button.notify-popup-close {
+  min-width: 26px;
+  min-height: 26px;
   padding: 0;
-  border-radius: 999px;
-  background-color: transparent;
-  background-image: none;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
   box-shadow: none;
 }
 
-.notify-close-button:hover {
-  background-color: var(--color-bg-button-flat-hover);
-  color: var(--theme-status-danger);
+.notify-popup-close image {
+  -gtk-icon-size: 15px;
+  color: var(--main-text, #ffffff);
+  opacity: 0.6;
+}
+
+.notify-popup flowboxchild {
+  padding: 0;
+}
+
+.notify-popup button.notify-popup-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background-image: none;
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 12%, transparent);
+  box-shadow: none;
+}
+
+.notify-popup button.notify-popup-close:hover,
+.notify-popup button.notify-popup-button:hover {
+  background-color: color-mix(in srgb, var(--main-text, #ffffff) 22%, transparent);
+}
+
+.notify-popup button.notify-popup-button.first {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.notify-popup button.notify-popup-button.first:hover {
+  background-color: color-mix(in srgb, var(--theme-status-accent, #3584e4) 85%, #ffffff);
+}
+
+.notify-popup button.notify-popup-button.first label {
+  color: var(--theme-fg-on-accent, #ffffff);
+}
+
+.notify-time {
+  color: var(--theme-status-accent, #3584e4);
 }
 
 /* ---- Page of the clock popover ------------------------------------------
