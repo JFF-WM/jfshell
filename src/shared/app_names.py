@@ -4,6 +4,9 @@ from functools import lru_cache
 
 from gi.repository import Gio  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
 
 @lru_cache(maxsize=256)
 def app_name(app_id: str) -> str:
@@ -11,7 +14,7 @@ def app_name(app_id: str) -> str:
     if not app_id:
         return ""
     if app_id == "org.jfshell":
-        return "Panel"
+        return tr("Panel")
     name = None
     try:
         info = Gio.DesktopAppInfo.new(f"{app_id}.desktop")

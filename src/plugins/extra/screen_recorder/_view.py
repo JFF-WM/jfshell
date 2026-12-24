@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from gi.repository import Gdk, GLib, Gtk, Pango  # pyright: ignore
 
+from src.shared.i18n import tr
 from src.shared.monitor_layout import monitor_rects
 
 from . import _stage as stage
@@ -14,16 +15,21 @@ from ._windows import WindowCard
 
 SCREEN, WINDOW, REGION = "screen", "window", "region"
 MODES = (
-    (SCREEN, "Screen", "tabler-device-desktop-symbolic"),
-    (WINDOW, "Window", "tabler-app-window-symbolic"),
-    (REGION, "Region", "tabler-select-all-symbolic"),
+    (SCREEN, tr("Screen"), "tabler-device-desktop-symbolic"),
+    (WINDOW, tr("Window"), "tabler-app-window-symbolic"),
+    (REGION, tr("Region"), "tabler-select-all-symbolic"),
 )
 COMPUTER, MICROPHONE = "computer", "microphone"
 SOUNDS = (
-    (COMPUTER, "Computer sound", "tabler-volume-symbolic", "tabler-volume-off-symbolic"),
+    (
+        COMPUTER,
+        tr("Computer sound"),
+        "tabler-volume-symbolic",
+        "tabler-volume-off-symbolic",
+    ),
     (
         MICROPHONE,
-        "Microphone",
+        tr("Microphone"),
         "tabler-microphone-symbolic",
         "tabler-microphone-off-symbolic",
     ),
@@ -160,9 +166,12 @@ class SoundRow(Gtk.Box):
         self.button.set_icon_name(self.icons[0 if self.on else 1])
         _mark(self.button, "on", self.on)
         self.button.set_tooltip_text(
-            f"{self.title}: " + ("on, click to leave it out" if self.on else "off")
+            f"{self.title}: "
+            + (tr("on, click to leave it out") if self.on else tr("off"))
         )
-        self.off.set_label(self.title if self.choices else f"{self.title}: none found")
+        self.off.set_label(
+            self.title if self.choices else tr("{title}: none found", title=self.title)
+        )
         self.off.set_visible(not self.on)
         self.dropdown.set_visible(self.on)
         self.bar.set_visible(self.on)
@@ -261,10 +270,10 @@ class RecorderView(Gtk.Stack):
         chips = _box(spacing=6)
         self.chips = {}
         for name, tooltip in (
-            ("fps", "Frame rate: click for the next one"),
-            ("crf", "Quality: click for the next one"),
-            ("cursor", "Whether the pointer is in the video"),
-            ("countdown", "Countdown before the recording: click for the next one"),
+            ("fps", tr("Frame rate: click for the next one")),
+            ("crf", tr("Quality: click for the next one")),
+            ("cursor", tr("Whether the pointer is in the video")),
+            ("countdown", tr("Countdown before the recording: click for the next one")),
         ):
             chip = self._button(
                 "", "recorder-chip", lambda name=name: self._change(name), tooltip
@@ -287,12 +296,12 @@ class RecorderView(Gtk.Stack):
 
         self.recents = _box(vertical=True, spacing=6)
         head = _box()
-        title = _label("Last recordings", "recorder-dim")
+        title = _label(tr("Last recordings"), "recorder-dim")
         title.set_hexpand(True)
         head.append(title)
         head.append(
             self._button(
-                "Open folder", "recorder-link", lambda: self._on_action("folder")
+                tr("Open folder"), "recorder-link", lambda: self._on_action("folder")
             )
         )
         self.recents.append(head)
@@ -311,7 +320,7 @@ class RecorderView(Gtk.Stack):
         page.append(self.monitor_area)
         self.monitor_buttons: Dict[str, Gtk.Button] = {}
         self.all_button = self._button(
-            "All monitors", "recorder-chip", lambda: self._pick_output(None)
+            tr("All monitors"), "recorder-chip", lambda: self._pick_output(None)
         )
         self.all_button.set_halign(Gtk.Align.CENTER)
         page.append(self.all_button)
@@ -338,9 +347,9 @@ class RecorderView(Gtk.Stack):
         icon.set_vexpand(True)
         icon.set_valign(Gtk.Align.END)
         page.append(icon)
-        text = _label("Drag over the screen to choose the area", "", 0.5)
+        text = _label(tr("Drag over the screen to choose the area"), "", 0.5)
         page.append(text)
-        hint = _label("Esc cancels", "recorder-dim", 0.5)
+        hint = _label(tr("Esc cancels"), "recorder-dim", 0.5)
         hint.set_vexpand(True)
         hint.set_valign(Gtk.Align.START)
         page.append(hint)
@@ -416,7 +425,7 @@ class RecorderView(Gtk.Stack):
                 button, index % WINDOWS_PER_ROW, index // WINDOWS_PER_ROW, 1, 1
             )
         if not self.windows:
-            empty = _label("No open windows", "recorder-dim", 0.5)
+            empty = _label(tr("No open windows"), "recorder-dim", 0.5)
             empty.set_size_request(-1, STAGE_HEIGHT)
             empty.set_hexpand(True)
             self.window_grid.attach(empty, 0, 0, WINDOWS_PER_ROW, 1)
@@ -474,10 +483,12 @@ class RecorderView(Gtk.Stack):
         options = self.options
         self.chips["fps"].set_label(f"{options.fps} fps")
         self.chips["crf"].set_label(stage.quality_label(options.crf))
-        self.chips["cursor"].set_label("Pointer" if options.cursor else "No pointer")
+        self.chips["cursor"].set_label(
+            tr("Pointer") if options.cursor else tr("No pointer")
+        )
         _mark(self.chips["cursor"], "on", options.cursor)
         seconds = options.countdown
-        self.chips["countdown"].set_label(f"{seconds} s" if seconds else "No wait")
+        self.chips["countdown"].set_label(f"{seconds} s" if seconds else tr("No wait"))
         _mark(self.chips["countdown"], "on", bool(seconds))
 
     def show_recents(self, recents: List[Recent]) -> None:
@@ -507,7 +518,7 @@ class RecorderView(Gtk.Stack):
                     overlay,
                     "recorder-recent",
                     lambda path=recent.path: self._on_action("play", path),
-                    f"Play {name}",
+                    tr("Play {name}", name=name),
                 )
             )
         for _ in range(len(recents), 3):
@@ -518,11 +529,13 @@ class RecorderView(Gtk.Stack):
 
     def _build_countdown(self) -> Gtk.Widget:
         page = _box(vertical=True, spacing=12)
-        page.append(_label("Recording starts in", "recorder-dim", 0.5))
+        page.append(_label(tr("Recording starts in"), "recorder-dim", 0.5))
         self.count = _label("", "recorder-count", 0.5)
         page.append(self.count)
         page.append(
-            self._button("Cancel", "recorder-plain", lambda: self._on_action("cancel"))
+            self._button(
+                tr("Cancel"), "recorder-plain", lambda: self._on_action("cancel")
+            )
         )
         return page
 
@@ -574,14 +587,14 @@ class RecorderView(Gtk.Stack):
         buttons.append(self.pause_button)
         self.stop_button = self._icon_button(
             "tabler-player-stop-symbolic",
-            "Stop",
+            tr("Stop"),
             "recorder-go",
             lambda: self._on_action("stop"),
         )
         buttons.append(self.stop_button)
         page.append(buttons)
         self.discard_button = self._button(
-            "Discard this recording", "recorder-link", self._discard
+            tr("Discard this recording"), "recorder-link", self._discard
         )
         self.discard_button.set_halign(Gtk.Align.CENTER)
         page.append(self.discard_button)
@@ -604,13 +617,13 @@ class RecorderView(Gtk.Stack):
         self.time.set_label(stage.time_text(seconds))
         words = [stage.size_text(size)]
         if free is not None:
-            words.append(f"{stage.size_text(free)} free")
-        self.size.set_label("Paused" if paused else " · ".join(words))
+            words.append(tr("{size_text} free", size_text=stage.size_text(free)))
+        self.size.set_label(tr("Paused") if paused else " · ".join(words))
         _mark(self.dot, "paused", paused)
         self.pause_icon.set_from_icon_name(
             "tabler-player-play-symbolic" if paused else "tabler-player-pause-symbolic"
         )
-        self.pause_text.set_label("Continue" if paused else "Pause")
+        self.pause_text.set_label(tr("Continue") if paused else tr("Pause"))
 
     def _discard(self) -> None:
         """The second click deletes it."""
@@ -618,13 +631,13 @@ class RecorderView(Gtk.Stack):
             self._on_action("discard")
             return
         self._discarding = True
-        self.discard_button.set_label("Click again to delete it")
+        self.discard_button.set_label(tr("Click again to delete it"))
         self.discard_button.add_css_class("danger")
 
     def keep_recording(self) -> None:
         """Forgets a first click on discard."""
         self._discarding = False
-        self.discard_button.set_label("Discard this recording")
+        self.discard_button.set_label(tr("Discard this recording"))
         self.discard_button.remove_css_class("danger")
 
     def set_busy(self, busy: bool) -> None:

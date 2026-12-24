@@ -7,6 +7,10 @@ to the monitor and stay as they are when the mode changes.
 
 from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
+
+
+from src.shared.i18n import tr
+
 from ._client import HdrState
 
 Look = Dict[str, Any]
@@ -27,9 +31,9 @@ class Mode(NamedTuple):
 MODES = (
     Mode(
         "desktop",
-        "Desktop",
+        tr("Desktop"),
         "tabler-device-desktop-symbolic",
-        "Windows as on a normal screen, nothing added",
+        tr("Windows as on a normal screen, nothing added"),
         {
             "sdr_white": 203,
             "contrast": 1.0,
@@ -40,9 +44,9 @@ MODES = (
     ),
     Mode(
         "movies",
-        "Movies",
+        tr("Movies"),
         "tabler-video-symbolic",
-        "Dimmer windows and softer highlights, for a dark room",
+        tr("Dimmer windows and softer highlights, for a dark room"),
         {
             "sdr_white": 120,
             "contrast": 1.0,
@@ -53,9 +57,9 @@ MODES = (
     ),
     Mode(
         "games",
-        "Games",
+        tr("Games"),
         "tabler-device-gamepad-2-symbolic",
-        "Brighter, stronger colors and easier to see in the dark",
+        tr("Brighter, stronger colors and easier to see in the dark"),
         {
             "sdr_white": 250,
             "contrast": 1.05,
@@ -140,5 +144,5 @@ def from_old_settings(old: Optional[Mapping[str, Any]]) -> Look:
 def status_text(state: HdrState) -> str:
     """One line for the card of a monitor."""
     if state.active:
-        return f"On · up to {state.peak} nits" if state.peak else "On"
-    return "Not working" if state.requested else "Off"
+        return tr("On · up to {peak} nits", peak=state.peak) if state.peak else tr("On")
+    return tr("Not working") if state.requested else tr("Off")

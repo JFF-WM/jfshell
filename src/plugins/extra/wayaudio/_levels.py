@@ -1,5 +1,9 @@
 """Pure helpers of the volume page."""
 
+from src.shared.i18n import tr
+
+
+
 # Sliders go past 100%, where the sound may distort.
 MAX_PERCENT = 150
 
@@ -25,8 +29,8 @@ def boost_css(color: str) -> str:
 
 def hidden_text(count: int, showing: bool) -> str:
     """The button under the applications, for the ones the user hid."""
-    apps = "1 hidden app" if count == 1 else f"{count} hidden apps"
-    return f"Showing {apps}" if showing else apps
+    apps = tr("1 hidden app") if count == 1 else tr("{count} hidden apps", count=count)
+    return tr("Showing {apps}", apps=apps) if showing else apps
 
 
 def chip_rows(names: list, longest: int, room: int) -> list:

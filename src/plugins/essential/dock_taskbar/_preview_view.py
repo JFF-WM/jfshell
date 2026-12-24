@@ -4,6 +4,10 @@ from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
 from gi.repository import Graphene, Gtk, Pango  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
+
 Size = Tuple[int, int]
 
 TAB_ICON = 36  # width of a tab that only shows its icon
@@ -129,7 +133,7 @@ class SoundButton(Gtk.Button):
         self.set_visible(playing or muted)
         name = "volume-off" if muted else "volume"
         self._image.set_from_icon_name(f"tabler-{name}-symbolic")
-        self.set_tooltip_text("Unmute" if muted else "Mute")
+        self.set_tooltip_text(tr("Unmute") if muted else tr("Mute"))
         (self.add_css_class if muted else self.remove_css_class)("muted")
 
 
@@ -210,7 +214,7 @@ class Tile(Gtk.Box):
         close = _button(
             "tabler-x-symbolic",
             "dock-preview-close",
-            "Close",
+            tr("Close"),
             lambda: actions.close(view),
         )
         close.add_css_class("over")
@@ -245,7 +249,7 @@ class _Tab(Gtk.Box):
         self.close = _button(
             "tabler-x-symbolic",
             "dock-preview-close",
-            "Close",
+            tr("Close"),
             lambda: actions.close(window.view),
         )
         self.append(self.close)

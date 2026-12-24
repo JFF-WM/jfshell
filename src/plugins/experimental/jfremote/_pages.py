@@ -5,6 +5,10 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
+
+
+from src.shared.i18n import tr
+
 from . import _model as model
 from ._widgets import Chips, Page, badge, button, card, chip, clear, entry_row, label
 from ._widgets import row, switch
@@ -53,13 +57,13 @@ class PairPage(Gtk.Box):
 
         choices = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, homogeneous=True)
         self.control_button = button(
-            "May control",
+            tr("May control"),
             lambda: self._choose(False),
             "jfremote-toggle",
             icon_name="mouse",
         )
         self.view_button = button(
-            "Only watch",
+            tr("Only watch"),
             lambda: self._choose(True),
             "jfremote-toggle",
             icon_name="eye",
@@ -70,11 +74,11 @@ class PairPage(Gtk.Box):
 
         self.buttons = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         self.new_button = button(
-            "Show the code", self.start, "jfremote-go", icon_name="scan"
+            tr("Show the code"), self.start, "jfremote-go", icon_name="scan"
         )
         self.copy_button = button(
-            "Copy link",
-            lambda: actions.copy(self.code.get("uri", ""), "Link copied"),
+            tr("Copy link"),
+            lambda: actions.copy(self.code.get("uri", ""), tr("Link copied")),
             "jfremote-plain",
             icon_name="copy",
         )
@@ -109,8 +113,11 @@ class PairPage(Gtk.Box):
             left = float(self.code.get("expires") or 0) - time.time()
             address = f"{self.code.get('host')}:{self.code.get('port')}"
             self.text.set_text(
-                f"Good for {model.countdown(left)}. Open the jfconnect app and scan "
-                f"it.\nThis computer is {address}"
+                tr(
+                    "Good for {countdown}. Open the jfconnect app and scan it.\nThis computer is {address}",
+                    countdown=model.countdown(left),
+                    address=address,
+                )
             )
 
     def show_stage(self, stage, error=""):
@@ -128,7 +135,7 @@ class PairPage(Gtk.Box):
             code = Gtk.Picture(paintable=texture, can_shrink=False)
             code.add_css_class("jfremote-code")
             code.set_overflow(Gtk.Overflow.HIDDEN)
-            code.set_alternative_text("Pairing code")
+            code.set_alternative_text(tr("Pairing code"))
             self.picture.append(code)
         elif stage == self.WAITING:
             wait = Gtk.Spinner(spinning=True)
@@ -139,24 +146,26 @@ class PairPage(Gtk.Box):
             self.picture.append(badge("scan", 34, big=True))
         self.title.set_text(
             {
-                self.INTRO: "Pair a phone",
-                self.WAITING: "Making a code",
-                self.CODE: "Scan with the phone",
-                self.EXPIRED: "The code ran out",
-                self.FAILED: "No code this time",
+                self.INTRO: tr("Pair a phone"),
+                self.WAITING: tr("Making a code"),
+                self.CODE: tr("Scan with the phone"),
+                self.EXPIRED: tr("The code ran out"),
+                self.FAILED: tr("No code this time"),
             }[stage]
         )
         self.text.set_text(
             {
-                self.INTRO: "Use your phone as a touchpad, a gamepad or a screen. "
-                "Choose what it may do, then scan the code with the jfconnect app.",
+                self.INTRO: tr(
+                    "Use your phone as a touchpad, a gamepad or a screen. "
+                    "Choose what it may do, then scan the code with the jfconnect app."
+                ),
                 self.WAITING: "",
-                self.EXPIRED: "Codes are good for a short time only.",
+                self.EXPIRED: tr("Codes are good for a short time only."),
                 self.FAILED: error,
             }.get(stage, "")
         )
         if stage == self.CODE and texture is None:
-            self.title.set_text("Open this link on the phone")
+            self.title.set_text(tr("Open this link on the phone"))
         self.new_button.set_visible(stage in (self.INTRO, self.EXPIRED, self.FAILED))
         self.copy_button.set_visible(stage == self.CODE)
         self.tick()
@@ -175,11 +184,11 @@ class DesktopPage(Page):
         now = state.status.get("overrides") or {}
         words = []
         if now.get("scales_active"):
-            words.append("screens are zoomed")
+            words.append(tr("screens are zoomed"))
         if now.get("layers_hidden"):
-            words.append("panels are hidden")
+            words.append(tr("panels are hidden"))
         if now.get("dragging"):
-            words.append("a window is being dragged")
+            words.append(tr("a window is being dragged"))
         return words
 
     def signature(self, state):
@@ -191,52 +200,54 @@ class DesktopPage(Page):
         )
 
     def build(self, state):
-        self.body.append(label("Scripts and screens", "jfremote-title"))
-        scripts = card("Scripts")
+        self.body.append(label(tr("Scripts and screens"), "jfremote-title"))
+        scripts = card(tr("Scripts"))
         for name, words in state.scripts:
             scripts.append(
                 row(
                     words,
                     None,
                     button(
-                        "Run",
+                        tr("Run"),
                         lambda n=name, w=words: self.actions.run_script(n, w),
                         "jfremote-plain",
                         icon_name="player-play",
-                        tooltip=f"Run {name}",
+                        tooltip=tr("Run {name}", name=name),
                     ),
                 )
             )
         if not state.scripts:
             scripts.append(
                 label(
-                    "Put Python scripts in jfremote's scripts folder to run them here "
-                    "and from the phone.",
+                    tr(
+                        "Put Python scripts in jfremote's scripts folder to run them here "
+                        "and from the phone."
+                    ),
                     "jfremote-dim",
                     wrap=True,
                 )
             )
         self.body.append(scripts)
 
-        screens = card("Screens")
+        screens = card(tr("Screens"))
         lit = sum(m.enabled for m in state.monitors)
         for monitor in state.monitors:
             power = switch(
                 monitor.enabled,
                 lambda on, n=monitor.name: self.actions.set_monitor(n, on),
-                f"{monitor.name} is on",
+                tr("{name} is on", name=monitor.name),
             )
             if monitor.enabled and lit < 2:
                 power.set_sensitive(False)
-                power.set_tooltip_text("The only screen that is on")
+                power.set_tooltip_text(tr("The only screen that is on"))
             size = (
                 f"{monitor.width} × {monitor.height}"
                 if monitor.width and monitor.height
-                else ("On" if monitor.enabled else "Off")
+                else (tr("On") if monitor.enabled else tr("Off"))
             )
             screens.append(row(monitor.name, size, power))
         if not state.monitors:
-            screens.append(label("jff reports no screens.", "jfremote-dim"))
+            screens.append(label(tr("jff reports no screens."), "jfremote-dim"))
         self.body.append(screens)
 
         pointer = card()
@@ -246,7 +257,7 @@ class DesktopPage(Page):
         spin.set_value(size if isinstance(size, (int, float)) else 64)
         spin.connect("value-changed", self._cursor_changed)
         pointer.append(
-            row("Pointer size", "While a phone moves it, in pixels", spin)
+            row(tr("Pointer size"), tr("While a phone moves it, in pixels"), spin)
         )
         self.body.append(pointer)
 
@@ -254,12 +265,14 @@ class DesktopPage(Page):
         back = card()
         back.append(
             row(
-                "Put the desktop back",
-                "Now: " + ", ".join(changed)
+                tr("Put the desktop back"),
+                tr("Now: ") + ", ".join(changed)
                 if changed
-                else "Zoom, panels, pointer and dragging, if a phone left them changed",
+                else tr(
+                    "Zoom, panels, pointer and dragging, if a phone left them changed"
+                ),
                 button(
-                    "Put back",
+                    tr("Put back"),
                     self.actions.restore_desktop,
                     "jfremote-go" if changed else "jfremote-plain",
                     icon_name="restore",
@@ -298,11 +311,11 @@ class PrivacyPage(Page):
 
     def build(self, state):
         status = state.status
-        self.body.append(label("Privacy and activity", "jfremote-title"))
+        self.body.append(label(tr("Privacy and activity"), "jfremote-title"))
 
-        private = card("Private apps")
+        private = card(tr("Private apps"))
         private.append(
-            label("Phones never see or hear these.", "jfremote-dim", wrap=True)
+            label(tr("Phones never see or hear these."), "jfremote-dim", wrap=True)
         )
         apps = [str(a) for a in status.get("private_apps") or []]
         if apps:
@@ -313,13 +326,13 @@ class PrivacyPage(Page):
                     chip(
                         app,
                         lambda a=app: self.actions.set_private(a, False),
-                        f"Take {app} off the list",
-                    )
+                        tr("Take {app} off the list", app=app),
+                    ),
                 )
             private.append(line)
         field, _ = entry_row(
-            "App id or pattern, for example *keepass*",
-            "Add",
+            tr("App id or pattern, for example *keepass*"),
+            tr("Add"),
             lambda text: self.actions.set_private(text, True),
         )
         private.append(field)
@@ -327,16 +340,16 @@ class PrivacyPage(Page):
 
         locked = status.get("locked_ips") or []
         if locked:
-            blocked = card("Blocked addresses")
+            blocked = card(tr("Blocked addresses"))
             for item in locked:
                 address = str(item.get("ip", ""))
                 left = model.duration(float(item.get("seconds_left") or 0))
                 blocked.append(
                     row(
                         address,
-                        f"Too many wrong tries, blocked for {left} more",
+                        tr("Too many wrong tries, blocked for {left} more", left=left),
                         button(
-                            "Unblock",
+                            tr("Unblock"),
                             lambda a=address: self.actions.unblock(a),
                             "jfremote-plain",
                         ),
@@ -345,7 +358,7 @@ class PrivacyPage(Page):
             if len(locked) > 1:
                 blocked.append(
                     button(
-                        "Unblock all",
+                        tr("Unblock all"),
                         lambda: self.actions.unblock(None),
                         "jfremote-plain",
                     )
@@ -358,13 +371,13 @@ class PrivacyPage(Page):
     def _activity(self, state):
         box = card()
         top = Gtk.Box()
-        title = label("Activity", "jfremote-strong")
+        title = label(tr("Activity"), "jfremote-strong")
         title.set_hexpand(True)
         top.append(title)
         top.append(
             button(
-                "Copy log",
-                lambda: self.actions.copy("\n".join(state.log), "Log copied"),
+                tr("Copy log"),
+                lambda: self.actions.copy("\n".join(state.log), tr("Log copied")),
                 "jfremote-plain",
                 icon_name="copy",
             )
@@ -379,40 +392,45 @@ class PrivacyPage(Page):
             words = label(what, wrap=True)
             words.set_hexpand(True)
             grid.attach(words, 1, line, 1, 1)
-        box.append(grid if found else label("Nothing yet.", "jfremote-dim"))
+        box.append(grid if found else label(tr("Nothing yet."), "jfremote-dim"))
         return box
 
     def _connection(self, status):
         bluetooth = status.get("bluetooth") or {}
         if not bluetooth.get("enabled"):
-            state = "Off in jfremote's config"
+            state = tr("Off in jfremote's config")
         elif bluetooth.get("registered"):
-            state = f"Ready, {bluetooth.get('active_links', 0)} connected"
+            state = tr(
+                "Ready, {active_links} connected",
+                active_links=bluetooth.get("active_links", 0),
+            )
         else:
-            state = "On, but the adapter is not ready"
+            state = tr("On, but the adapter is not ready")
         fingerprint = str(status.get("fingerprint") or "")
         inside = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=10
         )
         inside.append(
-            row("Address", f"https://{status.get('host')}:{status.get('port')}")
+            row(tr("Address"), f"https://{status.get('host')}:{status.get('port')}")
         )
         inside.append(row("Bluetooth", state))
         if fingerprint:
             inside.append(
                 row(
-                    "Certificate fingerprint",
+                    tr("Certificate fingerprint"),
                     fingerprint,
                     button(
                         "",
-                        lambda: self.actions.copy(fingerprint, "Fingerprint copied"),
+                        lambda: self.actions.copy(
+                            fingerprint, tr("Fingerprint copied")
+                        ),
                         icon_name="copy",
-                        tooltip="Copy the fingerprint",
+                        tooltip=tr("Copy the fingerprint"),
                     ),
                 )
             )
         box = card()
-        details = Gtk.Expander(label="Connection details")
+        details = Gtk.Expander(label=tr("Connection details"))
         details.add_css_class("jfremote-more")
         details.set_child(inside)
         box.append(details)
@@ -436,14 +454,14 @@ class OffPage(Page):
         self.body.append(badge("device-mobile", 34, big=True))
         self.body.append(
             label(
-                "Turning on" if state.starting else "Phone remote is off",
+                tr("Turning on") if state.starting else tr("Phone remote is off"),
                 "jfremote-title",
                 center=True,
             )
         )
         self.body.append(
             label(
-                "Use your phone as a touchpad, a gamepad or a screen",
+                tr("Use your phone as a touchpad, a gamepad or a screen"),
                 "jfremote-dim",
                 wrap=True,
                 center=True,
@@ -460,31 +478,31 @@ class OffPage(Page):
             box.append(words)
             self.body.append(box)
         if not state.found:
-            box = card("Where is jfremote?")
+            box = card(tr("Where is jfremote?"))
             box.append(
                 label(
-                    "The folder with jfremote.py, or the command that starts it.",
+                    tr("The folder with jfremote.py, or the command that starts it."),
                     "jfremote-dim",
                     wrap=True,
                 )
             )
-            field, _ = entry_row("~/jfremote", "Use it", self.actions.set_command)
+            field, _ = entry_row("~/jfremote", tr("Use it"), self.actions.set_command)
             box.append(field)
             self.body.append(box)
             return
         self.power = button(
-            "Turn on", self.actions.turn_on, "jfremote-go", icon_name="power"
+            tr("Turn on"), self.actions.turn_on, "jfremote-go", icon_name="power"
         )
         self.power.set_halign(Gtk.Align.CENTER)
         self.power.add_css_class("wide")
         self.body.append(self.power)
         start = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-        start.append(Gtk.Label(label="Start with the computer"))
+        start.append(Gtk.Label(label=tr("Start with the computer")))
         start.append(
             switch(
                 state.start_with_panel,
                 self.actions.set_start_with_panel,
-                "Start with the computer",
+                tr("Start with the computer"),
             )
         )
         self.body.append(start)

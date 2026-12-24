@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.control_center",
@@ -164,12 +169,12 @@ def get_plugin_class():
                 return True
 
             dialog = self.helper.make_dialog(
-                "Save Changes?",
-                "Some settings have changed and are not saved yet.",
+                tr("Save Changes?"),
+                tr("Some settings have changed and are not saved yet."),
             )
-            dialog.add_response("cancel", "Cancel")
-            dialog.add_response("discard", "Discard")
-            dialog.add_response("save", "Save")
+            dialog.add_response("cancel", tr("Cancel"))
+            dialog.add_response("discard", tr("Discard"))
+            dialog.add_response("save", tr("Save"))
             dialog.set_response_appearance(
                 "discard", Adw.ResponseAppearance.DESTRUCTIVE
             )

@@ -7,6 +7,8 @@ parsing stays free of I/O. Every call blocks, run them off the GTK thread.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+
+
 DEFAULT_TONE_MAP = "knee"
 DEFAULT_GAMUT_MAP = "compress"
 DEFAULT_SDR_WHITE = 203

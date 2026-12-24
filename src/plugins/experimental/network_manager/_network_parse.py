@@ -8,6 +8,10 @@ import re
 from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from src.shared.i18n import tr
+
+
+
 WIFI_PROFILE_TYPE = "802-11-wireless"
 _DIGITS = re.compile(r"\d+")
 
@@ -289,11 +293,11 @@ def property_values(props: Dict[str, str], prefix: str) -> Tuple[str, ...]:
 def details_text(active: ActiveConnection) -> str:
     """Multi-line tooltip text with the details that do not fit on the card."""
     rows = [
-        ("Device", active.device),
-        ("Gateway", active.gateway),
+        (tr("Device"), active.device),
+        (tr("Gateway"), active.gateway),
         ("DNS", ", ".join(active.dns_servers) or active.dns),
         ("MAC", active.mac),
-        ("Security", active.security),
+        (tr("Security"), active.security),
     ]
     return "\n".join(f"{label}: {value}" for label, value in rows if value)
 
@@ -303,5 +307,5 @@ def status_tooltip(wireless: bool, connected: bool, ssid: Optional[str] = None) 
     if wireless:
         if connected and ssid:
             return f"Wi-Fi: {ssid}"
-        return "Wi-Fi disconnected"
-    return "Wired connection" if connected else "Disconnected"
+        return tr("Wi-Fi disconnected")
+    return tr("Wired connection") if connected else tr("Disconnected")

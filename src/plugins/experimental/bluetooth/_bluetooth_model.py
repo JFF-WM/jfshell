@@ -8,6 +8,10 @@ tested on its own.
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Mapping, Optional, Set, Tuple
 
+from src.shared.i18n import tr
+
+
+
 ADAPTER_IFACE = "org.bluez.Adapter1"
 DEVICE_IFACE = "org.bluez.Device1"
 BATTERY_IFACE = "org.bluez.Battery1"
@@ -171,23 +175,25 @@ def group_devices(
 
 
 _ERROR_MESSAGES = {
-    "org.bluez.Error.AuthenticationFailed": "Pairing failed. Check the code and try again",
-    "org.bluez.Error.AuthenticationRejected": "Pairing was rejected",
-    "org.bluez.Error.AuthenticationCanceled": "Pairing was cancelled",
-    "org.bluez.Error.AuthenticationTimeout": "Pairing timed out",
-    "org.bluez.Error.ConnectionAttemptFailed": "Could not reach the device",
-    "org.bluez.Error.AlreadyConnected": "Already connected",
-    "org.bluez.Error.InProgress": "Another operation is in progress",
-    "org.bluez.Error.NotReady": "Bluetooth is not ready",
-    "org.bluez.Error.Failed": "Operation failed",
+    "org.bluez.Error.AuthenticationFailed": tr(
+        "Pairing failed. Check the code and try again"
+    ),
+    "org.bluez.Error.AuthenticationRejected": tr("Pairing was rejected"),
+    "org.bluez.Error.AuthenticationCanceled": tr("Pairing was cancelled"),
+    "org.bluez.Error.AuthenticationTimeout": tr("Pairing timed out"),
+    "org.bluez.Error.ConnectionAttemptFailed": tr("Could not reach the device"),
+    "org.bluez.Error.AlreadyConnected": tr("Already connected"),
+    "org.bluez.Error.InProgress": tr("Another operation is in progress"),
+    "org.bluez.Error.NotReady": tr("Bluetooth is not ready"),
+    "org.bluez.Error.Failed": tr("Operation failed"),
 }
 
 
 def friendly_error(error_type: str, text: str = "") -> str:
     """Short, readable message for a BlueZ D-Bus error."""
     if "rfkill" in text.lower():
-        return "Bluetooth is blocked (rfkill)"
+        return tr("Bluetooth is blocked (rfkill)")
     if error_type in _ERROR_MESSAGES:
         return _ERROR_MESSAGES[error_type]
-    cleaned = (text or error_type or "Operation failed").strip().splitlines()[0]
+    cleaned = (text or error_type or tr("Operation failed")).strip().splitlines()[0]
     return cleaned[:100]

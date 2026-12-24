@@ -13,6 +13,9 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, List, Optional, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from src.shared.i18n import tr
+
+
 MAX_WORLD_CLOCKS = 4
 # Hours that count as day on a world clock.
 DAY_START, DAY_END = 6, 18
@@ -145,7 +148,7 @@ def world_clocks(zones: Sequence[str], now: datetime) -> List[WorldClock]:
         except (ZoneInfoNotFoundError, ValueError, OSError):
             continue
         offset = (there.date() - now.date()).days
-        note = {-1: "yesterday", 1: "tomorrow"}.get(offset, "")
+        note = {-1: tr("yesterday"), 1: tr("tomorrow")}.get(offset, "")
         clocks.append(
             WorldClock(
                 zone_label(zone),

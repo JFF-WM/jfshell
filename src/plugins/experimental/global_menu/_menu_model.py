@@ -11,6 +11,10 @@ Pure logic of the global menu: no GTK, no D-Bus.
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from src.shared.i18n import tr
+
+
+
 DBUSMENU_INTERFACE = "com.canonical.dbusmenu"
 """Interface jff files the menu of a window under (xdg-dbus-annotation and KDE appmenu)."""
 
@@ -34,7 +38,7 @@ GTK_ACTIONS_WINDOW = "org.gtk.Actions:window"
 APP_ROW_KEY: Tuple[Any, ...] = ("app",)
 """Key of the one row that stands for a whole app menu."""
 
-APP_ROW_LABEL = "Application"
+APP_ROW_LABEL = tr("Application")
 """Label of that row."""
 
 GMenus = Dict[Tuple[int, int], List[Dict[str, Any]]]

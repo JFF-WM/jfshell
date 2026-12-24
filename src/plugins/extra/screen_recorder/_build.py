@@ -13,6 +13,10 @@ import shutil
 import subprocess
 from typing import Callable, List, Optional
 
+
+
+from src.shared.i18n import tr
+
 from ._recording import (
     HELPER_NAME,
     RecorderError,
@@ -113,7 +117,7 @@ def missing_requirements(
     lookup = which if which is not None else shutil.which
     compiler = (shlex.split(os.environ.get("CC", "")) or ["cc"])[0]
     missing = [
-        f"{tool} (not found)"
+        tr("{tool} (not found)", tool=tool)
         for tool in (compiler, "make", "pkg-config")
         if lookup(tool) is None
     ]
@@ -128,7 +132,7 @@ def missing_requirements(
         if found is None or found.returncode != 0:
             absent.append(lib)
     if absent:
-        missing.append("ffmpeg development files (" + ", ".join(absent) + ")")
+        missing.append(tr("ffmpeg development files (") + ", ".join(absent) + ")")
     return missing
 
 

@@ -13,6 +13,10 @@ import re
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
+from src.shared.i18n import tr
+
+
+
 _ISO6709 = re.compile(
     r"^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$"
 )
@@ -93,7 +97,7 @@ def clean_country(value: Any) -> str:
 def format_days_until(days: int) -> str:
     """``today``, ``tomorrow`` or ``in N days``."""
     if days <= 0:
-        return "today"
+        return tr("today")
     if days == 1:
-        return "tomorrow"
-    return f"in {days} days"
+        return tr("tomorrow")
+    return tr("in {days} days", days=days)

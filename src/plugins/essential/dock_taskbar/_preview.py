@@ -20,6 +20,10 @@ while the popover is open. The widgets are in ``_preview_view.py``.
 import os
 import time
 
+
+
+from src.shared.i18n import tr
+
 from ._model import BOX, card_audio, container_id, preview_views, tile_places
 
 
@@ -449,7 +453,7 @@ class DockTaskbarPreview:
         name.add_css_class("dock-preview-box-name")
         header.append(name)
         if rest:
-            more = Gtk.Label(label=f"{rest} more")
+            more = Gtk.Label(label=tr("{rest} more", rest=rest))
             more.add_css_class("dim-label")
             header.append(more)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -511,7 +515,7 @@ class DockTaskbarPreview:
         name = (info.get("name") if isinstance(info, dict) else None) or ""
         name = str(name).strip()
         count = sum(1 for v in entry.views if container_id(v) == cid)
-        text = name or "Container"
+        text = name or tr("Container")
         if count > 1:
             text = f"{text} \u00b7 {count}"
         badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
@@ -526,9 +530,9 @@ class DockTaskbarPreview:
         badge.append(icon)
         badge.append(label)
         badge.set_tooltip_text(
-            f"In a container with {count} windows"
+            tr("In a container with {count} windows", count=count)
             if count > 1
-            else "In a container"
+            else tr("In a container")
         )
         return badge
 

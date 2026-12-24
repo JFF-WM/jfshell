@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     from src.core.panel_mode import is_single_mode
 
@@ -56,7 +61,7 @@ def get_plugin_class():
                 ],
             )
             self.overview_button = self.gtk.Button.new_from_icon_name(icon)
-            self.overview_button.set_tooltip_text("Overview")
+            self.overview_button.set_tooltip_text(tr("Overview"))
             self.overview_button.add_css_class("overview-button")
             self.overview_button.add_css_class("global-menu-button")
             self.overview_button.add_css_class("flat")

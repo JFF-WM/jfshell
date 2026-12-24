@@ -15,6 +15,10 @@ import time
 from pathlib import Path
 from typing import List, NamedTuple, Optional, Sequence
 
+from src.shared.i18n import tr
+
+
+
 OK, WARN, BAD, WAIT = "ok", "warn", "bad", "wait"
 RETRY, CONNECT = "retry", "connect"
 NET_DIR = "/sys/class/net"
@@ -58,7 +62,7 @@ class Report(NamedTuple):
 
 def format_speed(megabits: int) -> str:
     if megabits <= 0:
-        return "Connected"
+        return tr("Connected")
     if megabits >= 1000:
         return f"{megabits / 1000:g} Gb/s"
     return f"{megabits} Mb/s"
@@ -78,31 +82,33 @@ def format_delay(milliseconds: float) -> str:
 def _answer(label: str, milliseconds: Optional[float], missing: str = BAD) -> Stop:
     if milliseconds is not None:
         return Stop(label, format_delay(milliseconds), OK)
-    return Stop(label, "No answer" if missing == BAD else "\u2013", missing)
+    return Stop(label, tr("No answer") if missing == BAD else "\u2013", missing)
 
 
 def _offline(cables: List[Cable]) -> Report:
     stops = [
-        Stop("Cable" if cables else "Wi-Fi", "Disconnected", BAD),
-        Stop("Router", "\u2013", WAIT),
+        Stop(tr("Cable") if cables else "Wi-Fi", tr("Disconnected"), BAD),
+        Stop(tr("Router"), "\u2013", WAIT),
         Stop("DNS", "\u2013", WAIT),
-        Stop("Internet", "\u2013", WAIT),
+        Stop(tr("Internet"), "\u2013", WAIT),
     ]
     if any(cable.plugged for cable in cables):
         return Report(
             stops,
-            "The cable is not in use",
-            "It is plugged in, but its connection is turned off.",
+            tr("The cable is not in use"),
+            tr("It is plugged in, but its connection is turned off."),
             True,
             CONNECT,
         )
     if any(cable.plugged is None for cable in cables):
-        detail = "Connect the cable, or join a Wi-Fi network below."
-        return Report(stops, "You are not connected", detail, True, CONNECT)
+        detail = tr("Connect the cable, or join a Wi-Fi network below.")
+        return Report(stops, tr("You are not connected"), detail, True, CONNECT)
     if cables:
-        detail = "Plug it in, or join a Wi-Fi network below."
-        return Report(stops, "The cable is unplugged", detail, True)
-    return Report(stops, "You are not connected", "Join a Wi-Fi network below.", True)
+        detail = tr("Plug it in, or join a Wi-Fi network below.")
+        return Report(stops, tr("The cable is unplugged"), detail, True)
+    return Report(
+        stops, tr("You are not connected"), tr("Join a Wi-Fi network below."), True
+    )
 
 
 def diagnose(active, cables: List[Cable], results: Optional[Results]) -> Report:
@@ -116,45 +122,54 @@ def diagnose(active, cables: List[Cable], results: Optional[Results]) -> Report:
     weak = wifi and active.signal is not None and active.signal < WEAK_SIGNAL
     slow = not wifi and 0 < speed <= SLOW_CABLE
     if wifi:
-        value = "Connected" if active.signal is None else f"{active.signal}%"
+        value = tr("Connected") if active.signal is None else f"{active.signal}%"
         link = Stop("Wi-Fi", value, WARN if weak else OK)
     else:
-        link = Stop("Cable", format_speed(speed), WARN if slow else OK)
+        link = Stop(tr("Cable"), format_speed(speed), WARN if slow else OK)
 
     if results is None:
-        waiting = [Stop(n, "\u2026", WAIT) for n in ("Router", "DNS", "Internet")]
-        return Report([link, *waiting], "Checking your connection\u2026")
+        waiting = [
+            Stop(n, "\u2026", WAIT) for n in (tr("Router"), "DNS", tr("Internet"))
+        ]
+        return Report([link, *waiting], tr("Checking your connection\u2026"))
 
     router, dns, internet = results
     stops = [
         link,
         # Some routers never answer. That is no fault while something beyond does.
-        _answer("Router", router, BAD if dns is None and internet is None else WAIT),
+        _answer(
+            tr("Router"), router, BAD if dns is None and internet is None else WAIT
+        ),
         _answer("DNS", dns),
-        _answer("Internet", internet),
+        _answer(tr("Internet"), internet),
     ]
     if dns is not None and internet is not None:
         if slow:
-            detail = f"The cable only runs at {format_speed(speed)}. It may be damaged."
-            return Report(stops, "You are online", detail)
+            detail = tr(
+                "The cable only runs at {speed}. It may be damaged.",
+                speed=format_speed(speed),
+            )
+            return Report(stops, tr("You are online"), detail)
         if weak:
-            return Report(stops, "You are online", "The Wi-Fi signal is weak here.")
-        return Report(stops, "You are online")
+            return Report(
+                stops, tr("You are online"), tr("The Wi-Fi signal is weak here.")
+            )
+        return Report(stops, tr("You are online"))
     if internet is not None:
         return Report(
             stops,
-            "Site names don't open",
-            "You have internet, but the DNS isn't answering.",
+            tr("Site names don't open"),
+            tr("You have internet, but the DNS isn't answering."),
             True,
             RETRY,
         )
     if dns is not None:
         # Names come from the internet, so only the address tested is out of reach.
-        stops[3] = Stop("Internet", "No answer", WARN)
+        stops[3] = Stop(tr("Internet"), tr("No answer"), WARN)
         return Report(
             stops,
-            "Internet may be unstable",
-            "Site names work, but the test address isn't answering.",
+            tr("Internet may be unstable"),
+            tr("Site names work, but the test address isn't answering."),
             False,
             RETRY,
         )
@@ -162,26 +177,26 @@ def diagnose(active, cables: List[Cable], results: Optional[Results]) -> Report:
     if router is not None:
         return Report(
             stops,
-            "Your router has no internet",
-            "Your PC is fine. Restart the router or call your provider.",
+            tr("Your router has no internet"),
+            tr("Your PC is fine. Restart the router or call your provider."),
             True,
             RETRY,
         )
-    stops[3] = Stop("Internet", "\u2013", WAIT)
+    stops[3] = Stop(tr("Internet"), "\u2013", WAIT)
     if not usable(active.gateway):
         return Report(
             stops,
-            "The router gave no address",
-            "Restart the router, or disconnect and connect again.",
+            tr("The router gave no address"),
+            tr("Restart the router, or disconnect and connect again."),
             True,
             RETRY,
         )
     return Report(
         stops,
-        "Your router isn't answering",
-        "Move closer to it, or restart it."
+        tr("Your router isn't answering"),
+        tr("Move closer to it, or restart it.")
         if wifi
-        else "Check the cable at both ends, or restart the router.",
+        else tr("Check the cable at both ends, or restart the router."),
         True,
         RETRY,
     )

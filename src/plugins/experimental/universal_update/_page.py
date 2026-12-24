@@ -5,6 +5,10 @@ from typing import Callable, Optional
 
 from gi.repository import GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr, trn
+
 from ._changes import (
     FIX,
     NEW,
@@ -23,9 +27,9 @@ from ._parse import Update
 ROWS_SHOWN = 5
 BATCHES_SHOWN = 20
 _GROUPS = (
-    (NEW, "New versions", "tabler-rocket-symbolic"),
-    (FIX, "Small fixes", "tabler-adjustments-symbolic"),
-    (REBUILT, "Same version, rebuilt", "tabler-stack-2-symbolic"),
+    (NEW, tr("New versions"), "tabler-rocket-symbolic"),
+    (FIX, tr("Small fixes"), "tabler-adjustments-symbolic"),
+    (REBUILT, tr("Same version, rebuilt"), "tabler-stack-2-symbolic"),
 )
 
 
@@ -56,10 +60,6 @@ def _card() -> Gtk.Box:
 def _clear(box: Gtk.Box) -> None:
     while (child := box.get_first_child()) is not None:
         box.remove(child)
-
-
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 def package_row(update: Update) -> Gtk.Box:
@@ -145,7 +145,7 @@ class UpdatesPage(Gtk.Stack):
         self.state_icon = Gtk.Image()
         self.state_icon.set_pixel_size(24)
         self.state_icon.set_visible(False)
-        self.title = _label("Checking for updates", "uu-title")
+        self.title = _label(tr("Checking for updates"), "uu-title")
         self.note = _label("", "uu-note", wrap=True)
         self.note.set_visible(False)
         texts = _box(vertical=True)
@@ -159,7 +159,7 @@ class UpdatesPage(Gtk.Stack):
         )
         self.refresh_stack.add_named(self.spinner, "spinner")
         self.refresh_button = self._button(
-            self.refresh_stack, "uu-icon-button", on_refresh, "Check again"
+            self.refresh_stack, "uu-icon-button", on_refresh, tr("Check again")
         )
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         header = _box(spacing=10)
@@ -182,7 +182,9 @@ class UpdatesPage(Gtk.Stack):
         self.history_button.set_visible(False)
         page.append(self.history_button)
 
-        self.update_button = self._button("Update everything", "uu-update", on_update)
+        self.update_button = self._button(
+            tr("Update everything"), "uu-update", on_update
+        )
         self.update_button.set_visible(False)
         page.append(self.update_button)
         return page
@@ -192,13 +194,13 @@ class UpdatesPage(Gtk.Stack):
         header = _box(spacing=8)
         back = Gtk.Image.new_from_icon_name("tabler-chevron-left-symbolic")
         self.back_button = self._button(
-            back, "uu-icon-button", self.close_history, "Back to the updates"
+            back, "uu-icon-button", self.close_history, tr("Back to the updates")
         )
         header.append(self.back_button)
-        header.append(_label("Update history", "uu-title"))
+        header.append(_label(tr("Update history"), "uu-title"))
         page.append(header)
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Find a package")
+        self.search.set_placeholder_text(tr("Find a package"))
         self.search.connect("search-changed", lambda *_: self._search_changed())
         self.search.connect("stop-search", lambda *_: self.close_history())
         page.append(self.search)
@@ -235,30 +237,37 @@ class UpdatesPage(Gtk.Stack):
         restart = needs_restart(
             u.name for name, updates in pending if name != "Flatpak" for u in updates
         )
-        summary = _count(count, "update")
+        summary = trn("{n} update", "{n} updates", count)
         time = format_time(checked, datetime.now()) if checked else ""
 
         icon = ""
         if lost:
-            icon, title = "tabler-alert-triangle-symbolic", "Couldn't check"
-            note = "Check your connection, then try again"
+            icon, title = "tabler-alert-triangle-symbolic", tr("Couldn't check")
+            note = tr("Check your connection, then try again")
             if time:
-                was = summary if count else "up to date"
-                note = f"Last good check at {time}: {was}"
+                was = summary if count else tr("up to date")
+                note = tr("Last good check at {time}: {was}", time=time, was=was)
         elif count:
-            title = f"{summary}, {'restart needed' if restart else 'no restart'}"
-            parts = [f"checked at {time}"]
+            title = (
+                f"{summary}, {tr('restart needed') if restart else tr('no restart')}"
+            )
+            parts = [tr("checked at {time}", time=time)]
             if size and size[1]:
                 text = format_size(size[1])
-                parts.insert(0, f"{text} for {size[0]}" if len(pending) > 1 else text)
+                parts.insert(
+                    0,
+                    tr("{words} for {size}", words=text, size=size[0])
+                    if len(pending) > 1
+                    else text,
+                )
             note = " · ".join(parts)
         else:
-            icon, title = "tabler-check-symbolic", "You are up to date"
-            note = f"Checked at {time}"
+            icon, title = "tabler-check-symbolic", tr("You are up to date")
+            note = tr("Checked at {time}", time=time)
         if failed and not lost:
-            note += f"\nCouldn't check {', '.join(failed)}"
+            note += tr("\nCouldn't check {words}", words=", ".join(failed))
             if not count:
-                icon, title = "tabler-alert-triangle-symbolic", "No updates found"
+                icon, title = "tabler-alert-triangle-symbolic", tr("No updates found")
 
         self.state_icon.set_visible(bool(icon))
         if icon:
@@ -269,7 +278,9 @@ class UpdatesPage(Gtk.Stack):
             )
         self.title.set_label(title)
         self.title.set_tooltip_text(
-            f"Restart after updating: {', '.join(restart)}" if restart else None
+            tr("Restart after updating: {words}", words=", ".join(restart))
+            if restart
+            else None
         )
         self.set_note(note[:1].upper() + note[1:])
         self.update_button.set_visible(count > 0)
@@ -302,7 +313,7 @@ class UpdatesPage(Gtk.Stack):
         header.append(name)
         header.append(_label(str(len(updates)), "uu-note"))
         card.append(header)
-        if title == "Same version, rebuilt":
+        if title == tr("Same version, rebuilt"):
             names = _label(", ".join(u.name for u in updates), "uu-note", wrap=True)
             names.set_tooltip_text(
                 "\n".join(f"{u.name}: {u.old} → {u.new}" for u in updates[:30])
@@ -321,7 +332,7 @@ class UpdatesPage(Gtk.Stack):
         self.history_button.set_visible(bool(batches))
         if batches:
             day = format_day(batches[0].when.date(), date.today())
-            self.history_label.set_label(f"Last updated {day}")
+            self.history_label.set_label(tr("Last updated {day}", day=day))
         if self.get_visible_child_name() == "history":
             self._fill_history()
 
@@ -350,21 +361,25 @@ class UpdatesPage(Gtk.Stack):
             self.batches.append(self._batch_card(batch, bool(text) or index == 0, text))
         if not found:
             self.batches.append(
-                _label(f"No update of “{text}” in the log", "uu-note", wrap=True)
+                _label(
+                    tr("No update of “{words}” in the log", words=text),
+                    "uu-note",
+                    wrap=True,
+                )
             )
         if len(found) > self._shown:
             self.batches.append(
-                self._button("Show older updates", "uu-more", self._show_older)
+                self._button(tr("Show older updates"), "uu-more", self._show_older)
             )
 
     def _batch_card(self, batch: Batch, is_open: bool, text: str) -> Gtk.Box:
         card = _card()
         moment = GLib.DateTime.new_from_unix_local(int(batch.when.timestamp()))
         year = "" if batch.when.year == date.today().year else " %Y"
-        when = _label(moment.format(f"%-d %B{year}, %H:%M"), "uu-group")
-        note = _count(len(batch.updates), "package")
+        when = _label(moment.format(tr("%-d %B") + f"{year}, %H:%M"), "uu-group")
+        note = trn("{n} package", "{n} packages", len(batch.updates))
         if needs_restart(u.name for u in batch.updates):
-            note += " · restart was needed"
+            note += tr(" · restart was needed")
         texts = _box(vertical=True)
         texts.set_hexpand(True)
         texts.append(when)
@@ -390,7 +405,9 @@ class UpdatesPage(Gtk.Stack):
                         rows.remove(more)
                         add(ROWS_SHOWN, len(batch.updates))
 
-                    more = self._button(f"Show {rest} more", "uu-more", show_rest)
+                    more = self._button(
+                        tr("Show {rest} more", rest=rest), "uu-more", show_rest
+                    )
                     rows.append(more)
             rows.set_visible(visible)
             side = "down" if visible else "right"

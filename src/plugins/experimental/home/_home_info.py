@@ -7,11 +7,15 @@ and hands their output to these functions, which keeps them testable.
 import re
 from typing import Optional
 
+from src.shared.i18n import tr, trn
+
+
+
 PROFILE_ORDER = ("power-saver", "balanced", "performance")
 PROFILE_LABELS = {
-    "power-saver": "Power Saver",
-    "balanced": "Balanced",
-    "performance": "Performance",
+    "power-saver": tr("Power Saver"),
+    "balanced": tr("Balanced"),
+    "performance": tr("Performance"),
 }
 PROFILE_ICONS = {
     "power-saver": "power-profile-power-saver-symbolic",
@@ -31,10 +35,6 @@ def parse_uptime(text: str) -> Optional[float]:
         return None
 
 
-def _plural(value: int, unit: str) -> str:
-    return f"{value} {unit}" if value == 1 else f"{value} {unit}s"
-
-
 def format_uptime(seconds: float) -> str:
     """Uptime as at most two units, for example "9 hours 59 minutes"."""
     total_minutes = max(0, int(seconds // 60))
@@ -42,19 +42,19 @@ def format_uptime(seconds: float) -> str:
     hours, minutes = divmod(rest, 60)
     parts = []
     if days:
-        parts.append(_plural(days, "day"))
+        parts.append(trn("{n} day", "{n} days", days))
     if hours:
-        parts.append(_plural(hours, "hour"))
+        parts.append(trn("{n} hour", "{n} hours", hours))
     if minutes or not parts:
-        parts.append(_plural(minutes, "minute"))
+        parts.append(trn("{n} minute", "{n} minutes", minutes))
     return " ".join(parts[:2])
 
 
 def uptime_line(seconds: Optional[float]) -> str:
     """The uptime row of the user card."""
     if seconds is None:
-        return "Uptime unknown"
-    return f"Uptime – {format_uptime(seconds)}"
+        return tr("Uptime unknown")
+    return tr("Uptime – {uptime}", uptime=format_uptime(seconds))
 
 
 def parse_radio_enabled(text: str) -> bool:
@@ -73,14 +73,14 @@ def parse_active_ssid(text: str) -> str:
 
 def on_off(active) -> str:
     """Status line of a tile that is only on or off."""
-    return "On" if active else "Off"
+    return tr("On") if active else tr("Off")
 
 
 def wifi_status(enabled: bool, ssid: str) -> str:
     """Status line of the Wi-Fi tile: the network when connected."""
     if not enabled:
-        return "Off"
-    return ssid or "Not connected"
+        return tr("Off")
+    return ssid or tr("Not connected")
 
 
 def parse_bluetooth_powered(text: str) -> bool:
@@ -114,7 +114,7 @@ def next_profile(current: str, available: list[str]) -> Optional[str]:
 def profile_label(name: str) -> str:
     """Tile label of a power profile."""
     if not name:
-        return "Power Profile"
+        return tr("Power Profile")
     return PROFILE_LABELS.get(name, name.replace("-", " ").title())
 
 
@@ -139,11 +139,11 @@ def pick_player(players: list[dict]) -> Optional[dict]:
 def media_texts(player: Optional[dict]) -> tuple[str, str]:
     """Title and subtitle of the media card."""
     if not player:
-        return "Nothing playing", "Idle"
+        return tr("Nothing playing"), tr("Idle")
     title = (player.get("title") or "").strip()
     artist = (player.get("artist") or "").strip()
     if artist.lower() == "unknown":
         artist = ""
     if (player.get("status") or "").strip().lower() == "paused":
-        return title, f"Paused · {artist}" if artist else "Paused"
-    return title, artist or "Playing"
+        return title, tr("Paused · {artist}", artist=artist) if artist else tr("Paused")
+    return title, artist or tr("Playing")

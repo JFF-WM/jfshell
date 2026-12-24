@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     """Retrieves the metadata for the Universal Update plugin.
 
@@ -134,7 +139,7 @@ def get_plugin_class():
             added = self.calendar.add_page(
                 PAGE_ID,
                 [self.main_icon, "software-update-available-symbolic"],
-                "Updates",
+                tr("Updates"),
                 self.page,
                 on_show=self._on_page_show,
                 on_hide=self.page.close_history,
@@ -212,7 +217,7 @@ def get_plugin_class():
                 (t for t in self.terminal_preference if shutil.which(t)), None
             )
             if not terminal:
-                self.page.set_note("No terminal found. Choose one in the settings.")
+                self.page.set_note(tr("No terminal found. Choose one in the settings."))
                 return
             wrapped_command = f"sh -c \"{self.update_command}; echo; echo 'Task finished. Press Enter to exit...'; read\""
             cmd = [terminal, "-e", "sh", "-c", wrapped_command]

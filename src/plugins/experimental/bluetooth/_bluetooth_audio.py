@@ -7,6 +7,10 @@ works with PulseAudio and PipeWire. The rest is pure.
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
+from src.shared.i18n import tr
+
+
+
 MUSIC = "music"
 CALLS = "calls"
 
@@ -81,7 +85,7 @@ def codec_label(codec: str, mode: str) -> str:
     """Short name for the quality step."""
     codec = codec.lower()
     if mode == CALLS:
-        return "Call HD" if codec in _WIDE_CALL_CODECS else "Call"
+        return tr("Call HD") if codec in _WIDE_CALL_CODECS else tr("Call")
     return _CODEC_NAMES.get(codec, codec.upper().replace("_", " "))
 
 
@@ -98,51 +102,54 @@ def diagnose(
         waiting: The device has just connected or is changing mode, so an output
             that is not there yet is no fault.
     """
-    device = Stop("Device", icon, "Linked", OK)
-    charge = f" · battery {battery}%" if battery is not None else ""
+    device = Stop(tr("Device"), icon, tr("Linked"), OK)
+    charge = tr(" · battery {battery}%", battery=battery) if battery is not None else ""
     if not audio.sink:
         state = WAIT if waiting else BAD
-        value = "…" if waiting else "None"
+        value = "…" if waiting else tr("None")
         stops = (
             device,
-            Stop("Sound", "audio-volume-high-symbolic", value, state),
-            Stop("Quality", "tabler-music-symbolic", "–", WAIT),
+            Stop(tr("Sound"), "audio-volume-high-symbolic", value, state),
+            Stop(tr("Quality"), "tabler-music-symbolic", "–", WAIT),
         )
         if waiting:
-            return Report(name, f"Preparing the sound{charge}", stops)
+            return Report(name, tr("Preparing the sound{charge}", charge=charge), stops)
         return Report(
-            f"{name} has no sound output",
-            "It is connected, but the computer can't send sound to it",
+            tr("{name} has no sound output", name=name),
+            tr("It is connected, but the computer can't send sound to it"),
             stops,
             RECONNECT,
-            "Reconnect",
+            tr("Reconnect"),
         )
 
-    title, note, fix, fix_label = name, "Sound plays here", "", ""
+    title, note, fix, fix_label = name, tr("Sound plays here"), "", ""
     if audio.mode == CALLS:
-        note = "Ready for calls"
-    sound = Stop("Sound", "audio-volume-high-symbolic", "Here", OK)
-    mic = Stop("Mic", "audio-input-microphone-symbolic", "Here", OK)
+        note = tr("Ready for calls")
+    sound = Stop(tr("Sound"), "audio-volume-high-symbolic", tr("Here"), OK)
+    mic = Stop(tr("Mic"), "audio-input-microphone-symbolic", tr("Here"), OK)
     if audio.mode == CALLS and not audio.mic:
-        mic = mic._replace(value="Missing", state=WARN)
-        note = "Its microphone did not show up"
+        mic = mic._replace(value=tr("Missing"), state=WARN)
+        note = tr("Its microphone did not show up")
     elif audio.mode == CALLS and not audio.mic_is_default:
-        mic = mic._replace(value="Elsewhere", state=WARN)
-        note = "Another microphone is in use"
-        fix, fix_label = USE_HERE, "Use this one"
+        mic = mic._replace(value=tr("Elsewhere"), state=WARN)
+        note = tr("Another microphone is in use")
+        fix, fix_label = USE_HERE, tr("Use this one")
     if not audio.is_default:
-        sound = sound._replace(value="Elsewhere", state=WARN)
-        note = f"Sound plays on {audio.playing_on or 'another device'}"
-        fix, fix_label = USE_HERE, "Play here"
+        sound = sound._replace(value=tr("Elsewhere"), state=WARN)
+        note = tr(
+            "Sound plays on {playing_on}",
+            playing_on=audio.playing_on or tr("another device"),
+        )
+        fix, fix_label = USE_HERE, tr("Play here")
     elif audio.muted:
         sound = sound._replace(
-            icon="audio-volume-muted-symbolic", value="Muted", state=WARN
+            icon="audio-volume-muted-symbolic", value=tr("Muted"), state=WARN
         )
-        note = "The sound is muted"
-        fix, fix_label = UNMUTE, "Unmute"
+        note = tr("The sound is muted")
+        fix, fix_label = UNMUTE, tr("Unmute")
 
     quality = Stop(
-        "Quality",
+        tr("Quality"),
         "tabler-music-symbolic",
         codec_label(audio.codec, audio.mode) or "–",
         WARN if audio.mode == CALLS else OK,

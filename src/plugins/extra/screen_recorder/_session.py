@@ -16,6 +16,10 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 
+
+
+from src.shared.i18n import tr
+
 from ._recording import (
     MSG_FRAME,
     MSG_PAUSE,
@@ -628,7 +632,7 @@ class DesktopRecorder:
         if not reply.startswith("OK"):
             why = reply.removeprefix("ERR ").strip()
             if crop and why == "bad setup message":
-                why = (
+                why = tr(
                     "jff-desktop-encode is too old to record a region and could "
                     "not be updated, see the panel log"
                 )

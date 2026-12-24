@@ -3,6 +3,10 @@
 from datetime import date, datetime
 from typing import Callable, List, Mapping, NamedTuple, Sequence
 
+
+
+from src.shared.i18n import tr
+
 from ._calendar_holidays import format_days_until
 
 WEEK = 7
@@ -48,7 +52,7 @@ def when_words(at: int, today: date, short: Callable[[date, str], str]) -> str:
     if days == 0:
         return clock
     if days == 1:
-        return f"Tomorrow {clock}"
+        return tr("Tomorrow {clock}", clock=clock)
     return f"{short(day, '%a' if 1 < days < WEEK else '%-d %b')} {clock}"
 
 
@@ -88,7 +92,7 @@ def on_day(
     day: date, reminders: Sequence[Reminder], holidays: Mapping[date, str]
 ) -> List[Entry]:
     """Everything on one day."""
-    entries = [Entry(day, holidays[day], "Holiday")] if day in holidays else []
+    entries = [Entry(day, holidays[day], tr("Holiday"))] if day in holidays else []
     for reminder in sorted(reminders):
         moment = datetime.fromtimestamp(reminder.at)
         if moment.date() == day:

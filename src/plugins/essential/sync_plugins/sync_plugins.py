@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.plugin_sync"
     return {
@@ -173,8 +178,10 @@ def get_plugin_class():
 
                 def notify():
                     self.notify_send(
-                        "JFShell Sync",
-                        "Plugins mirrored to isolated subfolders. Restart the panel.",
+                        tr("JFShell Sync"),
+                        tr(
+                            "Plugins mirrored to isolated subfolders. Restart the panel."
+                        ),
                         "plugins",
                     )
                     return False

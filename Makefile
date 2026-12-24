@@ -8,7 +8,7 @@
 #
 # Layout ($(PREFIX) = /usr or ~/.local):
 #   $(PREFIX)/bin/jfshell                   launcher
-#   $(PREFIX)/lib/jfshell/jfshell/          main.py, run.py, src/, config/, resources/
+#   $(PREFIX)/lib/jfshell/jfshell/          main.py, run.py, src/, config/, resources/, po/
 #   $(PREFIX)/share/icons/hicolor/scalable/apps/jff-start.svg   launcher icon
 # User data (~/.config/jfshell, ~/.local/share/jfshell) is never touched.
 
@@ -36,7 +36,7 @@ install:
 	rm -rf $(DESTDIR)$(APPDIR)
 	install -d $(DESTDIR)$(APPDIR) $(DESTDIR)$(BINDIR)
 	install -m 644 __init__.py main.py run.py requirements.txt $(DESTDIR)$(APPDIR)/
-	cp -r src config resources $(DESTDIR)$(APPDIR)/
+	cp -r src config resources po $(DESTDIR)$(APPDIR)/
 	find $(DESTDIR)$(APPDIR) -name __pycache__ -type d -prune -exec rm -rf {} +
 	chmod -R u=rwX,go=rX $(DESTDIR)$(APPDIR)
 	$(PYTHON) -m compileall -q -o 0 -o 1 -d $(APPDIR) $(DESTDIR)$(APPDIR)

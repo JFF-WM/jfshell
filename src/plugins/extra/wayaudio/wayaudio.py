@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.advanced_volume",
@@ -106,7 +111,7 @@ def get_plugin_class():
             self.calendar.add_page(
                 PAGE_ID,
                 ["audio-volume-high-symbolic"],
-                "Audio",
+                tr("Audio"),
                 self.sw,
                 on_show=self._on_page_show,
                 on_hide=self._on_page_hide,
@@ -372,9 +377,11 @@ def get_plugin_class():
             for css in ("calendar-card", "calendar-today", "volume-output"):
                 card.add_css_class(css)
 
-            title = Gtk.Label(label="Output", xalign=0, css_classes=["volume-output-title"])
+            title = Gtk.Label(
+                label=tr("Output"), xalign=0, css_classes=["volume-output-title"]
+            )
             if sink is None:
-                title.set_label("No output device")
+                title.set_label(tr("No output device"))
                 card.append(title)
             else:
                 scale, value, mute = self.create_volume_controls("output", [sink])
@@ -421,7 +428,7 @@ def get_plugin_class():
             card.add_css_class("calendar-card")
             card.add_css_class("volume-input")
             if source is None:
-                card.append(Gtk.Label(label="No input device", xalign=0))
+                card.append(Gtk.Label(label=tr("No input device"), xalign=0))
                 return card
 
             choices = self._device_choices(devices, source, source_name, is_mic=True)
@@ -465,7 +472,7 @@ def get_plugin_class():
             if len(grouped_apps) == hidden and not self.show_ignored:
                 card.append(
                     Gtk.Label(
-                        label="No applications playing audio",
+                        label=tr("No applications playing audio"),
                         css_classes=["volume-empty"],
                         vexpand=True,
                     )
@@ -539,7 +546,7 @@ def get_plugin_class():
             route_btn = self.create_sink_selector(
                 streams, sinks, default_idx, app_name, is_ignored
             )
-            route_btn.set_tooltip_text("Output device")
+            route_btn.set_tooltip_text(tr("Output device"))
 
             row.append(app_icon)
             row.append(body)
@@ -601,7 +608,7 @@ def get_plugin_class():
 
             def show_mute():
                 mute_btn.set_icon_name(icon_off if muted[0] else icon_on)
-                mute_btn.set_tooltip_text("Unmute" if muted[0] else "Mute")
+                mute_btn.set_tooltip_text(tr("Unmute") if muted[0] else tr("Mute"))
                 for widget in (scale, percent_lbl):
                     if muted[0]:
                         widget.add_css_class("muted")
@@ -674,7 +681,7 @@ def get_plugin_class():
             if default_idx is not None:
                 choices.append(
                     (
-                        "Default device",
+                        tr("Default device"),
                         on_default,
                         partial(self._move_streams, stream_indexes, default_idx),
                     )
@@ -691,7 +698,7 @@ def get_plugin_class():
             choices.append(None)
             choices.append(
                 (
-                    "Show application" if is_ignored else "Hide application",
+                    tr("Show application") if is_ignored else tr("Hide application"),
                     False,
                     partial(self._toggle_ignored_app, app_name),
                 )

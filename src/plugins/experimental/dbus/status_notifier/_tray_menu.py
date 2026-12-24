@@ -5,6 +5,9 @@ from typing import Callable, List, Optional
 
 from gi.repository import Gdk, GLib, Gtk  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
 
 def plain_label(label) -> str:
     """Drop mnemonic underscores ("_Quit" -> "Quit", "__" -> "_")."""
@@ -107,7 +110,7 @@ class TrayMenu(Gtk.Popover):
         visible = [entry for entry in layout if entry.get("visible", True)]
         if not visible:
             row = Gtk.ListBoxRow(sensitive=False)
-            row.set_child(Gtk.Label(label="No actions available"))
+            row.set_child(Gtk.Label(label=tr("No actions available")))
             self._list.append(row)
         for entry in visible:
             row = self._row(entry)

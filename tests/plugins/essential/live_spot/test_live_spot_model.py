@@ -110,7 +110,7 @@ def test_sky():
     now = datetime(2026, 12, 22, 14, 0)
     later = datetime(2026, 12, 22, 17, 0)
     assert model.sky_words("Partly cloudy", later, now) == "rain at 17:00"
-    assert model.sky_words("Light rain", later, now) == "light rain"
+    assert model.sky_words("Light rain", later, now, "lightrain") == "light rain"
     assert model.sky_words("Fair", None, now) == "fair"
     assert model.weather_icon("heavyrainandthunder") == "tabler-cloud-storm-symbolic"
     assert model.weather_icon("clearsky_night") == "tabler-moon-symbolic"

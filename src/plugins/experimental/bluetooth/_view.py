@@ -4,15 +4,19 @@ from typing import Any, Callable, List, NamedTuple, Optional, Tuple
 
 from gi.repository import Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._bluetooth_audio import CALLS, MUSIC, Audio, Report
 from ._bluetooth_model import BtDevice, battery_icon
 
 LIST_HEIGHT = 300
 _MODES = (
-    (MUSIC, "Music", "Best sound, the microphone is off"),
-    (CALLS, "Calls", "The microphone is on, the sound quality is lower"),
+    (MUSIC, tr("Music"), tr("Best sound, the microphone is off")),
+    (CALLS, tr("Calls"), tr("The microphone is on, the sound quality is lower")),
 )
-_HINT = (
+_HINT = tr(
     "Put your device in pairing mode. On headphones, usually hold the power "
     "button until the light blinks."
 )
@@ -126,7 +130,7 @@ class BluetoothView(Gtk.Box):
             icon = Gtk.Image.new_from_icon_name("emblem-system-symbolic")
             header.append(
                 self._button(
-                    icon, "bt-icon-button", "settings", tooltip="Bluetooth settings"
+                    icon, "bt-icon-button", "settings", tooltip=tr("Bluetooth settings")
                 )
             )
         self.add_spinner = Gtk.Spinner()
@@ -158,7 +162,7 @@ class BluetoothView(Gtk.Box):
         self.add_stack.set_visible_child_name("spinner" if scanning else "icon")
         self.add_spinner.set_spinning(scanning)
         self.add_button.set_tooltip_text(
-            "Stop searching" if scanning else "Add a device"
+            tr("Stop searching") if scanning else tr("Add a device")
         )
 
     def show_message(self, icon: str, text: str) -> None:
@@ -244,7 +248,7 @@ class BluetoothView(Gtk.Box):
         """
         _clear(self.list_box)
         for title, devices in groups:
-            hint = adding and title == "Nearby"
+            hint = adding and title == tr("Nearby")
             if not (devices or hint):
                 continue
             self.list_box.append(_label(title, "bt-section-title"))
@@ -274,31 +278,43 @@ class BluetoothView(Gtk.Box):
             card.append(self._question(device, row.question))
         elif row.confirm_forget:
             card.append(
-                _label("Forget this device? You would have to pair it again.", "", wrap=True)
+                _label(
+                    tr("Forget this device? You would have to pair it again."),
+                    "",
+                    wrap=True,
+                )
             )
             card.append(
                 self._choices(
-                    ("Cancel", "bt-pill", "forget-cancel", None),
-                    ("Forget", "danger", "forget-yes", None),
+                    (tr("Cancel"), "bt-pill", "forget-cancel", None),
+                    (tr("Forget"), "danger", "forget-yes", None),
                     device=device,
                 )
             )
         else:
             buttons = []
             if row.can_play:
-                buttons.append(self._button("Play here", "bt-pill", "use", device))
+                buttons.append(self._button(tr("Play here"), "bt-pill", "use", device))
             if device.connected:
-                buttons.append(self._button("Disconnect", "bt-pill", "disconnect", device))
+                buttons.append(
+                    self._button(tr("Disconnect"), "bt-pill", "disconnect", device)
+                )
             elif device.paired:
                 trash = Gtk.Image.new_from_icon_name("user-trash-symbolic")
                 buttons.append(
                     self._button(
-                        trash, "bt-icon-button", "forget", device, tooltip="Forget device"
+                        trash,
+                        "bt-icon-button",
+                        "forget",
+                        device,
+                        tooltip=tr("Forget device"),
                     )
                 )
-                buttons.append(self._button("Connect", "bt-pill", "connect", device))
+                buttons.append(
+                    self._button(tr("Connect"), "bt-pill", "connect", device)
+                )
             else:
-                buttons.append(self._button("Pair", "bt-pill", "pair", device))
+                buttons.append(self._button(tr("Pair"), "bt-pill", "pair", device))
             for button in buttons:
                 button.set_sensitive(not locked)
                 line.append(button)
@@ -319,11 +335,13 @@ class BluetoothView(Gtk.Box):
         """The code of a device that is being paired."""
         box = _box(vertical=True, spacing=8)
         if question.kind == "show":
-            box.append(_label("Type this code on the device, then press Enter:", wrap=True))
+            box.append(
+                _label(tr("Type this code on the device, then press Enter:"), wrap=True)
+            )
         elif question.kind == "compare":
-            box.append(_label("Does the device show this same code?", wrap=True))
+            box.append(_label(tr("Does the device show this same code?"), wrap=True))
         else:
-            box.append(_label("Type the code of the device:", wrap=True))
+            box.append(_label(tr("Type the code of the device:"), wrap=True))
         if question.kind == "enter":
             entry = Gtk.Entry(max_length=16)
             entry.connect(
@@ -332,9 +350,9 @@ class BluetoothView(Gtk.Box):
             )
             box.append(entry)
             line = self._choices(
-                ("Cancel", "bt-pill", "answer", None), device=device
+                (tr("Cancel"), "bt-pill", "answer", None), device=device
             )
-            pair = Gtk.Button(label="Pair")
+            pair = Gtk.Button(label=tr("Pair"))
             pair.add_css_class("bt-pill")
             pair.connect("clicked", lambda *_: entry.emit("activate"))
             line.append(pair)
@@ -344,8 +362,8 @@ class BluetoothView(Gtk.Box):
         if question.kind == "compare":
             box.append(
                 self._choices(
-                    ("No", "bt-pill", "answer", None),
-                    ("Yes, pair", "bt-pill", "answer", True),
+                    (tr("No"), "bt-pill", "answer", None),
+                    (tr("Yes, pair"), "bt-pill", "answer", True),
                     device=device,
                 )
             )

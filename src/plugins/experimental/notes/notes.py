@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     import os
     from src.shared.plugin_schema import load_schema
@@ -357,7 +362,7 @@ def get_plugin_class():
             note = glance_model.main_list(self.notes)
             if note is None:
                 stored = self.manager.add_note(
-                    join_content(new_stamp(), "Tasks"), f"- [ ] {text}", **reminder
+                    join_content(new_stamp(), tr("Tasks")), f"- [ ] {text}", **reminder
                 )
             else:
                 stored = self.manager.rewrite(
@@ -372,7 +377,7 @@ def get_plugin_class():
             if self.dialog is not None and self.dialog.get_visible():
                 self.view.say(text)
             else:
-                self.notify_send(title="Notes", message=text, icon="alarm-symbolic")
+                self.notify_send(title=tr("Notes"), message=text, icon="alarm-symbolic")
 
         # Loading
 
@@ -462,7 +467,10 @@ def get_plugin_class():
                     # Written on the phone meanwhile: both stay.
                     stamp, theirs = split_content(now.content)
                     await self.manager.add_note(
-                        join_content(stamp, f"{theirs} (phone)".strip()), now.description
+                        join_content(
+                            stamp, tr("{theirs} (phone)", theirs=theirs).strip()
+                        ),
+                        now.description,
                     )
                 self._own_texts[note_id] = content, text
                 await self.manager.update(
@@ -518,7 +526,7 @@ def get_plugin_class():
                 self.restore_notes(note_ids)
 
             self._then_refresh(self.manager.trash(note_ids, int(time.time())))
-            self.view.say("Moved to the trash", undo)
+            self.view.say(tr("Moved to the trash"), undo)
 
         def restore_notes(self, note_ids):
             self._then_refresh(self.manager.restore(note_ids))
@@ -558,7 +566,7 @@ def get_plugin_class():
         def add_files(self, files):
             added = [self.add_image_file(file.get_path()) for file in files]
             if not all(added):
-                self.view.say("Only images can be added")
+                self.view.say(tr("Only images can be added"))
             return any(added)
 
         def _add_png(self, data):
@@ -581,12 +589,12 @@ def get_plugin_class():
 
         def choose_images(self):
             images = Gtk.FileFilter()
-            images.set_name("Images")
+            images.set_name(tr("Images"))
             for extension in EXTENSIONS:
                 images.add_suffix(extension[1:])
             filters = Gio.ListStore.new(Gtk.FileFilter)
             filters.append(images)
-            chooser = Gtk.FileDialog(title="Add images", filters=filters)
+            chooser = Gtk.FileDialog(title=tr("Add images"), filters=filters)
             self._step_aside()
 
             def chosen(dialog, result):
@@ -620,7 +628,7 @@ def get_plugin_class():
                     result = None, str(e)
                 except Exception as e:
                     self.logger.error(f"Notes: no screenshot: {e}")
-                    result = None, "The screenshot did not work"
+                    result = None, tr("The screenshot did not work")
                 self.schedule_in_gtk_thread(done, *result)
 
             def done(data, error):
@@ -739,7 +747,7 @@ def get_plugin_class():
         def _copy_words(clip):
             if clip.kind == "image":
                 words = " ".join(clip.words.split())
-                return f"Image: {words}" if words else "Image"
+                return tr("Image: {words}", words=words) if words else tr("Image")
             return clip.label or notes_text.preview(clip.shown)
 
         def add_copied(self, content, paths, kind):
@@ -750,7 +758,7 @@ def get_plugin_class():
                     images = [self.images.add(paths[0])]
                 except (OSError, ValueError) as e:
                     self.logger.error(f"Notes: could not keep the image: {e}")
-                    self._tell("Could not save the image")
+                    self._tell(tr("Could not save the image"))
                     return
                 title, text = "", ""
             else:
@@ -759,7 +767,11 @@ def get_plugin_class():
                 )
 
             def saved(_note_id):
-                self._tell(f"Saved as a note: {title}" if title else "Saved as a note")
+                self._tell(
+                    tr("Saved as a note: {title}", title=title)
+                    if title
+                    else tr("Saved as a note")
+                )
                 self._read_images()
 
             self._then_refresh(
@@ -820,8 +832,9 @@ def get_plugin_class():
                 self.alerts.send(
                     note.id,
                     f"{title_of(note)}",
-                    self._alert_text(note) or f"Your note for {app_name(app)}",
-                    [("open", "Open")],
+                    self._alert_text(note)
+                    or tr("Your note for {app_name}", app_name=app_name(app)),
+                    [("open", tr("Open"))],
                 )
 
         # Reminders
@@ -850,7 +863,11 @@ def get_plugin_class():
                     note.id,
                     title_of(note),
                     self._alert_text(note),
-                    [("done", "Done"), ("snooze", "In 10 minutes"), ("open", "Open")],
+                    [
+                        ("done", tr("Done")),
+                        ("snooze", tr("In 10 minutes")),
+                        ("open", tr("Open")),
+                    ],
                     urgent=True,
                 )
             if last_change != max((n.changed for n in self.notes + self.trash), default=0):

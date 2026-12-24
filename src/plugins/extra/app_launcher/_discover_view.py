@@ -5,6 +5,10 @@ from typing import Any, Callable, Dict, List, Optional
 
 from gi.repository import Adw, Gdk, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._discover import DEFAULT_COLOUR, LISTS
 
 SHELF_SHOWN = 10
@@ -135,13 +139,13 @@ class Shelf(Gtk.Box):
 
         flame = Gtk.Image(icon_name="tabler-flame-symbolic", pixel_size=18)
         flame.add_css_class("launcher-flame")
-        title = _label("Trending on Flathub", "launcher-heading")
+        title = _label(tr("Trending on Flathub"), "launcher-heading")
         title.set_hexpand(True)
         heading = Gtk.Box(spacing=6)
         heading.append(flame)
         heading.append(title)
         self._arrows = []
-        for icon, step, tip in (("left", -1, "Previous"), ("right", 1, "Next")):
+        for icon, step, tip in (("left", -1, tr("Previous")), ("right", 1, tr("Next"))):
             arrow = button(
                 f"tabler-chevron-{icon}-symbolic",
                 "launcher-icon-button",
@@ -150,7 +154,7 @@ class Shelf(Gtk.Box):
             )
             self._arrows.append(arrow)
             heading.append(arrow)
-        heading.append(button("See all", "launcher-link", on_all))
+        heading.append(button(tr("See all"), "launcher-link", on_all))
         self.append(heading)
 
         self._cards = Gtk.Box(spacing=8)
@@ -260,7 +264,7 @@ class DiscoverPage(Gtk.Box):
                     "tabler-external-link-symbolic",
                     "launcher-icon-button",
                     on_website,
-                    "Flathub website",
+                    tr("Flathub website"),
                 )
             )
         self.append(line)
@@ -269,7 +273,7 @@ class DiscoverPage(Gtk.Box):
         self._status = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
         self._status.set_margin_top(24)
         self.append(self._status)
-        self.show_status("Loading from Flathub…")
+        self.show_status(tr("Loading from Flathub…"))
 
     def start(self) -> None:
         """The page is opened: the lists it needs."""
@@ -282,7 +286,7 @@ class DiscoverPage(Gtk.Box):
             self.list = name
             _clear(self._grid)
             self._drawn.pop("grid", None)
-            self.show_status("Loading from Flathub…")
+            self.show_status(tr("Loading from Flathub…"))
             self._on_list(name)
 
     def show_status(self, text: str, again: bool = False) -> None:
@@ -293,7 +297,7 @@ class DiscoverPage(Gtk.Box):
             self._status.append(label)
         if again:
             self._status.append(
-                self._button("Try again", "launcher-pill", lambda: self.start())
+                self._button(tr("Try again"), "launcher-pill", lambda: self.start())
             )
 
     def show_hits(self, name: str, hits: Optional[List[Dict]]) -> None:
@@ -311,10 +315,10 @@ class DiscoverPage(Gtk.Box):
             return
         if hits is None:
             if not self._drawn.get("grid"):
-                self.show_status("Could not reach Flathub.", again=True)
+                self.show_status(tr("Could not reach Flathub."), again=True)
             return
         rest = [hit for hit in hits if hit["app_id"] not in self._first][:SHOWN]
-        self.show_status("" if rest else "Nothing new here: you have them all.")
+        self.show_status("" if rest else tr("Nothing new here: you have them all."))
         if self._drawn.get("grid") == rest:
             return
         self._drawn["grid"] = rest

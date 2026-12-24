@@ -4,6 +4,10 @@ from typing import Callable, Tuple
 
 from gi.repository import Adw, Graphene, Gtk, Pango  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
+
 GLIDE_MS = 160
 
 
@@ -71,7 +75,7 @@ class LevelCapsule(Gtk.Overlay):
         self._icon = Gtk.Image(pixel_size=22)
         button = Gtk.Button(child=self._icon, valign=Gtk.Align.CENTER)
         button.add_css_class("level-icon")
-        button.set_tooltip_text("Mute or unmute")
+        button.set_tooltip_text(tr("Mute or unmute"))
         button.set_cursor_from_name("pointer")
         button.connect("clicked", lambda _b: on_icon())
         self._name = Gtk.Label(xalign=0, hexpand=True)

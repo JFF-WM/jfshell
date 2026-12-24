@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     """Retrieves the metadata for the Home plugin.
 
@@ -151,7 +156,7 @@ def get_plugin_class():
             added = self.calendar.add_page(
                 PAGE_ID,
                 [self.main_icon, "user-home-symbolic", "go-home-symbolic"],
-                "Home",
+                tr("Home"),
                 self.page_root,
                 on_show=self._on_page_show,
                 on_hide=self._on_page_hide,
@@ -215,7 +220,7 @@ def get_plugin_class():
             text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             text.set_valign(Gtk.Align.CENTER)
             text.set_hexpand(True)
-            title = Gtk.Label(label="Panel icons", xalign=0)
+            title = Gtk.Label(label=tr("Panel icons"), xalign=0)
             title.add_css_class("home-tile-label")
             self.icons_count = Gtk.Label(xalign=0)
             self.icons_count.add_css_class("home-tile-status")
@@ -288,7 +293,9 @@ def get_plugin_class():
             self.brightness_card.set_visible(False)
 
             self.brightness_all = self._build_brightness_line(
-                "All displays", "Brightness of every display", self._on_all_moved
+                tr("All displays"),
+                tr("Brightness of every display"),
+                self._on_all_moved,
             )
             self.brightness_arrow = Gtk.Image()
             self.brightness_toggle = Gtk.Button()
@@ -324,7 +331,7 @@ def get_plugin_class():
                 "pan-up-symbolic" if is_open else "pan-down-symbolic"
             )
             self.brightness_toggle.set_tooltip_text(
-                "Hide the list" if is_open else "Set each display on its own"
+                tr("Hide the list") if is_open else tr("Set each display on its own")
             )
             self._refresh_all_displays(move=False)
 
@@ -382,7 +389,9 @@ def get_plugin_class():
             """The slider of one monitor with its state."""
             row = self._build_brightness_line(
                 short_monitor_name(monitor) if monitor else "",
-                f"Brightness of {monitor}" if monitor else "Screen brightness",
+                tr("Brightness of {monitor}", monitor=monitor)
+                if monitor
+                else tr("Screen brightness"),
                 self._on_brightness_moved,
             )
             row.update(monitor=monitor, kind=None, level=None, serial=0, timer=0)
@@ -630,7 +639,7 @@ def get_plugin_class():
                 "tabler-sun-symbolic" if dark else "tabler-moon-symbolic"
             )
             self.mode_button.set_tooltip_text(
-                "Switch to light mode" if dark else "Switch to dark mode"
+                tr("Switch to light mode") if dark else tr("Switch to dark mode")
             )
 
         def _on_mode_clicked(self, _button) -> None:
@@ -776,7 +785,7 @@ def get_plugin_class():
                 return (
                     bool(RFKILL and state.get("radios")),
                     bool(state.get("airplane")),
-                    "Airplane Mode",
+                    tr("Airplane Mode"),
                     on_off(state.get("airplane")),
                     ["airplane-mode-symbolic", "network-wireless-offline-symbolic"],
                 )
@@ -784,7 +793,7 @@ def get_plugin_class():
                 return (
                     self._command_available("caffeine"),
                     self._process_running("caffeine"),
-                    "Caffeine",
+                    tr("Caffeine"),
                     on_off(self._process_running("caffeine")),
                     [
                         "caffeine-cup-full-symbolic",
@@ -796,7 +805,7 @@ def get_plugin_class():
                 return (
                     self._command_available("night_light"),
                     self._process_running("night_light"),
-                    "Night Light",
+                    tr("Night Light"),
                     on_off(self._process_running("night_light")),
                     ["night-light-symbolic", "weather-clear-night-symbolic"],
                 )
@@ -804,8 +813,8 @@ def get_plugin_class():
             return (
                 bool(state.get("profiles")),
                 profile not in ("", "balanced"),
-                "Power Profile",
-                profile_label(profile) if profile else "Unknown",
+                tr("Power Profile"),
+                profile_label(profile) if profile else tr("Unknown"),
                 [
                     PROFILE_ICONS.get(profile, "power-profile-balanced-symbolic"),
                     "power-profile-balanced-symbolic",
@@ -1077,13 +1086,13 @@ def get_plugin_class():
                         [RFKILL, *args], capture_output=True, text=True, timeout=10
                     )
                     if result.returncode != 0:
-                        error = result.stderr.strip() or "rfkill failed"
+                        error = result.stderr.strip() or tr("rfkill failed")
                 except (OSError, self.subprocess.TimeoutExpired) as e:
                     error = str(e)
             if error:
                 self.logger.error(f"Home: airplane mode: {error}")
                 self.schedule_in_gtk_thread(
-                    self.notify_send, "Airplane mode failed", error, "dialog-error"
+                    self.notify_send, tr("Airplane mode failed"), error, "dialog-error"
                 )
             elif "bluetooth" in restore and shutil.which("bluetoothctl"):
                 # BlueZ may power an unblocked adapter by itself: give it a

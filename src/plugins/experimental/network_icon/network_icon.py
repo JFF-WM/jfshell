@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.network_icon"
     container, id = panel.config_handler.get_plugin_container("top-panel-systray", id)
@@ -29,7 +34,7 @@ def get_plugin_class():
             self.btn = Gtk.Button()
             self.btn.add_css_class("network-panel-button")
             self.btn.set_icon_name("network-wireless-symbolic")
-            self.btn.set_tooltip_text("Network")
+            self.btn.set_tooltip_text(tr("Network"))
             self.btn.connect("clicked", self.on_clicked)
             self.add_cursor_effect(self.btn)
             self.main_widget = (self.btn, "append")

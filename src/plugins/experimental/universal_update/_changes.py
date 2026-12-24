@@ -7,6 +7,10 @@ import re
 from datetime import date, datetime
 from typing import Iterable, NamedTuple
 
+
+
+from src.shared.i18n import tr
+
 from ._parse import Update
 
 NEW = "new"
@@ -81,7 +85,7 @@ def needs_restart(names: Iterable[str]) -> list[str]:
 def format_size(size: int) -> str:
     megabytes = size / 1_000_000
     if megabytes < 1:
-        return "less than 1 MB"
+        return tr("less than 1 MB")
     if megabytes < 1000:
         return f"{megabytes:.0f} MB"
     return f"{megabytes / 1000:.1f} GB"
@@ -90,8 +94,8 @@ def format_size(size: int) -> str:
 def format_day(day: date, today: date) -> str:
     days = (today - day).days
     if days <= 0:
-        return "today"
-    return "yesterday" if days == 1 else f"{days} days ago"
+        return tr("today")
+    return tr("yesterday") if days == 1 else tr("{days} days ago", days=days)
 
 
 def format_time(moment: datetime, now: datetime) -> str:

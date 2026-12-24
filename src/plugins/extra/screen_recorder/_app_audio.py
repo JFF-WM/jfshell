@@ -16,6 +16,10 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 
+
+
+from src.shared.i18n import tr
+
 from ._audio import DEFAULT_SOURCE, MONITOR_SUFFIX
 from ._recording import RecorderError
 
@@ -115,7 +119,7 @@ def app_choices(streams: List[Stream]) -> List[Tuple[str, Optional[str]]]:
     for stream in streams:
         first.setdefault(app_token(stream), stream)
     labels = {
-        token: f"App: {s.app}" + (f" - {s.title}" if s.title else "")
+        token: tr("App: {app}", app=s.app) + (f" - {s.title}" if s.title else "")
         for token, s in first.items()
     }
     repeated = list(labels.values())

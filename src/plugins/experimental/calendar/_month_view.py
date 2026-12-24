@@ -5,6 +5,10 @@ from typing import Callable, Mapping
 
 from gi.repository import GLib, Gtk  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._month import add_months, first_weekday, month_days
 
 
@@ -37,13 +41,13 @@ class MonthView(Gtk.Box):
 
         self.title = Gtk.Button(hexpand=True, halign=Gtk.Align.START)
         self.title.add_css_class("calendar-month-title")
-        self.title.set_tooltip_text("Back to today")
+        self.title.set_tooltip_text(tr("Back to today"))
         self.title.connect("clicked", lambda _b: self.go_to_today())
         header = Gtk.Box()
         header.append(self.title)
         for icon, tooltip, step in (
-            ("go-previous-symbolic", "Previous month", -1),
-            ("go-next-symbolic", "Next month", 1),
+            ("go-previous-symbolic", tr("Previous month"), -1),
+            ("go-next-symbolic", tr("Next month"), 1),
         ):
             arrow = Gtk.Button(icon_name=icon, tooltip_text=tooltip)
             arrow.add_css_class("calendar-month-arrow")
@@ -103,7 +107,7 @@ class MonthView(Gtk.Box):
         self.select(self._days[index])
 
     def render(self) -> None:
-        self.title.set_label(local_format(date(self.year, self.month, 1), "%B %Y"))
+        self.title.set_label(local_format(date(self.year, self.month, 1), tr("%B %Y")))
         self._days = month_days(self.year, self.month, self._first)
         holidays = {
             day: name
@@ -124,5 +128,9 @@ class MonthView(Gtk.Box):
                 (cell.add_css_class if on else cell.remove_css_class)(css)
             facts = [holiday] if holiday else []
             if notes:
-                facts.append("1 reminder" if notes == 1 else f"{notes} reminders")
+                facts.append(
+                    tr("1 reminder")
+                    if notes == 1
+                    else tr("{notes} reminders", notes=notes)
+                )
             cell.set_tooltip_text(" · ".join(facts) or None)

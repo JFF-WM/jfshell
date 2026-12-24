@@ -14,6 +14,10 @@ import re
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+from src.shared.i18n import tr
+
+
+
 Cell = Tuple[int, int]
 Rect = Tuple[float, float, float, float]
 
@@ -324,13 +328,13 @@ def split_rename(name: str, is_dir: bool) -> Tuple[str, str]:
 def validate_new_name(new: str, old: str, existing: Iterable[str]) -> Optional[str]:
     """Why ``new`` cannot be a name, or None when it can."""
     if not new.strip():
-        return "The name cannot be empty."
+        return tr("The name cannot be empty.")
     if "/" in new or "\0" in new:
-        return "A name cannot contain a slash."
+        return tr("A name cannot contain a slash.")
     if new in (".", ".."):
-        return "That name is not allowed."
+        return tr("That name is not allowed.")
     if new != old and new in set(existing):
-        return f'An item named "{new}" already exists.'
+        return tr('An item named "{new}" already exists.', new=new)
     return None
 
 

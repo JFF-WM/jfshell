@@ -4,6 +4,10 @@ import os
 
 from gi.repository import Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from . import _clipboard_helpers as clips
 from ._clipboard_format import format_age, format_size
 from ._clipboard_rows import swatch, tabler
@@ -66,14 +70,17 @@ class Detail(Gtk.Box):
         row.append(tabler("clipboard", 17))
         self.main_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         row.append(self.main_label)
-        key = Gtk.Label(label="Enter", valign=Gtk.Align.CENTER)
+        key = Gtk.Label(label=tr("Enter"), valign=Gtk.Align.CENTER)
         key.add_css_class("clipboard-dialog-key")
         row.append(key)
         self.main_button.set_child(row)
         self.main_button.connect("clicked", lambda _: actions.paste_shown())
         bottom.append(self.main_button)
         self.copy_button = make_button(
-            "", actions.copy_shown, "copy", "Copy only (Shift+Enter)",
+            "",
+            actions.copy_shown,
+            "copy",
+            tr("Copy only (Shift+Enter)"),
             "clipboard-dialog-button",
         )
         bottom.append(self.copy_button)
@@ -92,16 +99,20 @@ class Detail(Gtk.Box):
         words.append(self.about)
         header.append(words)
         self.pin_button = make_button(
-            "", self.actions.toggle_pin, "pin", "Pin", "clipboard-dialog-button"
+            "", self.actions.toggle_pin, "pin", tr("Pin"), "clipboard-dialog-button"
         )
         self.delete_button = make_button(
-            "", self.actions.delete_shown, "trash", "Delete", "clipboard-dialog-button"
+            "",
+            self.actions.delete_shown,
+            "trash",
+            tr("Delete"),
+            "clipboard-dialog-button",
         )
         self.note_button = make_button(
             "",
             lambda: self.actions.save_as_note(self.clip),
             "note",
-            "Save as note",
+            tr("Save as note"),
             "clipboard-dialog-button",
         )
         header.append(self.note_button)
@@ -228,31 +239,31 @@ class Detail(Gtk.Box):
         return button
 
     def _set_pinned(self, pinned):
-        self.pin_button.set_tooltip_text("Unpin" if pinned else "Pin")
+        self.pin_button.set_tooltip_text(tr("Unpin") if pinned else tr("Pin"))
         (self.pin_button.add_css_class if pinned else self.pin_button.remove_css_class)(
             "on"
         )
 
     def _show_marked(self):
         self.changed = False
-        self.title.set_label(f"{len(self.marked)} marked")
-        self.about.set_label("In the order you marked them")
+        self.title.set_label(tr("{count} marked", count=len(self.marked)))
+        self.about.set_label(tr("In the order you marked them"))
         self._set_pinned(all(clip.pinned for clip in self.marked))
         self._set_text(clips.joined(self.marked, shown=True))
         self.main_label.set_label(self.actions.paste_words("joined"))
         self.main_button.set_sensitive(bool(clips.joined(self.marked)))
         if self.actions.can_paste_each():
             self._tool(
-                "One after another",
+                tr("One after another"),
                 lambda: self.actions.paste_each(False),
                 "list-numbers",
-                "Paste each one by itself, pictures too",
+                tr("Paste each one by itself, pictures too"),
             )
             self._tool(
-                "With Tab between",
+                tr("With Tab between"),
                 lambda: self.actions.paste_each(True),
                 "chevron-right",
-                "Fill the fields of a form",
+                tr("Fill the fields of a form"),
             )
 
     def _show_clip(self, clip):
@@ -296,15 +307,15 @@ class Detail(Gtk.Box):
         self._set_text(clip.content if self.revealed else self._short(clip.shown))
         self._reveal_button()
         self._tool(
-            "Not a password" if clip.secret else "Nothing secret",
+            tr("Not a password") if clip.secret else tr("Nothing secret"),
             lambda: self.actions.keep(clip),
             "check",
-            "Show it like any other text from now on",
+            tr("Show it like any other text from now on"),
         )
 
     def _reveal_button(self):
         self._tool(
-            "Hide" if self.revealed else "Show",
+            tr("Hide") if self.revealed else tr("Show"),
             self._reveal,
             "eye-off" if self.revealed else "eye",
         )
@@ -321,17 +332,19 @@ class Detail(Gtk.Box):
         self.preview.set_visible_child_name("image")
         if clip.words:
             self._tool(
-                "Copy the words",
+                tr("Copy the words"),
                 lambda: self.actions.copy_text(clip.words),
                 "text-scan-2",
-                "The text found in the picture",
+                tr("The text found in the picture"),
             )
-        self._tool("Open", lambda: self.actions.open(clip), "external-link")
+        self._tool(tr("Open"), lambda: self.actions.open(clip), "external-link")
 
     def _show_files(self, clip):
         self._set_text("\n".join(clip.paths))
-        self._tool("Open", lambda: self.actions.open(clip), "external-link")
-        self._tool("Show in folder", lambda: self.actions.open_folder(clip), "folder")
+        self._tool(tr("Open"), lambda: self.actions.open(clip), "external-link")
+        self._tool(
+            tr("Show in folder"), lambda: self.actions.open_folder(clip), "folder"
+        )
 
     def _show_color(self, clip):
         self.changed = False
@@ -344,7 +357,7 @@ class Detail(Gtk.Box):
         self.color.append(sample)
         self.preview.set_visible_child_name("color")
         for form in clips.color_forms(rgb):
-            self._tool(form, lambda f=form: self.actions.copy_text(f), None, "Copy")
+            self._tool(form, lambda f=form: self.actions.copy_text(f), None, tr("Copy"))
 
     def _short(self, text):
         return text[: self.max_chars] + "…" if len(text) > self.max_chars else text
@@ -354,23 +367,25 @@ class Detail(Gtk.Box):
         if clip.hidden_parts:
             self._reveal_button()
         if clip.kind == clips.LINK:
-            self._tool("Open", lambda: self.actions.open(clip), "external-link")
+            self._tool(tr("Open"), lambda: self.actions.open(clip), "external-link")
             clean = clips.without_tracking(clip.content)
             if clean != clip.content.strip():
                 self._tool(
-                    "Without tracking",
+                    tr("Without tracking"),
                     lambda: self.change(clean),
                     "eraser",
-                    "Drop what only follows you around",
+                    tr("Drop what only follows you around"),
                 )
-        self._tool("Edit", self.edit, "pencil", "Change it before pasting")
+        self._tool(tr("Edit"), self.edit, "pencil", tr("Change it before pasting"))
         neat = clips.pretty_json(clip.content)
         if neat and neat != clip.content:
-            self._tool("Tidy up", lambda: self.change(neat), "code", "Indent the JSON")
+            self._tool(
+                tr("Tidy up"), lambda: self.change(neat), "code", tr("Indent the JSON")
+            )
         elif "\n" in clip.content.strip():
             self._tool(
-                "One line",
+                tr("One line"),
                 lambda: self.change(clips.one_line(clip.content)),
                 "arrow-merge",
-                "Join the lines",
+                tr("Join the lines"),
             )

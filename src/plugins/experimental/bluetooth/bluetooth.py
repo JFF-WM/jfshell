@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "A plugin that provides a dashboard for managing Bluetooth devices.",
@@ -102,7 +107,7 @@ def get_plugin_class():
                 device_icon=self._device_icon,
                 has_settings=shutil.which(SETTINGS_PROGRAM) is not None,
             )
-            self.view.show_message("bluetooth-active-symbolic", "Loading\u2026")
+            self.view.show_message("bluetooth-active-symbolic", tr("Loading\u2026"))
             self.page_root = self.view
             actual_icon = self.gtk_helper.icon_exist(
                 self.main_icon, self.fallback_main_icons
@@ -261,8 +266,8 @@ def get_plugin_class():
                 if await self._with_pulse(sound.use_here, device.mac):
                     self.chosen = device.mac
                     self.notifier.notify_send(
-                        "Bluetooth Audio",
-                        f"Default audio set to {device.name}",
+                        tr("Bluetooth Audio"),
+                        tr("Default audio set to {name}", name=device.name),
                         "audio-volume-high-symbolic",
                     )
             return ok, message
@@ -359,13 +364,13 @@ def get_plugin_class():
             self.view.show_header(adapter is not None, powered, scanning)
             if adapter is None:
                 self.view.show_message(
-                    "bluetooth-disabled-symbolic", "No Bluetooth adapter found"
+                    "bluetooth-disabled-symbolic", tr("No Bluetooth adapter found")
                 )
                 return False
             if not powered:
                 self.view.show_message(
                     "bluetooth-disabled-symbolic",
-                    self.power_error or "Bluetooth is off",
+                    self.power_error or tr("Bluetooth is off"),
                 )
                 return False
             if self._is_typing():
@@ -390,7 +395,7 @@ def get_plugin_class():
             connected, paired, available = group_devices(self.devices, self.seen)
             if not (connected or paired or available or scanning):
                 self.view.show_message(
-                    "bluetooth-active-symbolic", "No devices yet. Add one with +"
+                    "bluetooth-active-symbolic", tr("No devices yet. Add one with +")
                 )
                 return False
 
@@ -406,9 +411,12 @@ def get_plugin_class():
                     ),
                 )
 
-            groups = [("Your devices", connected + paired), ("Nearby", available)]
+            groups = [
+                (tr("Your devices"), connected + paired),
+                (tr("Nearby"), available),
+            ]
             if asked:
-                groups = [("Pairing", asked)]  # the code is all that matters now
+                groups = [(tr("Pairing"), asked)]  # the code is all that matters now
             elif scanning:
                 groups.reverse()
             self.view.show_devices(
@@ -542,11 +550,11 @@ def get_plugin_class():
 
         async def _use_async(self, device: BtDevice) -> None:
             ok = bool(await self._with_pulse(sound.use_here, device.mac))
-            await self._finish(device, ok, "Could not send the sound there")
+            await self._finish(device, ok, tr("Could not send the sound there"))
 
         async def _unmute_async(self, device: BtDevice) -> None:
             ok = bool(await self._with_pulse(sound.unmute, device.mac))
-            await self._finish(device, ok, "Could not turn the sound on")
+            await self._finish(device, ok, tr("Could not turn the sound on"))
 
         async def _reconnect_async(self, device: BtDevice) -> None:
             ok, message = await self.client.disconnect(device.path)
@@ -571,7 +579,7 @@ def get_plugin_class():
                     await self._with_pulse(sound.use_here, device.mac)
                 if mode == sound.MUSIC and self.mic_before_calls:
                     await self._with_pulse(sound.restore_mic, self.mic_before_calls)
-            await self._finish(device, ok, "Could not change the mode")
+            await self._finish(device, ok, tr("Could not change the mode"))
 
         def _on_scan_clicked(self) -> None:
             if self._scan_task:

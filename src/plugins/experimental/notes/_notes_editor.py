@@ -4,6 +4,10 @@ import re
 
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from . import _notes_text as notes_text
 
 _BOX = re.compile(r"^(\s*)([☐☑]) ?")
@@ -258,4 +262,4 @@ class NoteEditor(Gtk.TextView):
         spot = self._spot(x, y)
         self.set_cursor_from_name("pointer" if spot and spot[0] == "box" else "text")
         link = spot and spot[0] == "link"
-        self.set_tooltip_text("Ctrl+click to open" if link else None)
+        self.set_tooltip_text(tr("Ctrl+click to open") if link else None)

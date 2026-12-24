@@ -8,6 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from src.shared.i18n import tr
+
+
+
 SUPPLY_DIR = "/sys/class/power_supply"
 
 CHARGING = "charging"
@@ -226,18 +230,26 @@ def state_text(summary: Summary) -> str:
     left = summary.seconds_left
     if summary.state == CHARGING:
         if left is None:
-            return "Charging"
-        goal = f"{summary.charge_limit}%" if summary.charge_limit else "full"
-        return f"Charging · {format_duration(left)} until {goal}"
+            return tr("Charging")
+        goal = (
+            f"{summary.charge_limit}%"
+            if summary.charge_limit
+            else tr("full", ctx="battery")
+        )
+        return tr(
+            "Charging · {duration} until {goal}",
+            duration=format_duration(left),
+            goal=goal,
+        )
     if summary.state == DISCHARGING:
         if left is None:
-            return "On battery"
-        return f"On battery · {format_duration(left)} left"
+            return tr("On battery")
+        return tr("On battery · {duration} left", duration=format_duration(left))
     if summary.state == FULL:
-        return "Fully charged"
+        return tr("Fully charged")
     if summary.state == IDLE:
-        return "Plugged in, not charging"
-    return "On battery" if summary.on_battery else "Plugged in"
+        return tr("Plugged in, not charging")
+    return tr("On battery") if summary.on_battery else tr("Plugged in")
 
 
 def icon_candidates(summary: Summary) -> list[str]:

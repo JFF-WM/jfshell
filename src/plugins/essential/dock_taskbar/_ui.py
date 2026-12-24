@@ -4,6 +4,10 @@ import functools
 import os
 from typing import Any
 
+
+
+from src.shared.i18n import tr
+
 from ._capsule import DockCapsules
 from ._model import BOX, SEPARATOR, count_text, frozen_flags, state_flags, transient_flag
 
@@ -995,7 +999,9 @@ class DockTaskbarUI:
                 bar.stash_box.reorder_child_after(widget, previous)
                 previous = widget
         bar.stash_group.set_visible(bool(stashed))
-        bar.stash_toggle.set_tooltip_text(f"Hidden apps ({len(stashed)})")
+        bar.stash_toggle.set_tooltip_text(
+            tr("Hidden apps ({count})", count=len(stashed))
+        )
         if not stashed and bar.stash_revealer.get_reveal_child():
             bar.stash_revealer.set_reveal_child(False)
             self._set_stash_icon(bar)
@@ -1062,7 +1068,9 @@ class DockTaskbarUI:
         button.entry_key = entry.key  # pyright: ignore
         self._set_icon(button.icon, icon, self.config.icon_size)  # pyright: ignore
         # The thumbnails replace the tooltip while they are open (see preview).
-        button.set_tooltip_text(f"{name} (in a container)" if hollow else name)
+        button.set_tooltip_text(
+            tr("{name} (in a container)", name=name) if hollow else name
+        )
         for css, on in (
             ("running", count > 0),
             ("hollow", hollow),

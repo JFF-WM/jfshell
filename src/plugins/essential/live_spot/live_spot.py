@@ -238,7 +238,9 @@ def get_plugin_class():
             detail = f"{sky['place']} · {sky['range']}" if sky["range"] else sky["place"]
             if note is not None:
                 detail = f"{notes.when(note.next_reminder)} · {notes.note_title(note)}"
-            words = model.sky_words(sky["label"], sky["rain_from"], datetime.now())
+            words = model.sky_words(
+                sky["label"], sky["rain_from"], datetime.now(), sky["symbol"] or ""
+            )
             return model.idle_item(sky["temperature"], words, sky["symbol"], detail)
 
         # ---- Events -------------------------------------------------------

@@ -12,6 +12,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Optional, Tuple
 
+from src.shared.i18n import tr
+
+
+
 DAILY, WEEKLY, MONTHLY = "daily", "weekly", "monthly"
 MORNING = 9
 
@@ -352,7 +356,7 @@ def describe(at: int, repeat: str = "", now: Optional[float] = None) -> str:
     when = datetime.fromtimestamp(at)
     days = (when.date() - present.date()).days
     if days in (0, 1, -1):
-        day = {0: "Today", 1: "Tomorrow", -1: "Yesterday"}[days]
+        day = {0: tr("Today"), 1: tr("Tomorrow"), -1: tr("Yesterday")}[days]
     elif 1 < days < 7:
         day = when.strftime("%A").capitalize()
     else:
@@ -360,5 +364,9 @@ def describe(at: int, repeat: str = "", now: Optional[float] = None) -> str:
         if when.year != present.year:
             day += f" {when.year}"
     words = f"{day} {when:%H:%M}"
-    every = {DAILY: "every day", WEEKLY: "every week", MONTHLY: "every month"}
+    every = {
+        DAILY: tr("every day"),
+        WEEKLY: tr("every week"),
+        MONTHLY: tr("every month"),
+    }
     return f"{words}, {every[repeat]}" if repeat in every else words

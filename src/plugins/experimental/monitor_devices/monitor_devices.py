@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     return {
         "id": "org.jfshell.plugin.monitor_devices",
@@ -75,7 +80,10 @@ def get_plugin_class():
                             subprocess.Popen(["xdg-open", str(mount_path)])
 
                     self.notify_send(
-                        title=f"{'Joypad' if is_joy else 'Storage'} Connected",
+                        title=tr(
+                            "{value} Connected",
+                            value=tr("Joypad") if is_joy else tr("Storage"),
+                        ),
                         message=f"{name}\n{vendor}",
                         icon="joypad-symbolic"
                         if is_joy
@@ -111,12 +119,12 @@ def get_plugin_class():
                 btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
                 btn_box.add_css_class("usb-action-box")
 
-                open_btn = Gtk.Button(label="Open")
+                open_btn = Gtk.Button(label=tr("Open"))
                 open_btn.add_css_class("suggested-action")
                 open_btn.add_css_class("usb-open-button")
                 open_btn.connect("clicked", lambda *_: self._open_device(data["path"]))
 
-                eject_btn = Gtk.Button(label="Eject")
+                eject_btn = Gtk.Button(label=tr("Eject"))
                 eject_btn.add_css_class("destructive-action")
                 eject_btn.add_css_class("usb-eject-button")
                 eject_btn.connect(

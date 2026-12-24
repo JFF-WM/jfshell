@@ -1,5 +1,9 @@
 """Pure helpers that decide how the systray notification icon looks."""
 
+from src.shared.i18n import tr, trn
+
+
+
 ICONS_UNREAD: tuple[str, ...] = (
     "notifications-new-symbolic",
     "notification-new-symbolic",
@@ -48,10 +52,9 @@ def tooltip_text(unread: int, dnd: bool) -> str:
         Human readable summary of the current notification state.
     """
     if unread > 0:
-        noun = "notification" if unread == 1 else "notifications"
-        text = f"{unread} new {noun}"
-        return f"{text} (Do Not Disturb)" if dnd else text
-    return "Do Not Disturb" if dnd else "No new notifications"
+        text = trn("{n} new notification", "{n} new notifications", unread)
+        return tr("{words} (Do Not Disturb)", words=text) if dnd else text
+    return tr("Do Not Disturb") if dnd else tr("No new notifications")
 
 
 def resolve_seen(seen_id: int, latest_id: int) -> int:

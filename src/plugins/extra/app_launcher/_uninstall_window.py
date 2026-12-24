@@ -1,6 +1,9 @@
 import os
 import threading
 
+from src.shared.i18n import tr
+
+
 
 class FlatpakUninstallWindow:
     """A professional GTK window for uninstalling Flatpaks with real-time logging."""
@@ -14,7 +17,7 @@ class FlatpakUninstallWindow:
         self.gio = app_launcher.gio
 
         self.window = self.gtk.Window()
-        self.window.set_title("Flatpak Uninstaller")
+        self.window.set_title(tr("Flatpak Uninstaller"))
         self.window.set_default_size(720, 620)
         self.window.set_modal(True)
         self.window.set_name("jfshell-uninstaller")
@@ -23,18 +26,18 @@ class FlatpakUninstallWindow:
         self.header_bar = self.gtk.HeaderBar()
         self.window.set_titlebar(self.header_bar)
 
-        self.title_label = self.gtk.Label.new("Application Details")
+        self.title_label = self.gtk.Label.new(tr("Application Details"))
         self.title_label.add_css_class("title-4")
         self.header_bar.set_title_widget(self.title_label)
 
-        self.close_btn = self.gtk.Button(label="Close")
+        self.close_btn = self.gtk.Button(label=tr("Close"))
         self.close_btn.connect("clicked", lambda _: self.window.destroy())
         self.header_bar.pack_start(self.close_btn)
 
         self.actions_end = self.gtk.Box.new(self.gtk.Orientation.HORIZONTAL, 6)
         self.header_bar.pack_end(self.actions_end)
 
-        self.uninstall_btn = self.gtk.Button(label="Uninstall")
+        self.uninstall_btn = self.gtk.Button(label=tr("Uninstall"))
         self.uninstall_btn.add_css_class("destructive-action")  # Red button in GNOME
         self.uninstall_btn.connect("clicked", self._on_uninstall_clicked)
         self.actions_end.append(self.uninstall_btn)
@@ -89,7 +92,7 @@ class FlatpakUninstallWindow:
         info_frame.add_css_class("card")
         main_vbox.append(info_frame)
 
-        self.info_label = self.gtk.Label.new("Reading local installation data...")
+        self.info_label = self.gtk.Label.new(tr("Reading local installation data..."))
         self.info_label.set_wrap(True)
         self.info_label.set_justify(self.gtk.Justification.CENTER)
         self.info_label.set_max_width_chars(70)
@@ -137,10 +140,10 @@ class FlatpakUninstallWindow:
             else:
                 self.glib.idle_add(
                     self.info_label.set_text,
-                    "Application not found or partially installed.",
+                    tr("Application not found or partially installed."),
                 )
         except Exception as e:
-            self.glib.idle_add(self.info_label.set_text, f"Error: {e}")
+            self.glib.idle_add(self.info_label.set_text, tr("Error: {e}", e=e))
 
     def _parse_info(self, raw_text):
         """Extracts key lines to fill the grid and card."""
@@ -152,13 +155,17 @@ class FlatpakUninstallWindow:
                 grid_data[key.strip()] = val.strip()
 
         # Update Grid
-        self._add_row("Version", grid_data.get("Version"), 0)
-        self._add_row("License", grid_data.get("License"), 1)
-        self._add_row("Origin", grid_data.get("Origin"), 2)
-        self._add_row("Installed Size", grid_data.get("Installed"), 3)
+        self._add_row(tr("Version"), grid_data.get("Version"), 0)
+        self._add_row(tr("License"), grid_data.get("License"), 1)
+        self._add_row(tr("Origin"), grid_data.get("Origin"), 2)
+        self._add_row(tr("Installed Size"), grid_data.get("Installed"), 3)
 
         # Update Card with the 'Subject' or 'Commit' info
-        commit_info = f"Commit: {grid_data.get('Commit', 'N/A')[:12]}\nDate: {grid_data.get('Date', 'N/A')}"
+        commit_info = tr(
+            "Commit: {commit}\nDate: {date}",
+            commit=grid_data.get("Commit", "N/A")[:12],
+            date=grid_data.get("Date", "N/A"),
+        )
         self.info_label.set_text(commit_info)
         return False
 
@@ -175,7 +182,7 @@ class FlatpakUninstallWindow:
     def _on_uninstall_clicked(self, _):
         self.uninstall_btn.set_visible(False)
         self.progress_box.set_visible(True)
-        self.title_label.set_text("Uninstalling...")
+        self.title_label.set_text(tr("Uninstalling..."))
 
         # Non-interactive uninstall
         cmd = ["flatpak", "uninstall", "-y", "--noninteractive", self.app_id]
@@ -192,7 +199,7 @@ class FlatpakUninstallWindow:
             self._stream_reader(self.process.get_stdout_pipe())
             self._stream_reader(self.process.get_stderr_pipe())
         except Exception as e:
-            self.append_log(f"Error: {e}")
+            self.append_log(tr("Error: {e}", e=e))
 
     def _pulse(self):
         if self.process.get_if_exited():
@@ -201,11 +208,11 @@ class FlatpakUninstallWindow:
 
             if success:
                 # Start polling to verify uninstallation
-                self.title_label.set_text("Verifying...")
+                self.title_label.set_text(tr("Verifying..."))
                 self.glib.timeout_add(500, self._verify_uninstalled)
             else:
-                self.title_label.set_text("Failed")
-                self.close_btn.set_label("Done")
+                self.title_label.set_text(tr("Failed"))
+                self.close_btn.set_label(tr("Done"))
 
             if hasattr(self.app_launcher, "active_windows"):
                 self.app_launcher.active_windows.discard(self.app_id)
@@ -228,16 +235,16 @@ class FlatpakUninstallWindow:
             if not res.wait_check():
                 # Success: App ID is no longer found in the system
                 self.append_log(
-                    "\n[CONFIRMED] Application successfully removed from system.\n"
+                    tr("\n[CONFIRMED] Application successfully removed from system.\n")
                 )
-                self.title_label.set_text("Uninstalled")
-                self.close_btn.set_label("Done")
+                self.title_label.set_text(tr("Uninstalled"))
+                self.close_btn.set_label(tr("Done"))
                 return False  # Stop polling
         except:
             # If the process fails to even start, assume it's gone
-            self.append_log("\n[CONFIRMED] Application removed.\n")
-            self.title_label.set_text("Uninstalled")
-            self.close_btn.set_label("Done")
+            self.append_log(tr("\n[CONFIRMED] Application removed.\n"))
+            self.title_label.set_text(tr("Uninstalled"))
+            self.close_btn.set_label(tr("Done"))
             return False
 
         return True  # Continue polling

@@ -1,3 +1,8 @@
+from src.shared.i18n import tr, trn
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "This plugin adds a calendar popover to the panel, which is "
@@ -120,7 +125,7 @@ def get_plugin_class():
             self.add_page(
                 self.CALENDAR_PAGE,
                 ["x-office-calendar-symbolic", "office-calendar-symbolic"],
-                "Calendar",
+                tr("Calendar"),
                 self.page_box,
                 on_show=self.start_info_refresh,
                 on_hide=self.stop_info_refresh,
@@ -218,10 +223,13 @@ def get_plugin_class():
                 entries = upcoming(
                     self.reminders, holidays, now, ROWS_SHOWN, local_format
                 )
-                title, empty = "Coming up", "Nothing coming up"
+                title, empty = tr("Coming up"), tr("Nothing coming up")
             else:
                 entries = on_day(day, self.reminders, self.holidays_of(day.year))
-                title, empty = local_format(day, "%a, %-d %b"), "Nothing on this day"
+                title, empty = (
+                    local_format(day, "%a, %-d %b"),
+                    tr("Nothing on this day"),
+                )
             self.agenda.show(title, entries, empty, can_add and day >= today)
 
         def read_location(self):
@@ -266,11 +274,17 @@ def get_plugin_class():
             now = datetime.now().astimezone()
             today = now.date()
             left = day_facts(today).days_left
-            unit = "day" if left == 1 else "days"
             self.today_weekday.set_label(local_format(today, "%A"))
             self.today_day.set_label(str(today.day))
             self.today_month.set_label(local_format(today, "%B"))
-            self.year_left.set_label(f"{left} {unit} left in {today.year}")
+            self.year_left.set_label(
+                trn(
+                    "{n} day left in {year}",
+                    "{n} days left in {year}",
+                    left,
+                    year=today.year,
+                )
+            )
             self.year_bar.set_fraction(year_progress(today))
             self.refresh_sun(today)
             if today != self.month_view.today:
@@ -381,12 +395,16 @@ def get_plugin_class():
         def show_day(self, day) -> None:
             """A day was chosen: the line below the month, and the list."""
             today, facts = self.month_view.today, day_facts(day)
-            line = f"Week {facts.week} · Day {facts.day_of_year} of the year"
+            line = tr(
+                "Week {week} · Day {day_of_year} of the year",
+                week=facts.week,
+                day_of_year=facts.day_of_year,
+            )
             days = (day - today).days
             if days == -1:
-                line += " · yesterday"
+                line += tr(" · yesterday")
             elif days < 0:
-                line += f" · {-days} days ago"
+                line += tr(" · {days} days ago", days=-days)
             elif days:
                 line += f" · {format_days_until(days)}"
             self.day_line.set_label(line)

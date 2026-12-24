@@ -4,6 +4,10 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._model import IDLE, Item
 
 TONES = ("red", "amber", "green", "blue", "purple", "grey")
@@ -301,7 +305,7 @@ class SpotView(Gtk.Box):
         popover = self._menu = Gtk.Popover()
         popover.set_has_arrow(False)
         popover.add_css_class("dock-context-menu")
-        button = Gtk.Button(label="Hide until it is over")
+        button = Gtk.Button(label=tr("Hide until it is over"))
         button.set_has_frame(False)
         button.add_css_class("dock-menu-item")
 

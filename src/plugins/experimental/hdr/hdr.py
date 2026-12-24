@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "Adds an HDR page to the clock popover: turn HDR on or off per monitor, "
@@ -242,12 +247,15 @@ def get_plugin_class():
 
         def copy(self, state):
             if state is None or not state.kdl:
-                self.page.show_note("Nothing differs from the config file.")
+                self.page.show_note(tr("Nothing differs from the config file."))
                 return
             display = self.gdk.Display.get_default()
             display.get_clipboard().set(state.kdl)
             self.page.show_note(
-                f'Copied. Paste it in output "{state.name}" of the jff config file.'
+                tr(
+                    'Copied. Paste it in output "{name}" of the jff config file.',
+                    name=state.name,
+                )
             )
 
     return HdrPlugin

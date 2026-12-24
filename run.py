@@ -5,7 +5,13 @@ A robust application launcher for JFShell.
 
 import socket
 import subprocess
+import sys
 from pathlib import Path
+
+# Also when it is started as the installed command, not from its folder.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from src.shared.i18n import tr  # noqa: E402
 
 
 def setup_logging() -> None:
@@ -201,13 +207,13 @@ def _pip_detail(line: str) -> str:
     text = line.strip()
     words = text.split()
     if text.startswith("Collecting ") and len(words) > 1:
-        return f"Downloading {words[1]}"
+        return tr("Downloading {words}", words=words[1])
     if text.startswith("Building wheel for ") and len(words) > 3:
-        return f"Building {words[3]}"
+        return tr("Building {words}", words=words[3])
     if text.startswith("Installing collected packages"):
-        return "Installing packages"
+        return tr("Installing packages")
     if text.startswith("Successfully installed"):
-        return "Finishing up"
+        return tr("Finishing up")
     return ""
 
 
@@ -265,7 +271,9 @@ def manage_virtual_environment(config, req_file, splash=None) -> None:
 
     if not config.venv_dir.is_dir():
         logging.info("Creating virtual environment...")
-        _splash_send(splash, "step", "Step 2 of 4 · Creating the Python environment")
+        _splash_send(
+            splash, "step", tr("Step 2 of 4 · Creating the Python environment")
+        )
         _splash_send(splash, "detail")
         config.venv_dir.mkdir(parents=True, exist_ok=True)
         subprocess.run(
@@ -292,8 +300,8 @@ def manage_virtual_environment(config, req_file, splash=None) -> None:
     except OSError:
         pass
 
-    _splash_send(splash, "step", "Step 3 of 4 · Installing dependencies")
-    _splash_send(splash, "detail", "This is the slowest step")
+    _splash_send(splash, "step", tr("Step 3 of 4 · Installing dependencies"))
+    _splash_send(splash, "detail", tr("This is the slowest step"))
     try:
         pip_check = subprocess.run(
             [str(venv_python), "-m", "pip", "--version"], capture_output=True
@@ -461,16 +469,16 @@ def main() -> None:
 
     first_run = not config.requirements_flag.is_file()
     splash = _start_splash(install_root) if first_run else None
-    _splash_send(splash, "step", "Step 1 of 4 · Preparing your configuration")
+    _splash_send(splash, "step", tr("Step 1 of 4 · Preparing your configuration"))
     ensure_initial_setup(config)
     manage_virtual_environment(config, install_root / "requirements.txt", splash)
 
     if os.access(str(install_root), os.W_OK):
-        _splash_send(splash, "detail", "Compiling jfshell")
+        _splash_send(splash, "detail", tr("Compiling jfshell"))
         compileall.compile_dir(str(install_root), quiet=1)
 
-    _splash_send(splash, "step", "Step 4 of 4 · Starting jfshell")
-    _splash_send(splash, "detail", "Loading plugins")
+    _splash_send(splash, "step", tr("Step 4 of 4 · Starting jfshell"))
+    _splash_send(splash, "detail", tr("Loading plugins"))
     _splash_send(splash, "ready")
 
     main_py = install_root / "main.py"

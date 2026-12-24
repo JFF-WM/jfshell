@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "This plugin provides a page in the clock popover for viewing and "
@@ -251,7 +256,7 @@ def get_plugin_class():
             added = self.calendar.add_page(
                 PAGE_ID,
                 [actual_icon, "preferences-system-notifications-symbolic"],
-                "Notifications",
+                tr("Notifications"),
                 self.page_root,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,

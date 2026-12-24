@@ -6,20 +6,24 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.shared.i18n import tr
+
+
+
 MODE_LABELS = {
-    "touchpad": "Touchpad",
-    "airmouse": "Air Mouse",
-    "game": "Gamepad",
-    "view": "Screen View",
-    "commands": "Commands",
-    "settings": "Settings",
+    "touchpad": tr("Touchpad"),
+    "airmouse": tr("Air Mouse"),
+    "game": tr("Gamepad"),
+    "view": tr("Screen View"),
+    "commands": tr("Commands"),
+    "settings": tr("Settings"),
 }
 
 STREAM_LABELS = {
-    "windows": "Sees the window list",
-    "game": "Plays or watches a window",
-    "audio": "Hears a window",
-    "mirror": "Shows the phone's screen here",
+    "windows": tr("Sees the window list"),
+    "game": tr("Plays or watches a window"),
+    "audio": tr("Hears a window"),
+    "mirror": tr("Shows the phone's screen here"),
 }
 
 
@@ -78,7 +82,7 @@ def parse_devices(reply: Any) -> List[PairedDevice]:
     return [
         PairedDevice(
             device_id=str(d.get("id", "")),
-            name=str(d.get("name") or "Phone"),
+            name=str(d.get("name") or tr("Phone")),
             permissions=str(d.get("permissions") or "control"),
             last_seen=float(d.get("last_seen") or 0.0),
             last_ip=str(d.get("last_ip") or ""),
@@ -97,7 +101,7 @@ def parse_sessions(reply: Any) -> List[LiveSession]:
         LiveSession(
             session_id=str(s.get("id", "")),
             device_id=str(s.get("device_id", "")),
-            device_name=str(s.get("device_name") or "Phone"),
+            device_name=str(s.get("device_name") or tr("Phone")),
             kind=str(s.get("kind") or ""),
             ip=str(s.get("ip") or ""),
             detail=str(s.get("detail") or ""),
@@ -140,7 +144,7 @@ def parse_clients(raw: Any) -> List[LiveClient]:
         client_id = str(item.get("id") or item.get("device_id") or "")
         if not client_id:
             continue
-        name = str(item.get("name") or item.get("model") or "Phone")
+        name = str(item.get("name") or item.get("model") or tr("Phone"))
         parsed.append(
             LiveClient(
                 client_id=client_id,
@@ -236,27 +240,27 @@ def transport_label(transport: str) -> str:
 def duration(seconds: float) -> str:
     seconds = max(0.0, seconds)
     if seconds < 60:
-        return "less than a minute"
+        return tr("less than a minute")
     if seconds < 5400:
-        return f"{round(seconds / 60)} min"
+        return tr("{count} min", count=round(seconds / 60))
     if seconds < 172800:
         return f"{round(seconds / 3600)} h"
-    return f"{round(seconds / 86400)} days"
+    return tr("{count} days", count=round(seconds / 86400))
 
 
 def seen_text(last_seen: float, now: float) -> str:
     if not last_seen:
-        return "Never connected"
+        return tr("Never connected")
     if now - last_seen < 60:
-        return "Seen just now"
-    return f"Seen {duration(now - last_seen)} ago"
+        return tr("Seen just now")
+    return tr("Seen {duration} ago", duration=duration(now - last_seen))
 
 
 def day(when: float) -> str:
     """``3 December``, with the year when it is another one."""
     date = time.localtime(when)
-    year = "" if date.tm_year == time.localtime().tm_year else f" {date.tm_year}"
-    return f"{date.tm_mday} {time.strftime('%B', date)}{year}"
+    this_year = date.tm_year == time.localtime().tm_year
+    return time.strftime(tr("%-d %B") if this_year else tr("%-d %B %Y"), date)
 
 
 def countdown(seconds: float) -> str:
@@ -265,7 +269,7 @@ def countdown(seconds: float) -> str:
 
 
 def screens_text(names: Sequence[str]) -> str:
-    return ", ".join(names) if names else "no screen"
+    return ", ".join(names) if names else tr("no screen")
 
 
 def log_text(message: str) -> str:
@@ -280,59 +284,80 @@ def log_text(message: str) -> str:
 _LOG = [
     (re.compile(pattern), words)
     for pattern, words in (
-        (r"paired device=(.+?) id=", lambda n: f"{n} was paired"),
-        (r"revoked device=(.+?) id=", lambda n: f"{n} was removed"),
+        (r"paired device=(.+?) id=", lambda n: tr("{n} was paired", n=n)),
+        (r"revoked device=(.+?) id=", lambda n: tr("{n} was removed", n=n)),
         (
             r"access device=(.+?) id=\S+ now=(\w+)",
-            lambda n, a: f"{n} may {'control' if a == 'control' else 'only watch'}",
+            lambda n, a: (
+                tr("{n} may control", n=n)
+                if a == "control"
+                else tr("{n} may only watch", n=n)
+            ),
         ),
         (
             r"outputs device=(.+?) id=\S+ allowed=(.+)",
-            lambda n, o: (
-                f"{n} may see "
-                + screens_text([] if o == "none" else o.split(","))
+            lambda n, o: tr(
+                "{n} may see {screens}",
+                n=n,
+                screens=screens_text([] if o == "none" else o.split(",")),
             ),
         ),
         (
             r"menu device=(.+?) id=\S+ now=(\w+)",
-            lambda n, s: f"{n} may {'' if s == 'on' else 'not '}use the menu",
+            lambda n, s: (
+                tr("{n} may use the menu", n=n)
+                if s == "on"
+                else tr("{n} may not use the menu", n=n)
+            ),
         ),
-        (r"renamed device=(.+) -> (.+) id=", lambda a, b: f"{a} is now {b}"),
-        (r"watching device=(.+?) id=", lambda n: f"{n} looked at your windows"),
+        (
+            r"renamed device=(.+) -> (.+) id=",
+            lambda a, b: tr("{a} is now {b}", a=a, b=b),
+        ),
+        (r"watching device=(.+?) id=", lambda n: tr("{n} looked at your windows", n=n)),
         (
             r"failed attempt ip=(\S+) .*?: (.+)",
-            lambda ip, why: f"Turned away {ip}: {_lockout(why)}",
+            lambda ip, why: tr(
+                "Turned away {ip}: {lockout}", ip=ip, lockout=_lockout(why)
+            ),
         ),
         (
             r"failed pairing ip=(\S+): (.+)",
-            lambda ip, why: f"Pairing refused to {ip}: {_lockout(why)}",
+            lambda ip, why: tr(
+                "Pairing refused to {ip}: {lockout}", ip=ip, lockout=_lockout(why)
+            ),
         ),
         (
             r"refused device=(.+?) (?:ip|ws) ?.*: (.+)",
-            lambda n, why: f"Refused {n.strip(chr(39))}: {why}",
+            lambda n, why: tr(
+                "Refused {words}: {why}", words=n.strip(chr(39)), why=why
+            ),
         ),
         (
             r"admin kicked session=\S+ kind=(\S+) device=(.+)",
-            lambda _, n: f"{n} was disconnected",
+            lambda _, n: tr("{n} was disconnected", n=n),
         ),
-        (r"admin paused", "Access paused"),
-        (r"admin resumed", "Access resumed"),
-        (r"admin restored", "Desktop put back"),
-        (r"admin opened a pairing", "Pairing started"),
-        (r"admin cancelled the pairing", "Pairing cancelled"),
-        (r"admin added private app pattern=(.+)", lambda p: f"{p} is now private"),
+        (r"admin paused", tr("Access paused")),
+        (r"admin resumed", tr("Access resumed")),
+        (r"admin restored", tr("Desktop put back")),
+        (r"admin opened a pairing", tr("Pairing started")),
+        (r"admin cancelled the pairing", tr("Pairing cancelled")),
+        (
+            r"admin added private app pattern=(.+)",
+            lambda p: tr("{p} is now private", p=p),
+        ),
         (
             r"admin removed private app pattern=(.+)",
-            lambda p: f"{p} is not private any more",
+            lambda p: tr("{p} is not private any more", p=p),
         ),
-        (r"admin cleared lockouts", "Blocked addresses cleared"),
-        (r"rotated the server certificate", "New certificate made"),
+        (r"admin cleared lockouts", tr("Blocked addresses cleared")),
+        (r"rotated the server certificate", tr("New certificate made")),
     )
 ]
 
 
 def _lockout(why: str) -> str:
-    return re.sub(r" -> locked out for \d+s", ", now blocked", why)
+    return re.sub(r" -> locked out for \d+s", tr(", now blocked"), why)
 
 
 def activity(
@@ -362,7 +387,10 @@ def activity(
             month_name = time.strftime("%b", (2000, int(month), 1, 0, 0, 0, 0, 1, 0))
             clock = f"{int(day)} {month_name} {clock}"
         found.append([clock, what, 1])
-    return [(when, f"{what} ({n} times)" if n > 1 else what) for when, what, n in found]
+    return [
+        (when, tr("{what} ({n} times)", what=what, n=n) if n > 1 else what)
+        for when, what, n in found
+    ]
 
 
 def qr_pixels(svg: str, target: int) -> Tuple[bytes, int]:

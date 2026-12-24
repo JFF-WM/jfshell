@@ -4,6 +4,10 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from gi.repository import GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._client import HdrState
 from ._looks import MINE, MODES, look_of, mode_of, status_text
 
@@ -13,50 +17,54 @@ LIST_HEIGHT = 380
 # setting: name, explanation, lowest, highest, step, decimals, unit
 SLIDERS = {
     "sdr_white": (
-        "Desktop brightness",
-        "How bright normal windows look",
+        tr("Desktop brightness"),
+        tr("How bright normal windows look"),
         (10, 1000, 1, 0, " nits"),
     ),
     "peak": (
-        "Highlights",
-        "The brightest parts of HDR videos and games",
+        tr("Highlights"),
+        tr("The brightest parts of HDR videos and games"),
         (100, 4000, 10, 0, " nits"),
     ),
     "contrast": (
-        "Contrast",
-        "Higher makes dark parts darker and highlights brighter",
+        tr("Contrast"),
+        tr("Higher makes dark parts darker and highlights brighter"),
         (0.5, 2.0, 0.05, 2, ""),
     ),
     "black_level": (
-        "Shadows",
-        "Higher shows more in the dark parts, lower makes them blacker",
+        tr("Shadows"),
+        tr("Higher shows more in the dark parts, lower makes them blacker"),
         (-5.0, 5.0, 0.1, 1, " nits"),
     ),
     "saturation": (
-        "Color strength",
-        "0 is grey, 1 is normal",
+        tr("Color strength"),
+        tr("0 is grey, 1 is normal"),
         (0.0, 2.0, 0.05, 2, ""),
     ),
-    "red": ("Red light", "", (0.5, 1.5, 0.01, 2, "")),
-    "green": ("Green light", "", (0.5, 1.5, 0.01, 2, "")),
-    "blue": ("Blue light", "", (0.5, 1.5, 0.01, 2, "")),
+    "red": (tr("Red light"), "", (0.5, 1.5, 0.01, 2, "")),
+    "green": (tr("Green light"), "", (0.5, 1.5, 0.01, 2, "")),
+    "blue": (tr("Blue light"), "", (0.5, 1.5, 0.01, 2, "")),
 }
 GAINS = ("red", "green", "blue")
 TUNING = ("contrast", "black_level", "saturation") + GAINS
 # setting: name, then value, text and explanation of each choice
 CHOICES = {
     "tone_map": (
-        "Highlights too bright for the screen",
+        tr("Highlights too bright for the screen"),
         (
-            ("knee", "Punchy", "Keeps the rest untouched (knee)"),
-            ("bt2390", "Smooth", "Keeps more detail in them (BT.2390)"),
+            ("knee", tr("Punchy"), tr("Keeps the rest untouched (knee)")),
+            ("bt2390", tr("Smooth"), tr("Keeps more detail in them (BT.2390)")),
         ),
     ),
     "gamut_map": (
-        "Colors the screen can't show",
+        tr("Colors the screen can't show"),
         (
-            ("compress", "Right tone", "Slightly paler, the same tone (compress)"),
-            ("clip", "Full strength", "Stronger, the tone may shift (clip)"),
+            (
+                "compress",
+                tr("Right tone"),
+                tr("Slightly paler, the same tone (compress)"),
+            ),
+            ("clip", tr("Full strength"), tr("Stronger, the tone may shift (clip)")),
         ),
     ),
 }
@@ -156,7 +164,7 @@ class HdrPage(Gtk.Stack):
             "tabler-arrow-back-up-symbolic",
             "hdr-icon-button",
             self._do("reset"),
-            "Back to the settings of the jff config file",
+            tr("Back to the settings of the jff config file"),
         )
         header.append(self.reset)
         page.append(header)
@@ -164,7 +172,7 @@ class HdrPage(Gtk.Stack):
         self.monitors = Gtk.Grid(row_spacing=8, column_spacing=8)
         self.monitors.set_column_homogeneous(True)
         page.append(self.monitors)
-        self.message = _label("Looking for monitors…", "hdr-message", wrap=True)
+        self.message = _label(tr("Looking for monitors…"), "hdr-message", wrap=True)
         page.append(self.message)
 
         self.controls = _box(vertical=True, spacing=10)
@@ -174,7 +182,7 @@ class HdrPage(Gtk.Stack):
             modes.append(self._build_mode(key, name, icon, note))
         modes.append(
             self._build_mode(
-                MINE, "Mine", "tabler-adjustments-symbolic", "Your own settings"
+                MINE, tr("Mine"), "tabler-adjustments-symbolic", tr("Your own settings")
             )
         )
         self.controls.append(modes)
@@ -185,10 +193,10 @@ class HdrPage(Gtk.Stack):
         card.append(self._build_slider("sdr_white"))
         peak = self._build_slider("peak")
         self.own_peak = self._button(
-            "Use the monitor's",
+            tr("Use the monitor's"),
             "hdr-pill",
             lambda: self._on_action("set", self._monitor, ("peak", None)),
-            "Go back to the brightness the monitor says it can reach",
+            tr("Go back to the brightness the monitor says it can reach"),
         )
         self.own_peak.set_halign(Gtk.Align.START)
         peak.append(self.own_peak)
@@ -198,10 +206,10 @@ class HdrPage(Gtk.Stack):
 
         line = _box(spacing=10)
         line.append(Gtk.Image.new_from_icon_name("tabler-adjustments-symbolic"))
-        text = _label("Fine tuning")
+        text = _label(tr("Fine tuning"))
         text.set_hexpand(True)
         line.append(text)
-        line.append(_label("Contrast, shadows, color", "hdr-note"))
+        line.append(_label(tr("Contrast, shadows, color"), "hdr-note"))
         line.append(Gtk.Image.new_from_icon_name("tabler-chevron-right-symbolic"))
         self.controls.append(
             self._button(line, "hdr-line", lambda: self.set_visible_child_name("tuning"))
@@ -278,10 +286,10 @@ class HdrPage(Gtk.Stack):
                 "tabler-chevron-left-symbolic",
                 "hdr-icon-button",
                 lambda: self.set_visible_child_name("main"),
-                "Back",
+                tr("Back"),
             )
         )
-        self.tuning_title = _label("Fine tuning", "hdr-title")
+        self.tuning_title = _label(tr("Fine tuning"), "hdr-title")
         self.tuning_title.set_hexpand(True)
         header.append(self.tuning_title)
         header.append(
@@ -289,7 +297,7 @@ class HdrPage(Gtk.Stack):
                 "tabler-copy-symbolic",
                 "hdr-icon-button",
                 self._do("copy"),
-                "Copy as lines for the jff config file",
+                tr("Copy as lines for the jff config file"),
             )
         )
         page.append(header)
@@ -310,7 +318,7 @@ class HdrPage(Gtk.Stack):
         rows.append(card)
         card = _box(spacing=10)
         card.add_css_class("calendar-card")
-        text = _label("Restore when the panel starts", "hdr-name")
+        text = _label(tr("Restore when the panel starts"), "hdr-name")
         text.set_hexpand(True)
         card.append(text)
         switch = Gtk.Switch(valign=Gtk.Align.CENTER, active=restore)
@@ -433,7 +441,7 @@ class HdrPage(Gtk.Stack):
         card["state"].set_label(status_text(state))
         card["switch"].set_active(state.requested)
         card["switch"].set_tooltip_text(
-            "Turn HDR off" if state.requested else "Turn HDR on"
+            tr("Turn HDR off") if state.requested else tr("Turn HDR on")
         )
         _mark(card["card"], "calendar-today", state.active)
         _mark(card["card"], "selected", selected)
@@ -443,11 +451,19 @@ class HdrPage(Gtk.Stack):
         self.reset.set_visible(bool(state.changed))
         if not state.requested:
             self.set_visible_child_name("main")
-            self.show_message(f"HDR is off on {state.name}. Turn it on to choose a look.")
+            self.show_message(
+                tr(
+                    "HDR is off on {name}. Turn it on to choose a look.",
+                    name=state.name,
+                )
+            )
             return
         failed = not state.active
         self.show_message(
-            f"The monitor is not showing HDR: {state.reason or 'jff gives no reason'}"
+            tr(
+                "The monitor is not showing HDR: {reason}",
+                reason=state.reason or tr("jff gives no reason"),
+            )
             if failed
             else "",
             bad=failed,
@@ -458,10 +474,12 @@ class HdrPage(Gtk.Stack):
             _mark(button, "on", key == current)
         note = next((mode.note for mode in MODES if mode.key == current), "")
         if current == MINE:
-            note = "Your own settings"
+            note = tr("Your own settings")
         self.mode_note.set_label(note)
         self._modes[MINE].set_tooltip_text(
-            "Your own settings" if has_mine or current == MINE else "Make your own"
+            tr("Your own settings")
+            if has_mine or current == MINE
+            else tr("Make your own")
         )
 
         for key in ("sdr_white", "contrast", "black_level", "saturation"):
@@ -475,7 +493,7 @@ class HdrPage(Gtk.Stack):
         for key, buttons in self._choices.items():
             for value, button in buttons.items():
                 _mark(button, "on", value == look[key])
-        self.tuning_title.set_label(f"Fine tuning · {state.name}")
+        self.tuning_title.set_label(tr("Fine tuning · {name}", name=state.name))
 
     def show_message(self, text: str, bad: bool = False) -> None:
         """A line under the monitors, "" for none."""

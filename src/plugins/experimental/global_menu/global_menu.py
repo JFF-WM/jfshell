@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     about = (
         "Shows the menu bar of the focused window in the panel. Apps export it over "
@@ -128,7 +133,7 @@ def get_plugin_class():
             self._compact_button.add_css_class("global-menu-compact")
             self._compact_button.add_css_class("flat")
             self._compact_button.set_valign(self.gtk.Align.CENTER)
-            self._compact_button.set_tooltip_text("Menu")
+            self._compact_button.set_tooltip_text(tr("Menu"))
             self._compact_button.connect("clicked", self._on_compact_clicked)
             self.gtk_helper.add_cursor_effect(self._compact_button)
 

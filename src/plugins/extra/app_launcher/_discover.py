@@ -8,13 +8,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.shared.i18n import tr
+
+
+
 API = "https://flathub.org/api/v2/collection"
 # Name in the API, title
 LISTS = (
-    ("trending", "Trending"),
-    ("popular", "Popular"),
-    ("recently-added", "New"),
-    ("recently-updated", "Updated"),
+    ("trending", tr("Trending")),
+    ("popular", tr("Popular")),
+    ("recently-added", tr("New", ctx="apps")),
+    ("recently-updated", tr("Updated", ctx="apps")),
 )
 PER_LIST = 36
 FRESH_SECONDS = 6 * 3600

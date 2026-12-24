@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = """
     This plugin adds a weather page to the calendar popover,
@@ -62,12 +67,12 @@ def get_plugin_class():
 
     CALENDAR_ID = "org.jfshell.plugin.calendar"
     STATS = (
-        ("wind", "Wind"),
-        ("humidity", "Humidity"),
-        ("pressure", "Pressure"),
-        ("clouds", "Cloud cover"),
-        ("uv", "UV index"),
-        ("rain", "Rain (24h)"),
+        ("wind", tr("Wind")),
+        ("humidity", tr("Humidity")),
+        ("pressure", tr("Pressure")),
+        ("clouds", tr("Cloud cover")),
+        ("uv", tr("UV index")),
+        ("rain", tr("Rain (24h)")),
     )
 
     class WeatherPlugin(BasePlugin):
@@ -221,7 +226,7 @@ def get_plugin_class():
             calendar_plugin.add_page(
                 self.PAGE_ID,
                 ["weather-few-clouds-symbolic", "weather-clear-symbolic"],
-                "Weather",
+                tr("Weather"),
                 self.page_root,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,
@@ -237,7 +242,7 @@ def get_plugin_class():
             titles = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL, spacing=1)
             titles.set_hexpand(True)
             self.location_label = self._label("", "wx-location")
-            self.updated_label = self._label("Loading…", "wx-updated")
+            self.updated_label = self._label(tr("Loading…"), "wx-updated")
             titles.append(self.location_label)
             titles.append(self.updated_label)
             self.refresh_spinner = self.gtk.Spinner()
@@ -249,7 +254,7 @@ def get_plugin_class():
             refresh_button = self.gtk.Button()
             refresh_button.set_child(self.refresh_stack)
             refresh_button.add_css_class("wx-icon-button")
-            refresh_button.set_tooltip_text("Refresh")
+            refresh_button.set_tooltip_text(tr("Refresh"))
             refresh_button.connect("clicked", self._on_refresh_clicked)
             self.gtk_helper.add_cursor_effect(refresh_button)
             settings_icon = self.gtk_helper.icon_exist(
@@ -259,7 +264,9 @@ def get_plugin_class():
             header.append(titles)
             header.append(refresh_button)
             header.append(
-                self._icon_button(settings_icon, "Weather settings", self._open_settings)
+                self._icon_button(
+                    settings_icon, tr("Weather settings"), self._open_settings
+                )
             )
             card.append(header)
 
@@ -310,7 +317,7 @@ def get_plugin_class():
             self.status_label.set_wrap(True)
             self.status_label.set_visible(False)
             card.append(self.status_label)
-            card.append(self._label("Forecast: MET Norway", "wx-footer"))
+            card.append(self._label(tr("Forecast: MET Norway"), "wx-footer"))
             return card
 
         def _build_settings_view(self):
@@ -319,19 +326,23 @@ def get_plugin_class():
             card.add_css_class("wx-card")
 
             header = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=4)
-            header.append(self._icon_button("go-previous-symbolic", "Back", self._close_settings))
-            title = self._label("Weather settings", "wx-location")
+            header.append(
+                self._icon_button(
+                    "go-previous-symbolic", tr("Back"), self._close_settings
+                )
+            )
+            title = self._label(tr("Weather settings"), "wx-location")
             title.set_hexpand(True)
             header.append(title)
             card.append(header)
 
-            card.append(self._label("Location", "wx-section"))
+            card.append(self._label(tr("Location"), "wx-section"))
             search_row = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=6)
             self.search_entry = self.gtk.SearchEntry()
             self.search_entry.set_hexpand(True)
-            self.search_entry.set_placeholder_text("Search for a city…")
+            self.search_entry.set_placeholder_text(tr("Search for a city…"))
             self.search_entry.connect("activate", self._on_search)
-            search_button = self.gtk.Button.new_with_label("Search")
+            search_button = self.gtk.Button.new_with_label(tr("Search"))
             search_button.add_css_class("wx-button")
             search_button.connect("clicked", self._on_search)
             self.gtk_helper.add_cursor_effect(search_button)
@@ -360,19 +371,19 @@ def get_plugin_class():
             form.set_column_spacing(10)
             form.set_row_spacing(6)
             self.name_entry = self.gtk.Entry()
-            self.name_entry.set_placeholder_text("Shown in the header")
+            self.name_entry.set_placeholder_text(tr("Shown in the header"))
             self.lat_entry = self.gtk.Entry()
             self.lat_entry.set_placeholder_text("-23.5505")
             self.lon_entry = self.gtk.Entry()
             self.lon_entry.set_placeholder_text("-46.6333")
             self.alt_entry = self.gtk.Entry()
-            self.alt_entry.set_placeholder_text("optional")
+            self.alt_entry.set_placeholder_text(tr("optional"))
             for row, (text, entry) in enumerate(
                 (
-                    ("Name", self.name_entry),
-                    ("Latitude", self.lat_entry),
-                    ("Longitude", self.lon_entry),
-                    ("Altitude (m)", self.alt_entry),
+                    (tr("Name"), self.name_entry),
+                    (tr("Latitude"), self.lat_entry),
+                    (tr("Longitude"), self.lon_entry),
+                    (tr("Altitude (m)"), self.alt_entry),
                 )
             ):
                 entry.set_hexpand(True)
@@ -380,7 +391,7 @@ def get_plugin_class():
                 form.attach(entry, 1, row, 1, 1)
             card.append(form)
 
-            card.append(self._label("Units and updates", "wx-section"))
+            card.append(self._label(tr("Units and updates"), "wx-section"))
             options = self.gtk.Grid()
             options.set_column_spacing(10)
             options.set_row_spacing(6)
@@ -397,11 +408,11 @@ def get_plugin_class():
             self.clock_switch.set_valign(self.gtk.Align.CENTER)
             for row, (text, widget) in enumerate(
                 (
-                    ("Temperature", self.temp_dropdown),
-                    ("Wind speed", self.wind_dropdown),
-                    ("Rain", self.rain_dropdown),
-                    ("Refresh (min)", self.refresh_spin),
-                    ("24-hour clock", self.clock_switch),
+                    (tr("Temperature"), self.temp_dropdown),
+                    (tr("Wind speed"), self.wind_dropdown),
+                    (tr("Rain"), self.rain_dropdown),
+                    (tr("Refresh (min)"), self.refresh_spin),
+                    (tr("24-hour clock"), self.clock_switch),
                 )
             ):
                 if widget is not self.clock_switch:
@@ -417,10 +428,10 @@ def get_plugin_class():
 
             buttons = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=8)
             buttons.set_halign(self.gtk.Align.END)
-            cancel = self.gtk.Button.new_with_label("Cancel")
+            cancel = self.gtk.Button.new_with_label(tr("Cancel"))
             cancel.add_css_class("wx-button")
             cancel.connect("clicked", self._close_settings)
-            save = self.gtk.Button.new_with_label("Save")
+            save = self.gtk.Button.new_with_label(tr("Save"))
             save.add_css_class("wx-button")
             save.add_css_class("suggested-action")
             save.connect("clicked", self._on_save)
@@ -453,8 +464,11 @@ def get_plugin_class():
                 symbol_label(forecast.symbol) if forecast.symbol else ""
             )
             self.range_label.set_label(
-                f"↑ {format_temperature(forecast.high, unit)}   "
-                f"↓ {format_temperature(forecast.low, unit)}   ·   next 24 h"
+                tr(
+                    "↑ {temperature}   ↓ {temperature2}   ·   next 24 h",
+                    temperature=format_temperature(forecast.high, unit),
+                    temperature2=format_temperature(forecast.low, unit),
+                )
             )
             values = {
                 "wind": format_wind(
@@ -478,7 +492,7 @@ def get_plugin_class():
             )
             if forecast.updated is not None:
                 self.updated_label.set_label(
-                    f"Updated {format_clock(forecast.updated, hour24)}"
+                    tr("Updated {clock}", clock=format_clock(forecast.updated, hour24))
                 )
             self._clear_children(self.hours_box)
             for index, hour in enumerate(forecast.hours):
@@ -488,7 +502,7 @@ def get_plugin_class():
                 chip.add_css_class("wx-hour")
                 if index == 0:
                     chip.add_css_class("wx-hour-now")
-                when = "Now" if index == 0 else format_clock(hour.time, hour24)
+                when = tr("Now") if index == 0 else format_clock(hour.time, hour24)
                 rain = (
                     format_precipitation(hour.precipitation, settings.precipitation_unit)
                     if hour.precipitation > 0
@@ -582,9 +596,9 @@ def get_plugin_class():
         def _on_search(self, _widget) -> None:
             query = self.search_entry.get_text().strip()
             if len(query) < 2:
-                self._set_search_status("Type at least two letters.")
+                self._set_search_status(tr("Type at least two letters."))
                 return
-            self._set_search_status("Searching…")
+            self._set_search_status(tr("Searching…"))
             self.run_in_async_task(
                 self._search_places_async(query), on_finish=self._show_places
             )
@@ -611,11 +625,11 @@ def get_plugin_class():
             self.places = places or []
             if places is None:
                 self.results_scroll.set_visible(False)
-                self._set_search_status("Search failed. Check your connection.")
+                self._set_search_status(tr("Search failed. Check your connection."))
                 return
             if not places:
                 self.results_scroll.set_visible(False)
-                self._set_search_status("No matching places found.")
+                self._set_search_status(tr("No matching places found."))
                 return
             for place in places:
                 row = self.gtk.ListBoxRow()
@@ -629,7 +643,7 @@ def get_plugin_class():
                 row.set_child(box)
                 self.results_list.append(row)
             self.results_scroll.set_visible(True)
-            self._set_search_status("Pick a result to fill in the location.")
+            self._set_search_status(tr("Pick a result to fill in the location."))
 
         def _on_place_picked(self, _listbox, row) -> None:
             index = row.get_index()
@@ -641,7 +655,7 @@ def get_plugin_class():
             self.lon_entry.set_text(f"{place.longitude:.4f}")
             self.alt_entry.set_text("" if place.elevation is None else str(place.elevation))
             self.results_scroll.set_visible(False)
-            self._set_search_status(f"Selected {place.label}.")
+            self._set_search_status(tr("Selected {label}.", label=place.label))
 
         def _fail_settings(self, message: str) -> None:
             self.settings_error.set_label(message)
@@ -652,13 +666,17 @@ def get_plugin_class():
             longitude = parse_longitude(self.lon_entry.get_text())
             if latitude is None or longitude is None:
                 self._fail_settings(
-                    "Enter a latitude between -90 and 90 and a longitude between -180 and 180."
+                    tr(
+                        "Enter a latitude between -90 and 90 and a longitude between -180 and 180."
+                    )
                 )
                 return
             altitude_text = self.alt_entry.get_text().strip()
             altitude = parse_altitude(altitude_text)
             if altitude_text and altitude is None:
-                self._fail_settings("Altitude must be in metres, from -500 to 9000.")
+                self._fail_settings(
+                    tr("Altitude must be in metres, from -500 to 9000.")
+                )
                 return
             self.set_plugin_setting(
                 ["location"],
@@ -744,13 +762,13 @@ def get_plugin_class():
             try:
                 data = await self.fetch_weather_data_async(force)
                 if data is None:
-                    error = "Couldn't reach the weather service."
+                    error = tr("Couldn't reach the weather service.")
                 else:
                     forecast = summarize_forecast(
                         data, hours=self.weather_settings.hours_shown
                     )
                     if forecast is None:
-                        error = "The weather service returned unreadable data."
+                        error = tr("The weather service returned unreadable data.")
             finally:
                 self._fetching = False
             self.schedule_in_gtk_thread(self._finish_update, forecast, error)
@@ -768,10 +786,12 @@ def get_plugin_class():
                 self._render()
                 return
             if self.forecast is not None:
-                self._show_status(f"{error} Showing the last forecast.")
+                self._show_status(tr("{error} Showing the last forecast.", error=error))
             else:
-                self._show_status(f"{error} Check your connection and location.")
-                self.updated_label.set_label("Not available")
+                self._show_status(
+                    tr("{error} Check your connection and location.", error=error)
+                )
+                self.updated_label.set_label(tr("Not available"))
 
         async def periodic_weather_update(self):
             """Periodically refresh the forecast; the interval comes from the settings."""
@@ -796,7 +816,11 @@ def get_plugin_class():
             span = ""
             if forecast.low is not None and forecast.high is not None:
                 low = format_temperature(forecast.low, unit)
-                span = f"{low} to {format_temperature(forecast.high, unit)}"
+                span = tr(
+                    "{low} to {temperature}",
+                    low=low,
+                    temperature=format_temperature(forecast.high, unit),
+                )
             rain = forecast.rain_soon
             return {
                 "temperature": format_temperature(forecast.temperature, unit),

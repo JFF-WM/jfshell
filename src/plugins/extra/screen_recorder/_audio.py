@@ -10,9 +10,13 @@ on it, through the monitor source that the sound server makes for it.
 
 from typing import List, Optional, Tuple
 
-NO_AUDIO = "No audio"
-DESKTOP_AUDIO = "Desktop audio (default output)"
-MICROPHONE = "Microphone (default input)"
+from src.shared.i18n import tr
+
+
+
+NO_AUDIO = tr("No audio")
+DESKTOP_AUDIO = tr("Desktop audio (default output)")
+MICROPHONE = tr("Microphone (default input)")
 DEFAULT_SOURCE = "default"
 MONITOR_SUFFIX = ".monitor"
 
@@ -48,12 +52,16 @@ def build_audio_choices(
         source = monitor or (name + MONITOR_SUFFIX if name else "")
         if source and source not in seen:
             seen.add(source)
-            choices.append((f"Output: {description or name}", source))
+            choices.append(
+                (tr("Output: {description}", description=description or name), source)
+            )
     for name, description in sources:
         if not name or name.endswith(MONITOR_SUFFIX) or name in seen:
             continue
         seen.add(name)
-        choices.append((f"Input: {description or name}", name))
+        choices.append(
+            (tr("Input: {description}", description=description or name), name)
+        )
     return choices
 
 
@@ -72,9 +80,9 @@ def split_choices(choices: List[Choice]) -> Tuple[List[Choice], List[Choice]]:
         if name is None:
             continue
         if label == DESKTOP_AUDIO:
-            computer.append(("Everything you hear", name))
+            computer.append((tr("Everything you hear"), name))
         elif label == MICROPHONE:
-            microphones.append(("Default microphone", name))
+            microphones.append((tr("Default microphone"), name))
         elif label.startswith("Input: "):
             microphones.append((label.removeprefix("Input: "), name))
         elif label.startswith("Output: "):

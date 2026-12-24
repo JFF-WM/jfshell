@@ -30,6 +30,8 @@
 !*.png
 !*.cfg
 !*.kdl
+!*.po
+!*.pot
 !/resources/icons/tabler/**
 !/resources/icons/app_launcher/jff-start.svg
 !/resources/icons/app_launcher/jff-start-light.svg

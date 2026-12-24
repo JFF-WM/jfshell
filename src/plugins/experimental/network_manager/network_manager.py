@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "A plugin that monitors and displays system network status (wired and Wi-Fi). "
@@ -99,7 +104,7 @@ def get_plugin_class():
                 ["preferences-system-symbolic", "gnome-control-center-symbolic"],
             )
             self.icon = self.icon_wired_disconnected
-            self.icon_tooltip = "Network"
+            self.icon_tooltip = tr("Network")
             self.network_disconnected = None
             self.notify_was_sent = False
             # Model: everything the page shows is derived from this state.
@@ -162,7 +167,7 @@ def get_plugin_class():
                 else:
                     icon_name = self.icon_wired_disconnected
                 self.notifier.notify_send(
-                    "Network Manager", "Network disconnected", icon_name
+                    tr("Network Manager"), tr("Network disconnected"), icon_name
                 )
                 self.notify_was_sent = True
 
@@ -184,7 +189,7 @@ def get_plugin_class():
             self.calendar.add_page(
                 PAGE_ID,
                 [self.icon, "network-wireless-symbolic", "network-wired-symbolic"],
-                "Network",
+                tr("Network"),
                 self.page_root,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,
@@ -247,11 +252,11 @@ def get_plugin_class():
             )
             self.download = self._label("nm-download", xalign=1.0)
             self.upload = self._label("nm-note", xalign=1.0)
-            self.download.set_tooltip_text("Download")
-            self.upload.set_tooltip_text("Upload")
+            self.download.set_tooltip_text(tr("Download"))
+            self.upload.set_tooltip_text(tr("Upload"))
             self.speeds.append(self.download)
             self.speeds.append(self.upload)
-            self.action_button = self._pill("Test again", self._on_action_clicked)
+            self.action_button = self._pill(tr("Test again"), self._on_action_clicked)
             summary = self.gtk.Box(spacing=12)
             summary.append(texts)
             summary.append(self.speeds)
@@ -262,14 +267,14 @@ def get_plugin_class():
             self.connection_label.set_hexpand(True)
             info = self.gtk.Box(spacing=8)
             info.append(self.connection_label)
-            info.append(self._pill("Disconnect", self._ask_disconnect))
+            info.append(self._pill(tr("Disconnect"), self._ask_disconnect))
             self.confirm_label = self._label("nm-title")
             self.confirm_label.set_hexpand(True)
             confirm = self.gtk.Box(spacing=8)
             confirm.append(self.confirm_label)
-            confirm.append(self._pill("Cancel", self._end_confirm))
+            confirm.append(self._pill(tr("Cancel"), self._end_confirm))
             confirm.append(
-                self._pill("Disconnect", self._on_disconnect_clicked, "danger")
+                self._pill(tr("Disconnect"), self._on_disconnect_clicked, "danger")
             )
             self.footer = self.gtk.Stack(
                 transition_type=self.gtk.StackTransitionType.CROSSFADE
@@ -294,7 +299,7 @@ def get_plugin_class():
             self.wifi_status.set_hexpand(True)
             settings_button = self.gtk.Button.new_from_icon_name(self.icon_settings)
             settings_button.add_css_class("nm-icon-button")
-            settings_button.set_tooltip_text("Network settings")
+            settings_button.set_tooltip_text(tr("Network settings"))
             settings_button.connect("clicked", self._on_settings_clicked)
             self.gtk_helper.add_cursor_effect(settings_button)
             self.refresh_spinner = self.gtk.Spinner()
@@ -306,7 +311,7 @@ def get_plugin_class():
             self.refresh_button = self.gtk.Button()
             self.refresh_button.set_child(self.refresh_stack)
             self.refresh_button.add_css_class("nm-icon-button")
-            self.refresh_button.set_tooltip_text("Scan for networks")
+            self.refresh_button.set_tooltip_text(tr("Scan for networks"))
             self.refresh_button.connect("clicked", self._on_refresh_clicked)
             self.gtk_helper.add_cursor_effect(self.refresh_button)
             self.wifi_switch = self.gtk.Switch()
@@ -371,7 +376,7 @@ def get_plugin_class():
                 self.icon_listeners.append(callback)
             icon = getattr(self, "icon", None)
             if icon:
-                callback(icon, getattr(self, "icon_tooltip", "Network"))
+                callback(icon, getattr(self, "icon_tooltip", tr("Network")))
 
         def remove_icon_listener(self, callback) -> None:
             """Stop calling a callback given to add_icon_listener."""
@@ -512,10 +517,10 @@ def get_plugin_class():
         def _on_action_clicked(self, _button) -> None:
             self.action_button.set_sensitive(False)
             if self.action == CONNECT:
-                self.action_button.set_label("Connecting\u2026")
+                self.action_button.set_label(tr("Connecting\u2026"))
                 self.run_in_async_task(self._connect_cable_async())
             else:
-                self.action_button.set_label("Testing\u2026")
+                self.action_button.set_label(tr("Testing\u2026"))
                 self.run_in_async_task(self._check_path())
 
         async def _connect_cable_async(self) -> None:
@@ -530,7 +535,7 @@ def get_plugin_class():
             active = self.active_connection
             if active is None:
                 return
-            self.confirm_label.set_label("Go offline?")
+            self.confirm_label.set_label(tr("Go offline?"))
             self.footer.set_visible_child_name("confirm")
             self.confirm_source = self.glib.timeout_add_seconds(
                 CONFIRM_SECONDS, self._on_confirm_timeout
@@ -574,7 +579,7 @@ def get_plugin_class():
                 self.wifi_networks = networks
                 self.list_error = ""
             else:
-                self.list_error = "Could not scan for networks"
+                self.list_error = tr("Could not scan for networks")
 
         async def refresh_async(self, rescan: bool = False) -> None:
             """
@@ -653,7 +658,7 @@ def get_plugin_class():
                 (
                     active.device if active else "",
                     active.gateway if active and usable(active.gateway) else "",
-                    servers or "The DNS of the system",
+                    servers or tr("The DNS of the system"),
                     self.test_address,
                 ),
             ):
@@ -673,7 +678,7 @@ def get_plugin_class():
             if not self.checking:
                 self.action_button.set_sensitive(True)
                 self.action_button.set_label(
-                    "Connect" if report.action == CONNECT else "Test again"
+                    tr("Connect") if report.action == CONNECT else tr("Test again")
                 )
             self.footer.set_visible(active is not None)
             if active is not None:
@@ -703,7 +708,7 @@ def get_plugin_class():
             self.refresh_spinner.set_spinning(scanning)
             self.refresh_button.set_sensitive(self.wifi_enabled and not scanning)
             self.refresh_button.set_visible(self.wifi_enabled)
-            self.wifi_status.set_label("" if self.wifi_enabled else "Off")
+            self.wifi_status.set_label("" if self.wifi_enabled else tr("Off"))
             self.content_stack.set_visible(self.wifi_enabled)
 
         def _show_message(self, icon_name: str, text: str) -> None:
@@ -723,21 +728,25 @@ def get_plugin_class():
             )
             if active is None and not saved and not available:
                 if self.scanning_in_progress:
-                    self._show_message("network-wireless-symbolic", "Scanning\u2026")
+                    self._show_message(
+                        "network-wireless-symbolic", tr("Scanning\u2026")
+                    )
                 else:
                     self._show_message(
                         "network-wireless-offline-symbolic",
-                        self.list_error or "No networks found",
+                        self.list_error or tr("No networks found"),
                     )
                 return
             if active:
                 self.list_box.append(self._build_row(active))
             if saved:
-                self.list_box.append(self._build_section_title("Saved"))
+                self.list_box.append(
+                    self._build_section_title(tr("Saved", ctx="networks"))
+                )
                 for entry in saved:
                     self.list_box.append(self._build_row(entry))
             if available:
-                self.list_box.append(self._build_section_title("Available"))
+                self.list_box.append(self._build_section_title(tr("Available")))
                 for entry in available:
                     self.list_box.append(self._build_row(entry))
             self.content_stack.set_visible_child_name("list")
@@ -815,7 +824,9 @@ def get_plugin_class():
                     bar.add_css_class("lit")
                 bars.append(bar)
             bars.set_tooltip_text(
-                f"Signal: {entry.signal}%" if entry.in_range else "Out of range"
+                tr("Signal: {signal}%", signal=entry.signal)
+                if entry.in_range
+                else tr("Out of range")
             )
             return bars
 
@@ -833,7 +844,7 @@ def get_plugin_class():
             elif entry.saved_uuid:
                 forget = self.gtk.Button.new_from_icon_name(self.icon_trash)
                 forget.add_css_class("nm-icon-button")
-                forget.set_tooltip_text("Forget network")
+                forget.set_tooltip_text(tr("Forget network"))
                 forget.connect("clicked", self._on_forget_clicked, entry)
                 self.gtk_helper.add_cursor_effect(forget)
                 slot.append(forget)
@@ -846,7 +857,7 @@ def get_plugin_class():
             password = self.gtk.Entry()
             password.set_visibility(False)
             password.set_hexpand(True)
-            password.set_placeholder_text("Password")
+            password.set_placeholder_text(tr("Password"))
             password.set_input_purpose(self.gtk.InputPurpose.PASSWORD)
             password.set_icon_from_icon_name(
                 self.gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic"
@@ -856,7 +867,7 @@ def get_plugin_class():
                 widget.set_visibility(not widget.get_visibility())
 
             password.connect("icon-press", toggle_visibility)
-            connect_button = self.gtk.Button(label="Connect")
+            connect_button = self.gtk.Button(label=tr("Connect"))
             connect_button.add_css_class("suggested-action")
             connect_button.add_css_class("nm-connect")
             self.gtk_helper.add_cursor_effect(connect_button)

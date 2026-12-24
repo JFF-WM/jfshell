@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     id = "org.jfshell.plugin.screen_recorder"
     description = (
@@ -68,9 +73,9 @@ def get_plugin_class():
     ICON_RECORDING = "media-playback-stop-symbolic"
     ICON_PAUSED = "media-playback-pause-symbolic"
     ICON_SETUP = "dialog-warning-symbolic"
-    TIP_IDLE = "Record the screen"
-    TIP_SETUP = "Building the screen recording encoder"
-    TIP_FAILED = "The screen recording encoder could not be built"
+    TIP_IDLE = tr("Record the screen")
+    TIP_SETUP = tr("Building the screen recording encoder")
+    TIP_FAILED = tr("The screen recording encoder could not be built")
     MIDDLE_BUTTON = 2
     # Time for the popover to be gone from the screen before the first picture.
     CLOSE_MS = 250
@@ -140,21 +145,19 @@ def get_plugin_class():
 
         def build_setup_popover(self) -> None:
             """The popover shown while the encoder is built, with a retry if that fails."""
-            text = (
-                "Recording needs the GPU encoder, jff-desktop-encode. It is built from "
-                "the source that comes with this plugin, which needs a C compiler, "
-                "make, pkg-config and the ffmpeg development files. Nothing is "
-                f"installed system-wide: the program goes to {data_home()}/bin."
+            text = tr(
+                "Recording needs the GPU encoder, jff-desktop-encode. It is built from the source that comes with this plugin, which needs a C compiler, make, pkg-config and the ffmpeg development files. Nothing is installed system-wide: the program goes to {data_home}/bin.",
+                data_home=data_home(),
             )
             self.setup_status = self.gtk.Label(
                 label="", xalign=0, wrap=True, max_width_chars=36, selectable=True
             )
-            self.build_button = self.gtk.Button(label="Try again")
+            self.build_button = self.gtk.Button(label=tr("Try again"))
             self.build_button.add_css_class("recorder-go")
             self.build_button.connect("clicked", self.on_build_clicked)
             box = self.gtk.Box.new(self.gtk.Orientation.VERTICAL, 14)
             box.add_css_class("recorder")
-            title = self.gtk.Label(label="Screen recorder", xalign=0)
+            title = self.gtk.Label(label=tr("Screen recorder"), xalign=0)
             title.add_css_class("recorder-strong")
             box.append(title)
             box.append(
@@ -170,7 +173,7 @@ def get_plugin_class():
                 return
             self.building = True
             self.build_button.set_sensitive(False)
-            self.setup_status.set_label("Building, this takes a little while...")
+            self.setup_status.set_label(tr("Building, this takes a little while..."))
             self.btn.set_tooltip_text(TIP_SETUP)
             self.run_in_thread(self.build_helper)
 
@@ -208,8 +211,11 @@ def get_plugin_class():
                     self.btn.set_tooltip_text(TIP_FAILED)
                     return
                 self.notify_send(
-                    "Screen recorder",
-                    f"Could not update the encoder, using the old one.\n{error}",
+                    tr("Screen recorder"),
+                    tr(
+                        "Could not update the encoder, using the old one.\n{error}",
+                        error=error,
+                    ),
                     "dialog-warning",
                 )
             else:
@@ -240,7 +246,7 @@ def get_plugin_class():
             self.view = RecorderView(
                 self.on_action,
                 self.add_cursor_effect,
-                "" if find_slurp() else "Install slurp to record a region",
+                "" if find_slurp() else tr("Install slurp to record a region"),
             )
             self.attach_popover(self.view)
 
@@ -530,7 +536,7 @@ def get_plugin_class():
             if self.popover is None:
                 return
             if error:
-                self.notify_send("Screen recorder", error, "dialog-error")
+                self.notify_send(tr("Screen recorder"), error, "dialog-error")
             elif region is not None:
                 title = stage.recording_title(None, None, True)
                 self.count_down(
@@ -646,7 +652,7 @@ def get_plugin_class():
             try:
                 settings = self.read_settings(output, None, window)
             except RecorderError as err:
-                self.notify_send("Screen recorder", str(err), "dialog-error")
+                self.notify_send(tr("Screen recorder"), str(err), "dialog-error")
                 return
             self.stop_event = threading.Event()
             self.pause_event = threading.Event()
@@ -712,9 +718,13 @@ def get_plugin_class():
                 pass
             paused = self.pause_event.is_set()
             self.view.show_progress(seconds, size, free, paused)
-            state = "Paused at" if paused else "Recording"
+            state = tr("Paused at") if paused else tr("Recording")
             self.btn.set_tooltip_text(
-                f"{state} {stage.time_text(seconds)}. Middle click stops it"
+                tr(
+                    "{state} {time_text}. Middle click stops it",
+                    state=state,
+                    time_text=stage.time_text(seconds),
+                )
             )
             return True
 
@@ -751,13 +761,13 @@ def get_plugin_class():
             if self.discarding:
                 self.delete(files)
             elif error:
-                self.notify_send("Recording failed", error, "dialog-error")
+                self.notify_send(tr("Recording failed"), error, "dialog-error")
             elif files:
                 self.notify_saved(files)
             else:
                 self.logger.warning("Screen recorder: stopped without writing a file")
                 self.notify_send(
-                    "Screen recorder", "Nothing was recorded.", "dialog-warning"
+                    tr("Screen recorder"), tr("Nothing was recorded."), "dialog-warning"
                 )
 
         def delete(self, files) -> None:

@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_logic_class():
     from gi.repository import Gtk, Adw
     from typing import Dict, Any, List
@@ -34,19 +39,20 @@ def get_logic_class():
             if not p.config:
                 status = Adw.StatusPage(
                     icon_name="tabler-adjustments-symbolic",
-                    title="No Configuration Found",
-                    description="Make sure config.kdl exists and is valid.",
+                    title=tr("No Configuration Found"),
+                    description=tr("Make sure config.kdl exists and is valid."),
                 )
                 p.content_stack.add_named(status, "no_config")
                 p.content_stack.set_visible_child_name("no_config")
-                p.content_title.set_title("Settings")
+                p.content_title.set_title(tr("Settings"))
                 return
 
             self._add_category(
                 values.THEME_KEY,
                 p.ui.create_theme_page(),
                 "theme",
-                "appearance theme style look dark light mode gtk icon jfshell css",
+                "appearance theme style look dark light mode gtk icon jfshell css "
+                + tr("appearance theme style look dark light mode icon"),
             )
 
             # Plugins with a .kdl file are listed even with nothing in config.kdl
@@ -148,7 +154,7 @@ def get_logic_class():
             }
             general = Adw.PreferencesGroup()
             if sections:
-                general.set_title("General")
+                general.set_title(tr("General"))
             plain = {
                 key: value
                 for key, value in data.items()
@@ -187,7 +193,8 @@ def get_logic_class():
             is_enabled = plugin_id.split(".")[-1] not in disabled_list
 
             row = Adw.SwitchRow(
-                title="Enabled", subtitle="Turn this plugin on or off right away."
+                title=tr("Enabled"),
+                subtitle=tr("Turn this plugin on or off right away."),
             )
             row.add_css_class("control-center-plugin-enable-switch")
             row.set_active(is_enabled)
@@ -197,10 +204,10 @@ def get_logic_class():
 
         def _create_custom_fields_group(self, category_name: str):
             group = Adw.PreferencesGroup(
-                title="Custom Fields",
-                description="Settings that are not listed above.",
+                title=tr("Custom Fields"),
+                description=tr("Settings that are not listed above."),
             )
-            add_row = Adw.ActionRow(title="Add Custom Field…")
+            add_row = Adw.ActionRow(title=tr("Add Custom Field…"))
             add_row.add_prefix(Gtk.Image.new_from_icon_name("tabler-plus-symbolic"))
             add_row.set_activatable(True)
             add_row.connect(
@@ -212,11 +219,13 @@ def get_logic_class():
         def _create_reset_group(self, category_name: str):
             group = Adw.PreferencesGroup()
             row = Adw.ActionRow(
-                title="Reset Settings",
-                subtitle="Remove this plugin's section from config.kdl. "
-                "Its defaults are used again.",
+                title=tr("Reset Settings"),
+                subtitle=tr(
+                    "Remove this plugin's section from config.kdl. "
+                    "Its defaults are used again."
+                ),
             )
-            button = Gtk.Button(label="Reset…", valign=Gtk.Align.CENTER)
+            button = Gtk.Button(label=tr("Reset…"), valign=Gtk.Align.CENTER)
             button.add_css_class("destructive-action")
             button.connect(
                 "clicked", self.p.helper.on_delete_config_clicked, category_name
@@ -255,8 +264,9 @@ def get_logic_class():
                     self.p.plugin_loader.disable_plugin(plugin_name)
 
                 toast = Adw.Toast.new(
-                    f"{values.pretty(category_name)} "
-                    f"{'enabled' if is_enabled else 'disabled'}."
+                    tr("{name} is now on.", name=values.pretty(category_name))
+                    if is_enabled
+                    else tr("{name} is now off.", name=values.pretty(category_name))
                 )
                 self.p.toast_overlay.add_toast(toast)
             except Exception as e:

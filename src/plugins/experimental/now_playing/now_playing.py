@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     """
     Returns the metadata for the Now Playing plugin.
@@ -81,7 +86,7 @@ def get_plugin_class():
             added = self.calendar.add_page(
                 PAGE_ID,
                 [actual_icon, "multimedia-player-symbolic"],
-                "Media Player",
+                tr("Media Player"),
                 scrolled,
                 on_show=self._on_page_show,
                 on_hide=self._on_page_hide,

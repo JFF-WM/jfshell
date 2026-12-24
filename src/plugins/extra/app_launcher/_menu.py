@@ -1,3 +1,6 @@
+
+from src.shared.i18n import tr
+
 from ._apps import dock_desktop_id
 from ._package_manager import PackageHelper
 
@@ -55,48 +58,51 @@ class AppMenuHandler:
         pinned = app_id in self.plugin.pinned_ids()
         add(
             "tabler-pin-symbolic",
-            "Unpin" if pinned else "Pin",
+            tr("Unpin") if pinned else tr("Pin"),
             self.toggle_pin,
             app_id,
         )
         if pinned:
             add(
-                "tabler-chevron-left-symbolic", "Move to the start", self.pin_first, app_id
+                "tabler-chevron-left-symbolic",
+                tr("Move to the start"),
+                self.pin_first,
+                app_id,
             )
         if any(dock_desktop_id(item) == app_id for item in self.dock_items()):
             add(
                 "tabler-layout-bottombar-symbolic",
-                "Remove from the dock",
+                tr("Remove from the dock"),
                 self.remove_from_dockbar,
                 app_id,
             )
         else:
             add(
                 "tabler-layout-bottombar-symbolic",
-                "Add to the dock",
+                tr("Add to the dock"),
                 self.add_to_dockbar,
                 name,
                 app_id,
             )
         add(
             "tabler-pencil-symbolic",
-            "Open its .desktop file",
+            tr("Open its .desktop file"),
             self.open_desktop_file,
             app_id,
         )
         if app_id in self.plugin.ignored_ids():
             add(
                 "tabler-eye-symbolic",
-                "Stop hiding",
+                tr("Stop hiding"),
                 self.unignore_app,
                 app_id,
             )
         else:
-            add("tabler-eye-off-symbolic", "Hide", self.ignore_app, app_id)
+            add("tabler-eye-off-symbolic", tr("Hide"), self.ignore_app, app_id)
         if self.pkg_helper.is_supported():
             add(
                 "tabler-trash-symbolic",
-                "Uninstall",
+                tr("Uninstall"),
                 self.on_uninstall_clicked,
                 app_id,
             )

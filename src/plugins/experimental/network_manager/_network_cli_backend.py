@@ -2,6 +2,7 @@ import asyncio
 import functools
 from typing import Optional, Dict, List, Tuple
 from src.shared.command_runner import CommandRunner
+from src.shared.i18n import tr
 from ._network_parse import (
     ActiveConnection,
     SavedConnection,
@@ -266,7 +267,7 @@ class NetworkCLI:
     def _short_error(stderr: str, fallback: str) -> str:
         """Reduce an nmcli error to one short line fit for a label."""
         if "secrets were required" in stderr.lower():
-            return "Wrong password"
+            return tr("Wrong password")
         for line in stderr.strip().splitlines():
             line = line.strip()
             if line:
@@ -395,7 +396,7 @@ class NetworkCLI:
             # nmcli may leave a half-made profile behind after a failed first
             # attempt, remove it so the network is not listed as saved.
             await self.cmd.run_async(["nmcli", "connection", "delete", "id", ssid])
-        return False, self._short_error(stderr, "Could not connect")
+        return False, self._short_error(stderr, tr("Could not connect"))
 
     async def disconnect_device_async(self, device: str) -> bool:
         """

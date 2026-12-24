@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     from src.core.panel_mode import is_single_mode
 
@@ -45,7 +50,7 @@ def get_plugin_class():
             if not self._single:
                 return
             self.button = self.gtk.Button()
-            self.button.set_tooltip_text("Show desktop")
+            self.button.set_tooltip_text(tr("Show desktop"))
             self.button.add_css_class("show-desktop-button")
             # The loader wraps the widget in a start aligned FlowBox, which would
             # shrink an empty button to a dash, so the height is explicit.

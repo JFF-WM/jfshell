@@ -10,6 +10,9 @@ content of the popover for a page with a Back row. Icons are reordered by draggi
 (see DockTaskbarUI), not from the menu.
 """
 
+
+from src.shared.i18n import tr
+
 from ._audio import DockTaskbarAudio
 from ._model import BOX, container_choices
 
@@ -131,7 +134,9 @@ class DockTaskbarMenu:
 
         if self.popover is None:
             return
-        first = self._row("Back", "tabler-chevron-left-symbolic", back, keep_open=True)
+        first = self._row(
+            tr("Back"), "tabler-chevron-left-symbolic", back, keep_open=True
+        )
         # It leads back, not on.
         first.get_child().remove(first.get_child().get_last_child())
         scroll = Gtk.ScrolledWindow()
@@ -197,7 +202,7 @@ class DockTaskbarMenu:
         states = self._view_states(views)
         close = []
         if views:
-            text = "Close all windows" if len(views) > 1 else "Close window"
+            text = tr("Close all windows") if len(views) > 1 else tr("Close window")
             close.append(
                 self._row(
                     text,
@@ -229,7 +234,7 @@ class DockTaskbarMenu:
         p = self.plugin
         tab = next((t for t in entry.tabs if t.views[0].get("id") == view_id), None)
         close_all = self._row(
-            f"Close all {len(entry.views)} windows",
+            tr("Close all {count} windows", count=len(entry.views)),
             "tabler-stack-2-symbolic",
             lambda: p.close_all(entry),
         )
@@ -241,7 +246,7 @@ class DockTaskbarMenu:
         states = self._view_states([view])
         app_menu, app_line = self._app_menu_place()
         close = self._row(
-            "Close window", "tabler-x-symbolic", lambda: p.close_view(view)
+            tr("Close window"), "tabler-x-symbolic", lambda: p.close_view(view)
         )
         self._open(
             capsule,
@@ -272,19 +277,19 @@ class DockTaskbarMenu:
         states = [(vid, state)]
         rows = [
             self._row(
-                "Restore" if fullscreen else "Fullscreen",
+                tr("Restore") if fullscreen else tr("Fullscreen"),
                 "tabler-maximize-symbolic",
                 lambda: ipc.set_window_fullscreen(vid, not fullscreen),
             ),
             self._capture_row(view),
         ]
         next_output = self._row(
-            "Move to next output",
+            tr("Move to next output"),
             "tabler-chevron-right-symbolic",
             lambda: ipc.move_window_to_monitor(vid, "next"),
         )
         close = self._row(
-            "Close window", "tabler-x-symbolic", lambda: p.close_view(view)
+            tr("Close window"), "tabler-x-symbolic", lambda: p.close_view(view)
         )
         self._open(
             widget,
@@ -317,7 +322,7 @@ class DockTaskbarMenu:
         if not p.command_for(entry):
             return []
         return [
-            self._row("New window", "tabler-plus-symbolic", lambda: p.launch(entry))
+            self._row(tr("New window"), "tabler-plus-symbolic", lambda: p.launch(entry))
         ]
 
     def _pin_rows(self, entry):
@@ -327,7 +332,7 @@ class DockTaskbarMenu:
                 return []
             return [
                 self._row(
-                    "Pin to dock",
+                    tr("Pin to dock"),
                     "tabler-layout-bottombar-symbolic",
                     lambda: p.pin(entry),
                 )
@@ -335,18 +340,18 @@ class DockTaskbarMenu:
         hidden = entry.hidden
         return [
             self._row(
-                "Show in dock" if hidden else "Hide in revealer",
+                tr("Show in dock") if hidden else tr("Hide in revealer"),
                 f"tabler-eye{'' if hidden else '-off'}-symbolic",
                 lambda: p.set_hidden(entry, not hidden),
             ),
             self._row(
-                "Unpin from dock", "tabler-minus-symbolic", lambda: p.unpin(entry)
+                tr("Unpin from dock"), "tabler-minus-symbolic", lambda: p.unpin(entry)
             ),
         ]
 
     def _capture_row(self, view):
         return self._row(
-            "Capture this window",
+            tr("Capture this window"),
             "tabler-camera-symbolic",
             lambda: self.plugin.capture(view),
         )
@@ -368,7 +373,7 @@ class DockTaskbarMenu:
         if not found:
             return [
                 self._row(
-                    f"New note for {name}",
+                    tr("New note for {name}", name=name),
                     "tabler-note-symbolic",
                     lambda: notes.new_note_for(app),
                 )
@@ -384,13 +389,13 @@ class DockTaskbarMenu:
                 for note in found[:LISTED_NOTES]
             ]
             new = self._row(
-                "New note", "tabler-plus-symbolic", lambda: notes.new_note_for(app)
+                tr("New note"), "tabler-plus-symbolic", lambda: notes.new_note_for(app)
             )
             self._show_page([rows, [new]], self._show_main)
 
         return [
             self._row(
-                f"Notes for {name}",
+                tr("Notes for {name}", name=name),
                 "tabler-note-symbolic",
                 show,
                 keep_open=True,
@@ -418,8 +423,8 @@ class DockTaskbarMenu:
 
         rows = [
             flag(
-                "Always on top",
-                "Not always on top",
+                tr("Always on top"),
+                tr("Not always on top"),
                 "tabler-pin-symbolic",
                 "always-on-top",
                 ipc.set_window_always_on_top,
@@ -428,8 +433,8 @@ class DockTaskbarMenu:
         if sticky:
             rows.append(
                 flag(
-                    "Sticky",
-                    "Unstick",
+                    tr("Sticky"),
+                    tr("Unstick"),
                     "tabler-layout-grid-symbolic",
                     "sticky",
                     ipc.set_window_sticky,
@@ -445,14 +450,14 @@ class DockTaskbarMenu:
         frozen = any(state.get("frozen", False) for _, state in states)
         return [
             self._row(
-                "Move to container",
+                tr("Move to container"),
                 "tabler-layout-columns-symbolic",
                 lambda: self._show_containers(view),
                 keep_open=True,
             ),
             *self._send_rows(states),
             self._row(
-                "Unfreeze app" if frozen else "Freeze app",
+                tr("Unfreeze app") if frozen else tr("Freeze app"),
                 "tabler-snowflake-symbolic",
                 lambda: p.told(p.ipc.toggle_freeze(view["id"])),
             ),
@@ -492,17 +497,17 @@ class DockTaskbarMenu:
         if now.get("container"):
             leave.append(
                 self._row(
-                    "Take out of its container",
+                    tr("Take out of its container"),
                     "tabler-external-link-symbolic",
                     lambda: p.told(ipc.leave_container(vid)),
                 )
             )
         if there:
-            there.insert(0, self._heading("Move to"))
+            there.insert(0, self._heading(tr("Move to")))
         if new:
-            new.insert(0, self._heading("New container with"))
+            new.insert(0, self._heading(tr("New container with")))
         if not (there or new or leave):
-            there = [self._heading("There is no other window to share one with")]
+            there = [self._heading(tr("There is no other window to share one with"))]
         self._show_page([leave, there, new], self._show_main)
 
     # --- outputs ---
@@ -513,7 +518,7 @@ class DockTaskbarMenu:
         here = {state.get("output") for _, state in states}
         return [
             self._row(
-                "Send to output",
+                tr("Send to output"),
                 "tabler-device-desktop-symbolic",
                 lambda: self._show_outputs(ids, here),
                 keep_open=True,
@@ -540,7 +545,7 @@ class DockTaskbarMenu:
             for name in names
         ]
         new = self._row(
-            "New output", "tabler-plus-symbolic", lambda: self._send_to_new(ids)
+            tr("New output"), "tabler-plus-symbolic", lambda: self._send_to_new(ids)
         )
         self._show_page([rows, [new]], self._show_main)
 
@@ -567,7 +572,7 @@ class DockTaskbarMenu:
         if unmuted:
             rows.append(
                 self._row(
-                    "Mute audio",
+                    tr("Mute audio"),
                     "tabler-volume-off-symbolic",
                     lambda: audio.set_mute(pids, True),
                 )
@@ -575,7 +580,7 @@ class DockTaskbarMenu:
         if muted:
             rows.append(
                 self._row(
-                    "Unmute audio",
+                    tr("Unmute audio"),
                     "tabler-volume-symbolic",
                     lambda: audio.set_mute(pids, False),
                 )

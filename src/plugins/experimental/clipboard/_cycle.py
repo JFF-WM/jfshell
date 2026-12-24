@@ -2,6 +2,9 @@
 
 from typing import Dict, List, Sequence
 
+
+from src.shared.i18n import trn
+
 from . import _clipboard_helpers as clips
 
 # A longer text is pasted: it is no use as a preview, and jff takes no more than 4000.
@@ -30,7 +33,7 @@ def as_item(clip: clips.Clip, terminal: bool) -> Dict[str, str]:
     name = clips.title_of(clip, NAME_LENGTH)
     lines = clip.content.strip().count("\n")
     if lines and not clip.label and clip.kind not in (clips.IMAGE, clips.FILES):
-        name += f"  (+{lines} line{'s' if lines > 1 else ''})"
+        name += "  " + trn("(+{n} line)", "(+{n} lines)", lines)
     item = {"name": name}
     pasted = (
         clip.kind in (clips.IMAGE, clips.FILES)

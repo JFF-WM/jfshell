@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from src.shared.i18n import tr
+
+
+
 # Settings that name a place in the panel get a list of the places there are.
 CONTAINER_KEYS = ("container", "position", "target_container")
 CONTAINER_OPTIONS = [
@@ -38,7 +42,7 @@ PANEL_KEY = "org.jfshell.panel"
 PLUGIN_PREFIX = "org.jfshell.plugin."
 # Categories above the "Plugins" heading of the sidebar
 PINNED = (THEME_KEY, PANEL_KEY)
-_TITLES = {THEME_KEY: "Appearance", PANEL_KEY: "Panel"}
+_TITLES = {THEME_KEY: tr("Appearance"), PANEL_KEY: tr("Panel")}
 
 
 def is_hint_key(key: str) -> bool:
@@ -49,7 +53,7 @@ def is_hint_key(key: str) -> bool:
 def pretty(key: str) -> str:
     """``show_state_badges`` becomes ``Show state badges``."""
     text = key.replace("_", " ").replace("-", " ").strip()
-    return text[:1].upper() + text[1:]
+    return tr(text[:1].upper() + text[1:])
 
 
 def category_title(ui_key: str) -> str:

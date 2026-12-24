@@ -1,6 +1,7 @@
 recursive-include config *
 recursive-include src *
 recursive-include resources *
+recursive-include po *
 
 # Include extra files
 include requirements.txt

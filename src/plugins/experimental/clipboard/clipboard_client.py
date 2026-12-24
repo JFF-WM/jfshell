@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     """
     Returns the metadata for the Clipboard Client plugin.
@@ -41,13 +46,13 @@ def get_plugin_class():
 
     PINNED = "pinned"
     FILTERS = (
-        (None, "All", "clipboard"),
-        (PINNED, "Pinned", "pin"),
-        (clips.LINK, "Links", ICONS[clips.LINK]),
-        (clips.IMAGE, "Images", ICONS[clips.IMAGE]),
-        (clips.CODE, "Code", ICONS[clips.CODE]),
-        (clips.COLOR, "Colors", "palette"),
-        (clips.FILES, "Files", ICONS[clips.FILES]),
+        (None, tr("All"), "clipboard"),
+        (PINNED, tr("Pinned"), "pin"),
+        (clips.LINK, tr("Links"), ICONS[clips.LINK]),
+        (clips.IMAGE, tr("Images"), ICONS[clips.IMAGE]),
+        (clips.CODE, tr("Code"), ICONS[clips.CODE]),
+        (clips.COLOR, tr("Colors"), "palette"),
+        (clips.FILES, tr("Files"), ICONS[clips.FILES]),
     )
     # Paste once the window has the keyboard again: looked at this often (ms),
     # asked for after so many looks, given up after so many.
@@ -216,30 +221,31 @@ def get_plugin_class():
 
             line = Gtk.Box(spacing=8)
             self.search = Gtk.SearchEntry(
-                placeholder_text="Search text, apps, words in pictures", hexpand=True
+                placeholder_text=tr("Search text, apps, words in pictures"),
+                hexpand=True,
             )
             self.search.add_css_class("clipboard-dialog-search")
             self.search.connect("search-changed", self._on_search_changed)
             line.append(self.search)
             css = "clipboard-dialog-button"
             self.private_button = make_button(
-                "", self.toggle_private, "eye-off", "Private: save nothing", css
+                "", self.toggle_private, "eye-off", tr("Private: save nothing"), css
             )
             self.mark_button = make_button(
                 "",
                 lambda: self._set_marking(not self.marking),
                 "select-all",
-                "Mark several (Ctrl+click)",
+                tr("Mark several (Ctrl+click)"),
                 css,
             )
             self.clear_button = make_button(
-                "", self._ask_clear, "trash", "Clear the history", css
+                "", self._ask_clear, "trash", tr("Clear the history"), css
             )
             for button in (
                 self.private_button,
                 self.mark_button,
                 self.clear_button,
-                make_button("", self.close_dialog, "x", "Close (Esc)", css),
+                make_button("", self.close_dialog, "x", tr("Close (Esc)"), css),
             ):
                 line.append(button)
             top.append(line)
@@ -284,9 +290,9 @@ def get_plugin_class():
             box.add_css_class("clipboard-dialog-menu")
             box.append(
                 Gtk.Label(
-                    label=f"Forget {count} entries?\nPinned ones stay."
+                    label=tr("Forget {count} entries?\nPinned ones stay.", count=count)
                     if count
-                    else "Only pinned entries are left.",
+                    else tr("Only pinned entries are left."),
                     xalign=0,
                 )
             )
@@ -296,7 +302,7 @@ def get_plugin_class():
                     popover.popdown()
                     self._then_reload(self.server.clear_all())
 
-                box.append(make_button("Forget them", clear, "trash"))
+                box.append(make_button(tr("Forget them"), clear, "trash"))
             popover.set_child(box)
             popover.popup()
 
@@ -308,7 +314,11 @@ def get_plugin_class():
                 if on
                 else self.private_button.remove_css_class
             )("on")
-            words = "Private is on: nothing is saved" if on else "Private: save nothing"
+            words = (
+                tr("Private is on: nothing is saved")
+                if on
+                else tr("Private: save nothing")
+            )
             self.private_button.set_tooltip_text(words)
             self.button_icon.set_from_icon_name(
                 "tabler-eye-off-symbolic"
@@ -504,10 +514,10 @@ def get_plugin_class():
 
         def empty_text(self):
             if self.search.get_text() or self.kind is not None:
-                return "Nothing like that"
+                return tr("Nothing like that")
             if self.server.private:
-                return "Private is on: nothing is saved"
-            return "What you copy shows up here"
+                return tr("Private is on: nothing is saved")
+            return tr("What you copy shows up here")
 
         # Marking several
 
@@ -698,7 +708,10 @@ def get_plugin_class():
             try:
                 Gio.AppInfo.launch_default_for_uri(address, None)
             except GLib.Error as e:
-                self.notify_send("Clipboard", f"Could not open it: {e.message}")
+                self.notify_send(
+                    tr("Clipboard"),
+                    tr("Could not open it: {message}", message=e.message),
+                )
             self.close_dialog()
 
         def _open_menu(self, row):
@@ -718,7 +731,7 @@ def get_plugin_class():
             if clip.expires is None:
                 box.append(
                     make_button(
-                        "Unpin" if clip.pinned else "Pin",
+                        tr("Unpin") if clip.pinned else tr("Pin"),
                         lambda: do(
                             self.server.update_pin_status(clip.id, not clip.pinned)
                         ),
@@ -726,7 +739,7 @@ def get_plugin_class():
                     )
                 )
                 name = Gtk.Entry(
-                    text=clip.label or "", placeholder_text="Give it a name"
+                    text=clip.label or "", placeholder_text=tr("Give it a name")
                 )
                 name.connect(
                     "activate",
@@ -737,7 +750,7 @@ def get_plugin_class():
                 box.append(name)
             box.append(
                 make_button(
-                    "Delete", lambda: do(self.server.delete_item(clip.id)), "trash"
+                    tr("Delete"), lambda: do(self.server.delete_item(clip.id)), "trash"
                 )
             )
             menu.set_child(box)
@@ -775,9 +788,11 @@ def get_plugin_class():
         def paste_words(self, how=""):
             """The words on the blue button."""
             if not self.can_paste():
-                return f"Copy {how}".strip()
+                return tr("Copy {how}", how=how).strip()
             app = self.app_name(self.target.get("app_id") or "")
-            return " ".join(p for p in ("Paste", how, f"into {app}") if p)
+            return " ".join(
+                p for p in (tr("Paste"), how, tr("into {app}", app=app)) if p
+            )
 
         def _put(self, content, unfocused=False):
             """Makes an entry or a text what the clipboard holds.
@@ -879,7 +894,9 @@ def get_plugin_class():
                 if looks == ASK_AFTER:
                     self.ipc.set_focus(target["id"])
                 if looks >= GIVE_UP_AFTER:
-                    self.notify_send("Clipboard", "Copied. The app was not ready to paste.")
+                    self.notify_send(
+                        tr("Clipboard"), tr("Copied. The app was not ready to paste.")
+                    )
                     return False
                 return True
 

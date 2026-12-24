@@ -2,6 +2,10 @@
 
 from typing import List, NamedTuple, Optional, Sequence
 
+
+
+from src.shared.i18n import tr
+
 from . import _notes_text as notes_text
 from ._notes_format import split_content
 
@@ -98,10 +102,10 @@ def countdown(at: int, now: float) -> str:
     """``now``, ``12 min``, ``2:40`` or ``3 days`` until ``at``."""
     minutes = int(at - now + 59) // 60
     if minutes <= 0:
-        return "now"
+        return tr("now")
     if minutes < 60:
-        return f"{minutes} min"
+        return tr("{minutes} min", minutes=minutes)
     if minutes < 24 * 60:
         return f"{minutes // 60}:{minutes % 60:02}"
     days = round(minutes / 1440)
-    return "1 day" if days == 1 else f"{days} days"
+    return tr("1 day") if days == 1 else tr("{days} days", days=days)

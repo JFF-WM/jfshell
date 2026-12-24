@@ -4,6 +4,10 @@ import shutil
 import subprocess
 from typing import List, NamedTuple, Optional
 
+from src.shared.i18n import tr
+
+
+
 GIB = 1024**3
 WARN, CRITICAL = "warn", "critical"
 # Degrees below its critical temperature at which a sensor starts to warn.
@@ -14,9 +18,9 @@ CPU_SENSORS = ("k10temp", "zenpower", "coretemp", "cpu_thermal")
 GPU_SENSORS = ("amdgpu", "radeon", "nouveau", "i915", "xe")
 SENSOR_NAMES = {
     "nvme": "SSD",
-    "drivetemp": "Disk",
-    "acpitz": "Board",
-    "pch_cannonlake": "Chipset",
+    "drivetemp": tr("Disk"),
+    "acpitz": tr("Board"),
+    "pch_cannonlake": tr("Chipset"),
 }
 WIFI_SENSORS = ("mt79", "iwlwifi", "ath1", "rtw8", "brcmfmac")
 # Read-only images that are always full.
@@ -67,7 +71,7 @@ def temperature_level(celsius: float, critical: Optional[float]) -> str:
 
 
 def disk_name(mountpoint: str) -> str:
-    names = {"/": "System", "/home": "Home"}
+    names = {"/": tr("System"), "/home": tr("Home", ctx="folder")}
     return names.get(mountpoint) or mountpoint.rstrip("/").rsplit("/", 1)[-1]
 
 
@@ -175,7 +179,7 @@ class Reader:
                     raise LookupError("no AMD card")
                 self._amd = pyamdgpuinfo.get_gpu(0)
             return Gpu(
-                self._amd.name or "AMD graphics",
+                self._amd.name or tr("AMD graphics"),
                 self._amd.query_load() * 100,  # it gives 0 to 1
                 self._amd.query_vram_usage() / GIB,
                 self._amd.memory_info["vram_size"] / GIB,

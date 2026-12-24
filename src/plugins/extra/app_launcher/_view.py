@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
 
 from src.shared import user_picture
+from src.shared.i18n import tr
 
 from ._apps import ago_text
 from ._discover_view import Colours, DiscoverPage, Shelf
@@ -19,19 +20,24 @@ FALLBACK_ICON = "application-x-executable"
 
 # action: name, icon, what the button to confirm says ("" asks nothing)
 POWER = (
-    ("suspend", "Suspend", "tabler-zzz-symbolic", ""),
-    ("logout", "Log out", "tabler-logout-symbolic", "Log out now?"),
-    ("reboot", "Reboot", "tabler-refresh-symbolic", "Reboot now?"),
-    ("shutdown", "Shut down", "tabler-power-symbolic", "Shut down now?"),
+    ("suspend", tr("Suspend"), "tabler-zzz-symbolic", ""),
+    ("logout", tr("Log out"), "tabler-logout-symbolic", tr("Log out now?")),
+    ("reboot", tr("Reboot"), "tabler-refresh-symbolic", tr("Reboot now?")),
+    ("shutdown", tr("Shut down"), "tabler-power-symbolic", tr("Shut down now?")),
 )
 PANEL = (
-    ("restart_panel", "Restart panel", "tabler-rocket-symbolic", ""),
-    ("exit_panel", "Exit panel", "tabler-x-symbolic", "Close the panel?"),
+    ("restart_panel", tr("Restart panel"), "tabler-rocket-symbolic", ""),
+    ("exit_panel", tr("Exit panel"), "tabler-x-symbolic", tr("Close the panel?")),
 )
 # The button that changes the layout, named after what it changes to
 LAYOUTS = {
-    "single": ("panel_mode", "Single panel", "tabler-layout-bottombar-symbolic", ""),
-    "classic": ("panel_mode", "Two panels", "tabler-layout-navbar-symbolic", ""),
+    "single": (
+        "panel_mode",
+        tr("Single panel"),
+        "tabler-layout-bottombar-symbolic",
+        "",
+    ),
+    "classic": ("panel_mode", tr("Two panels"), "tabler-layout-navbar-symbolic", ""),
 }
 
 
@@ -112,7 +118,7 @@ class LauncherView(Gtk.Box):
         self._other_mode = other_mode
         self._colours = Colours()
 
-        self.search = Gtk.SearchEntry(placeholder_text="Search apps")
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Search apps"))
         self.search.add_css_class("launcher-search")
         self.search.connect("search-changed", self._on_typed)
         self.search.connect("activate", lambda *_: self.open_selected())
@@ -232,7 +238,7 @@ class LauncherView(Gtk.Box):
         switch.add_css_class("launcher-tabs")
         self.switch = {}
         group = None
-        for page, text in (("home", "Apps"), ("discover", "Discover")):
+        for page, text in (("home", tr("Apps")), ("discover", tr("Discover"))):
             button = Gtk.ToggleButton(label=text, active=page == "home", group=group)
             group = group or button
             button.connect("clicked", lambda _b, page=page: self._on_switched(page))
@@ -262,18 +268,18 @@ class LauncherView(Gtk.Box):
 
     def _build_home(self) -> Gtk.Widget:
         page = _box(vertical=True, spacing=8)
-        page.append(self._heading("Pinned"))
+        page.append(self._heading(tr("Pinned")))
         self.pinned = self._grid()
         page.append(self.pinned)
         self.no_pins = _label(
-            "Right-click an app and choose Pin to keep it here", "launcher-note"
+            tr("Right-click an app and choose Pin to keep it here"), "launcher-note"
         )
         page.append(self.no_pins)
         more = _box(spacing=4)
-        more.append(Gtk.Label(label="All apps"))
+        more.append(Gtk.Label(label=tr("All apps")))
         more.append(Gtk.Image.new_from_icon_name("tabler-chevron-right-symbolic"))
         self.recent_heading = self._heading(
-            "Recent",
+            tr("Recent"),
             self._button(more, "launcher-link", lambda: self.show_page("all")),
         )
         self.recent_heading.set_margin_top(8)
@@ -300,15 +306,15 @@ class LauncherView(Gtk.Box):
                 "tabler-chevron-left-symbolic",
                 "launcher-icon-button",
                 lambda: self.show_page("home"),
-                "Back",
+                tr("Back"),
             )
         )
-        self.all_title = _label("All apps", "launcher-heading")
+        self.all_title = _label(tr("All apps"), "launcher-heading")
         self.all_title.set_hexpand(True)
         line.append(self.all_title)
         for key, text in (
-            ("only_flatpak", "Only Flatpaks"),
-            ("show_ignored", "Show ignored"),
+            ("only_flatpak", tr("Only Flatpaks")),
+            ("show_ignored", tr("Show ignored")),
         ):
             pill = Gtk.ToggleButton(label=text, active=bool(filters.get(key)))
             pill.add_css_class("launcher-pill")
@@ -343,10 +349,10 @@ class LauncherView(Gtk.Box):
                 "tabler-chevron-left-symbolic",
                 "launcher-icon-button",
                 self._leave_power,
-                "Back",
+                tr("Back"),
             )
         )
-        line.append(_label("Power", "launcher-heading"))
+        line.append(_label(tr("Power"), "launcher-heading"))
         page.append(line)
         tiles = _box(spacing=10)
         tiles.set_homogeneous(True)
@@ -377,7 +383,7 @@ class LauncherView(Gtk.Box):
         self.confirm.append(self.question)
         self.confirm.append(
             self._button(
-                "Cancel", "launcher-pill", lambda: self.confirm.set_visible(False)
+                tr("Cancel"), "launcher-pill", lambda: self.confirm.set_visible(False)
             )
         )
         self.confirm_button = self._button("", "launcher-pill", self._on_confirmed)
@@ -399,9 +405,9 @@ class LauncherView(Gtk.Box):
         name.set_hexpand(True)
         footer.append(name)
         for action, icon, tooltip in (
-            ("settings", "tabler-adjustments-symbolic", "Panel settings"),
-            ("jff_settings", "tabler-device-desktop-symbolic", "jff settings"),
-            ("lock", "tabler-lock-symbolic", "Lock the screen"),
+            ("settings", "tabler-adjustments-symbolic", tr("Panel settings")),
+            ("jff_settings", "tabler-device-desktop-symbolic", tr("jff settings")),
+            ("lock", "tabler-lock-symbolic", tr("Lock the screen")),
         ):
             if action in ("settings", "lock") or action in buttons:
                 footer.append(
@@ -414,7 +420,7 @@ class LauncherView(Gtk.Box):
                 "tabler-power-symbolic",
                 "launcher-icon-button",
                 self._toggle_power,
-                "Power",
+                tr("Power"),
             )
         )
         return footer
@@ -429,7 +435,7 @@ class LauncherView(Gtk.Box):
         self.pinned.set_visible(bool(pinned))
         self.no_pins.set_visible(not pinned)
         self._every = every
-        self.all_title.set_label(f"All apps · {len(every)}")
+        self.all_title.set_label(tr("All apps · {count}", count=len(every)))
         if self.pages.get_visible_child_name() == "all":
             self._fill_when_new("all", self.all, every)
         self._fit()
@@ -502,10 +508,10 @@ class LauncherView(Gtk.Box):
             row = self._result(app, index == 0, opened.get(app.get_id()))
             self._result_rows.append(row)
             if index == 1:
-                self.others.append(_label("Also found", "launcher-section"))
+                self.others.append(_label(tr("Also found"), "launcher-section"))
             (self.best if index == 0 else self.others).append(row)
         self.nothing.set_visible(not apps)
-        self.nothing.set_label(f"No app here matches “{self.text}”")
+        self.nothing.set_label(tr("No app here matches “{words}”", words=self.text))
         self._show_selected()
         self.results_scroll.get_vadjustment().set_value(0)
         page = self.pages.get_visible_child_name()
@@ -529,7 +535,7 @@ class LauncherView(Gtk.Box):
         if note:
             texts.append(_label(note, "launcher-note"))
         line.append(texts)
-        hint = Gtk.Label(label="Enter")
+        hint = Gtk.Label(label=tr("Enter"))
         hint.add_css_class("launcher-key")
         hint.set_valign(Gtk.Align.CENTER)
         line.append(hint)
@@ -544,7 +550,7 @@ class LauncherView(Gtk.Box):
         """What Flathub has besides."""
         _clear(self.store)
         if hits:
-            self.store.append(_label("From Flathub", "launcher-section"))
+            self.store.append(_label(tr("From Flathub"), "launcher-section"))
         for hit in hits:
             path = hit.get("_local_icon")
             image = (
@@ -556,14 +562,16 @@ class LauncherView(Gtk.Box):
             texts = _box(vertical=True, spacing=2)
             texts.set_hexpand(True)
             texts.append(_label(hit.get("name") or hit["app_id"], "launcher-name"))
-            texts.append(_label(hit.get("summary") or "Not installed", "launcher-note"))
+            texts.append(
+                _label(hit.get("summary") or tr("Not installed"), "launcher-note")
+            )
             line = _box(spacing=12)
             line.add_css_class("launcher-store")
             line.append(image)
             line.append(texts)
             line.append(
                 self._button(
-                    "Install",
+                    tr("Install"),
                     "launcher-pill",
                     lambda hit=hit: self._on_action("install", hit),
                 )

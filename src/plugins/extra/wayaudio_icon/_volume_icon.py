@@ -1,5 +1,9 @@
 """Pure helpers that map the output volume to the systray audio icon."""
 
+from src.shared.i18n import tr
+
+
+
 LOW_BELOW = 20
 HIGH_FROM = 80
 
@@ -63,7 +67,7 @@ def tooltip_text(percent: int | None, muted: bool) -> str:
         Human readable summary of the output state.
     """
     if percent is None:
-        return "No audio output"
+        return tr("No audio output")
     if muted:
-        return f"Muted ({percent}%)"
-    return f"Volume {percent}%"
+        return tr("Muted ({percent}%)", percent=percent)
+    return tr("Volume {percent}%", percent=percent)

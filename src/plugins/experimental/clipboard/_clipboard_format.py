@@ -3,6 +3,9 @@
 import time
 from datetime import datetime
 
+from src.shared.i18n import tr
+
+
 
 def format_size(size: int) -> str:
     """Human readable byte size: ``19 B``, ``5.2 KB``, ``1.4 MB``."""
@@ -24,15 +27,19 @@ def format_age(timestamp, now=None) -> str:
     now = time.time() if now is None else now
     delta = max(0, int(now - timestamp))
     if delta < 60:
-        return "Just now"
+        return tr("Just now")
     if delta < 3600:
-        return f"{delta // 60} min ago"
+        return tr("{delta} min ago", delta=delta // 60)
     if delta < 86400:
-        return f"{delta // 3600} h ago"
+        return tr("{delta} h ago", delta=delta // 3600)
     if delta < 7 * 86400:
         days = delta // 86400
-        return f"{days} day ago" if days == 1 else f"{days} days ago"
+        return (
+            tr("{days} day ago", days=days)
+            if days == 1
+            else tr("{days} days ago", days=days)
+        )
     then = datetime.fromtimestamp(timestamp)
     if then.year != datetime.fromtimestamp(now).year:
-        return then.strftime("%b %d, %Y")
-    return then.strftime("%b %d")
+        return then.strftime(tr("%b %d, %Y"))
+    return then.strftime(tr("%b %d"))

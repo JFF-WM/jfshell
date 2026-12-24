@@ -13,6 +13,14 @@ The window also closes when stdin reaches EOF, so it never outlives run.py.
 """
 
 import sys
+from pathlib import Path
+
+from src.shared.i18n import tr
+
+
+# This file runs on its own, not as a part of the package.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 
 BUS_NAME = "org.jfshell"
 READY_TIMEOUT_SECONDS = 60
@@ -117,7 +125,7 @@ def run_splash() -> int:
         display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )
 
-    window = Gtk.Window(title="jfshell setup")
+    window = Gtk.Window(title=tr("jfshell setup"))
     window.add_css_class("jfshell-splash")
     window.set_decorated(False)
     window.set_resizable(False)
@@ -142,7 +150,7 @@ def run_splash() -> int:
 
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     card.add_css_class("splash-card")
-    step_label = make_label("Getting ready", "splash-step")
+    step_label = make_label(tr("Getting ready"), "splash-step")
     detail_label = make_label("", "splash-detail")
     bar = Gtk.ProgressBar()
     bar.add_css_class("splash-bar")
@@ -151,13 +159,15 @@ def run_splash() -> int:
     bar.set_margin_bottom(6)
 
     card.append(make_label("jfshell", "splash-title"))
-    card.append(make_label("Setting up for the first time", "splash-subtitle"))
+    card.append(make_label(tr("Setting up for the first time"), "splash-subtitle"))
     card.append(bar)
     card.append(step_label)
     card.append(detail_label)
     note = make_label(
-        "This only happens once and can take a few minutes. "
-        "jfshell starts on its own when it is done.",
+        tr(
+            "This only happens once and can take a few minutes. "
+            "jfshell starts on its own when it is done."
+        ),
         "splash-note",
         wrap=True,
     )

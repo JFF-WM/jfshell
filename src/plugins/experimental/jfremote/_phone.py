@@ -2,6 +2,7 @@
 
 from gi.repository import Gtk
 
+from src.shared.i18n import tr
 from src.shared.monitor_layout import monitor_rects
 
 from . import _model as model
@@ -109,9 +110,12 @@ class PhonePage(Page):
         else:
             started = state.connected_since(phone.device_id)
             parts = [
-                f"Connected for {model.duration(state.now - started)}"
+                tr(
+                    "Connected for {duration}",
+                    duration=model.duration(state.now - started),
+                )
                 if started
-                else "Connected"
+                else tr("Connected")
             ]
             if client:
                 parts += [
@@ -151,7 +155,7 @@ class PhonePage(Page):
             entry.connect("map", lambda e: e.grab_focus())
             line = Gtk.Box(spacing=8)
             line.append(entry)
-            line.append(button("Save", save, "jfremote-go"))
+            line.append(button(tr("Save"), save, "jfremote-go"))
             words.append(line)
         else:
             line = Gtk.Box(spacing=6)
@@ -161,13 +165,13 @@ class PhonePage(Page):
                     "",
                     lambda: self._ask(renaming=True, removing=False),
                     icon_name="pencil",
-                    tooltip="Rename this phone",
+                    tooltip=tr("Rename this phone"),
                 )
             )
             words.append(line)
         self.about = label("", "jfremote-dim")
         client = state.client(phone.device_id)
-        details = [f"Paired as {phone.device_id}"]
+        details = [tr("Paired as {device_id}", device_id=phone.device_id)]
         if client and client.model and client.model != phone.name:
             details.insert(0, client.model)
         if client and client.mac:
@@ -178,7 +182,7 @@ class PhonePage(Page):
         if live:
             box.append(
                 button(
-                    "Disconnect",
+                    tr("Disconnect"),
                     lambda: self.actions.disconnect_phone(phone.device_id),
                     "jfremote-plain",
                 )
@@ -191,12 +195,12 @@ class PhonePage(Page):
         virtual = [o.name for o in state.outputs if o.transient]
         shown = [o.name for o in state.outputs]
 
-        box = card("Screens it may see")
+        box = card(tr("Screens it may see"))
         box.append(
             label(
-                "Click a screen to show it to this phone or to hide it."
+                tr("Click a screen to show it to this phone or to hide it.")
                 if any(model.sees(name, rules) for name in shown)
-                else "It sees no screen yet. Click one to show it.",
+                else tr("It sees no screen yet. Click one to show it."),
                 "jfremote-dim",
                 wrap=True,
             )
@@ -216,7 +220,7 @@ class PhonePage(Page):
                 drawing.put(self._screen(name, on, width, height, change), x, y)
             box.append(drawing)
         elif not virtual:
-            box.append(label("jff reports no screens.", "jfremote-dim"))
+            box.append(label(tr("jff reports no screens."), "jfremote-dim"))
 
         rest = model.other_rules(rules, shown)
         if virtual or rest:
@@ -232,15 +236,15 @@ class PhonePage(Page):
                         lambda kept=kept: self.actions.set_screens(
                             phone.device_id, kept
                         ),
-                        f"Take {rule} away",
-                    )
+                        tr("Take {rule} away", rule=rule),
+                    ),
                 )
             box.append(line)
-        more = Gtk.Expander(label="Allow by name")
+        more = Gtk.Expander(label=tr("Allow by name"))
         more.add_css_class("jfremote-more")
         field, _ = entry_row(
-            "A name or pattern, for example TRANSIENT*",
-            "Allow",
+            tr("A name or pattern, for example TRANSIENT*"),
+            tr("Allow"),
             lambda text: self.actions.set_screens(
                 phone.device_id, [*[r for r in rules if r != text], text]
             ),
@@ -266,7 +270,11 @@ class PhonePage(Page):
             widget.add_css_class("on")
         widget.set_size_request(width, height)
         widget.set_overflow(Gtk.Overflow.HIDDEN)
-        words = f"Hide {name} from this phone" if on else f"Show {name} to this phone"
+        words = (
+            tr("Hide {name} from this phone", name=name)
+            if on
+            else tr("Show {name} to this phone", name=name)
+        )
         widget.set_tooltip_text(words)
         widget.update_property([Gtk.AccessibleProperty.LABEL], [words])
         widget.connect("clicked", lambda _: change(name, not on))
@@ -279,7 +287,9 @@ class PhonePage(Page):
             lambda: change(name, not on),
             "jfremote-toggle",
             icon_name="eye" if on else "eye-off",
-            tooltip=f"Hide {name}" if on else f"Show {name}",
+            tooltip=tr("Hide {name}", name=name)
+            if on
+            else tr("Show {name}", name=name),
         )
         if on:
             widget.add_css_class("on")
@@ -290,12 +300,12 @@ class PhonePage(Page):
         may_control = card()
         may_control.append(
             row(
-                "Control the computer",
-                "Off: it can only watch",
+                tr("Control the computer"),
+                tr("Off: it can only watch"),
                 switch(
                     control,
                     lambda on: self.actions.set_access(phone.device_id, on),
-                    "Control the computer",
+                    tr("Control the computer"),
                 ),
             )
         )
@@ -304,23 +314,23 @@ class PhonePage(Page):
         menu = switch(
             phone.menu and control,
             lambda on: self.actions.set_menu(phone.device_id, on),
-            "Use the menu",
+            tr("Use the menu"),
         )
         menu.set_sensitive(control)
         may_menu = card()
         may_menu.append(
             row(
-                "Use the menu",
-                "Apps, Steam, commands and monitors"
+                tr("Use the menu"),
+                tr("Apps, Steam, commands and monitors")
                 if control
-                else "Needs control of the computer",
+                else tr("Needs control of the computer"),
                 menu,
             )
         )
         self.body.append(may_menu)
 
     def _live(self, streams):
-        box = card("Open right now")
+        box = card(tr("Open right now"))
         for stream in streams:
             words = model.STREAM_LABELS.get(stream.kind, stream.kind.capitalize())
             box.append(
@@ -331,7 +341,7 @@ class PhonePage(Page):
                         "",
                         lambda sid=stream.session_id: self.actions.stop_stream(sid),
                         icon_name="x",
-                        tooltip=f"Stop: {words}",
+                        tooltip=tr("Stop: {words}", words=words),
                     ),
                 )
             )
@@ -340,24 +350,26 @@ class PhonePage(Page):
     def _footer(self, phone):
         box = Gtk.Box(spacing=8)
         paired = (
-            f"Paired on {model.day(phone.created)}" if phone.created else "Paired phone"
+            tr("Paired on {day}", day=model.day(phone.created))
+            if phone.created
+            else tr("Paired phone")
         )
         if self.removing:
-            paired = "It has to be paired again to come back."
+            paired = tr("It has to be paired again to come back.")
         words = label(paired, "jfremote-dim")
         words.set_hexpand(True)
         box.append(words)
         if self.removing:
             box.append(
                 button(
-                    "Keep",
+                    tr("Keep"),
                     lambda: self._ask(renaming=False, removing=False),
                     "jfremote-plain",
                 )
             )
             box.append(
                 button(
-                    f"Remove {phone.name}",
+                    tr("Remove {name}", name=phone.name),
                     lambda: self.actions.remove_phone(phone.device_id),
                     "jfremote-danger",
                 )
@@ -365,7 +377,7 @@ class PhonePage(Page):
         else:
             box.append(
                 button(
-                    "Remove phone",
+                    tr("Remove phone"),
                     lambda: self._ask(renaming=False, removing=True),
                     "jfremote-danger",
                     icon_name="trash",

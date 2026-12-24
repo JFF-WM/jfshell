@@ -28,4 +28,4 @@ package-dir = { "jfshell" = "." }
 include-package-data = true
 
 [tool.setuptools.package-data]
-"jfshell" = ["src/**/*", "config/*", "resources/**/*", "*.txt", "*.md"]
+"jfshell" = ["src/**/*", "config/*", "resources/**/*", "po/*", "*.txt", "*.md"]

@@ -4,6 +4,10 @@ import re
 import time
 from datetime import datetime
 
+from src.shared.i18n import tr
+
+
+
 STAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 _STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (.*)$", re.DOTALL)
 
@@ -36,7 +40,7 @@ def format_created(stamp) -> str:
     if not stamp:
         return ""
     try:
-        return datetime.strptime(stamp, STAMP_FORMAT).strftime("%b %d, %H:%M")
+        return datetime.strptime(stamp, STAMP_FORMAT).strftime(tr("%b %d, %H:%M"))
     except ValueError:
         return stamp
 
@@ -49,30 +53,36 @@ def format_age(timestamp, now=None) -> str:
     now = time.time() if now is None else now
     delta = max(0, int(now - timestamp))
     if delta < 60:
-        return "Just now"
+        return tr("Just now")
     if delta < 3600:
-        return f"{delta // 60} min ago"
+        return tr("{delta} min ago", delta=delta // 60)
     if delta < 86400:
-        return f"{delta // 3600} h ago"
+        return tr("{delta} h ago", delta=delta // 3600)
     if delta < 7 * 86400:
         days = delta // 86400
-        return f"{days} day ago" if days == 1 else f"{days} days ago"
+        return (
+            tr("{days} day ago", days=days)
+            if days == 1
+            else tr("{days} days ago", days=days)
+        )
     then = datetime.fromtimestamp(timestamp)
     if then.year != datetime.fromtimestamp(now).year:
-        return then.strftime("%b %d, %Y")
-    return then.strftime("%b %d")
+        return then.strftime(tr("%b %d, %Y"))
+    return then.strftime(tr("%b %d"))
 
 
 def format_interval(seconds: int) -> str:
     """``5 min``, ``1 h``, ``1 h 30 min`` or ``2 days`` for a repeat interval."""
     minutes = max(1, int(seconds) // 60)
     if minutes < 60:
-        return f"{minutes} min"
+        return tr("{minutes} min", minutes=minutes)
     hours, rest = divmod(minutes, 60)
     if hours < 24:
-        return f"{hours} h {rest} min" if rest else f"{hours} h"
+        return (
+            tr("{hours} h {rest} min", hours=hours, rest=rest) if rest else f"{hours} h"
+        )
     days = hours // 24
-    return f"{days} day" if days == 1 else f"{days} days"
+    return tr("{days} day", days=days) if days == 1 else tr("{days} days", days=days)
 
 
 def format_countdown(remind_at: int, now=None) -> str:
@@ -80,24 +90,30 @@ def format_countdown(remind_at: int, now=None) -> str:
     now = time.time() if now is None else now
     delta = int(remind_at - now)
     if delta <= 0:
-        return "now"
+        return tr("now")
     if delta < 60:
-        return "in less than a minute"
+        return tr("in less than a minute")
     if delta < 3600:
-        return f"in {delta // 60} min"
+        return tr("in {delta} min", delta=delta // 60)
     if delta < 86400:
-        return f"in {delta // 3600} h"
-    return f"in {delta // 86400} days"
+        return tr("in {delta} h", delta=delta // 3600)
+    return tr("in {delta} days", delta=delta // 86400)
 
 
 def reminder_summary(remind_at: int, interval: int, remaining: int, now=None) -> str:
     """One line describing an active reminder, or ``""`` when none is set."""
     if remaining <= 0 or remind_at <= 0:
         return ""
-    times = "1 time left" if remaining == 1 else f"{remaining} times left"
-    return (
-        f"Next {format_countdown(remind_at, now)} \u2022 "
-        f"every {format_interval(interval)} \u2022 {times}"
+    times = (
+        tr("1 time left")
+        if remaining == 1
+        else tr("{remaining} times left", remaining=remaining)
+    )
+    return tr(
+        "Next {countdown} • every {interval} • {times}",
+        countdown=format_countdown(remind_at, now),
+        interval=format_interval(interval),
+        times=times,
     )
 
 

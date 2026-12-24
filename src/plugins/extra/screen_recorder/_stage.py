@@ -4,10 +4,14 @@ import math
 import os
 from typing import List, Optional, Sequence
 
+from src.shared.i18n import tr
+
+
+
 FRAME_RATES = (30, 60, 120)
 COUNTDOWNS = (0, 3, 10)
 # VAAPI quantizer, lower is better and makes bigger files
-QUALITIES = ((30, "Small file"), (23, "Balanced"), (18, "High quality"))
+QUALITIES = ((30, tr("Small file")), (23, tr("Balanced")), (18, tr("High quality")))
 FILE_PREFIX, FILE_SUFFIX = "jfshell-recording-", ".mp4"
 QUIETEST_DB = 50.0
 
@@ -21,7 +25,7 @@ def next_choice(choices: Sequence[int], current: int) -> int:
 
 
 def quality_label(crf: int) -> str:
-    return dict(QUALITIES).get(crf, f"Quality {crf}")
+    return dict(QUALITIES).get(crf, tr("Quality {crf}", crf=crf))
 
 
 def next_quality(crf: int) -> int:
@@ -34,14 +38,14 @@ def record_label(
 ) -> str:
     """The words on the red button."""
     if mode == "region":
-        return "Choose an area and record"
+        return tr("Choose an area and record")
     if mode == "window":
-        return f"Record {window}" if window else "No open windows"
+        return tr("Record {window}", window=window) if window else tr("No open windows")
     if output:
-        return f"Record {output}"
+        return tr("Record {output}", output=output)
     if monitors < 2:
-        return "Record the screen"
-    return "Record both monitors" if monitors == 2 else "Record all monitors"
+        return tr("Record the screen")
+    return tr("Record both monitors") if monitors == 2 else tr("Record all monitors")
 
 
 def recording_title(
@@ -49,8 +53,8 @@ def recording_title(
 ) -> str:
     """What is being recorded, for the page that shows it."""
     if region:
-        return "Recording an area"
-    return f"Recording {window or output or 'the screen'}"
+        return tr("Recording an area")
+    return tr("Recording {window}", window=window or output or tr("the screen"))
 
 
 def time_text(seconds: float) -> str:

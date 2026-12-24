@@ -1,7 +1,12 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.desktop",
-        "name": "Desktop",
+        "name": tr("Desktop"),
         "version": "1.0.0",
         "enabled": True,
         "container": "background",
@@ -675,7 +680,10 @@ def get_plugin_class():
                 result.append(
                     (
                         DesktopEntry(
-                            key="system:home", name="Home", kind="system", rank=0
+                            key="system:home",
+                            name=tr("Home", ctx="folder"),
+                            kind="system",
+                            rank=0,
                         ),
                         {
                             "uri": Gio.File.new_for_path(home).get_uri(),
@@ -696,7 +704,7 @@ def get_plugin_class():
                     (
                         DesktopEntry(
                             key="system:trash",
-                            name="Recycle Bin",
+                            name=tr("Recycle Bin"),
                             kind="system",
                             rank=1,
                         ),
@@ -1200,56 +1208,56 @@ def get_plugin_class():
             menu = Gio.Menu()
 
             view = Gio.Menu()
-            view.append("Large icons", "desktop.view::large")
-            view.append("Medium icons", "desktop.view::medium")
-            view.append("Small icons", "desktop.view::small")
+            view.append(tr("Large icons"), "desktop.view::large")
+            view.append(tr("Medium icons"), "desktop.view::medium")
+            view.append(tr("Small icons"), "desktop.view::small")
             toggles = Gio.Menu()
-            toggles.append("Auto arrange icons", "desktop.auto-arrange")
-            toggles.append("Show desktop icons", "desktop.show-icons")
+            toggles.append(tr("Auto arrange icons"), "desktop.auto-arrange")
+            toggles.append(tr("Show desktop icons"), "desktop.show-icons")
             view.append_section(None, toggles)
-            menu.append_submenu("View", view)
+            menu.append_submenu(tr("View"), view)
 
             sort = Gio.Menu()
-            sort.append("Name", "desktop.sort::name")
-            sort.append("Size", "desktop.sort::size")
-            sort.append("Item type", "desktop.sort::type")
-            sort.append("Date modified", "desktop.sort::modified")
-            menu.append_submenu("Sort by", sort)
-            menu.append("Refresh", "desktop.refresh")
+            sort.append(tr("Name"), "desktop.sort::name")
+            sort.append(tr("Size"), "desktop.sort::size")
+            sort.append(tr("Item type"), "desktop.sort::type")
+            sort.append(tr("Date modified"), "desktop.sort::modified")
+            menu.append_submenu(tr("Sort by"), sort)
+            menu.append(tr("Refresh"), "desktop.refresh")
 
             edit = Gio.Menu()
-            edit.append("Paste", "desktop.paste")
+            edit.append(tr("Paste"), "desktop.paste")
             menu.append_section(None, edit)
 
             new = Gio.Menu()
-            new.append("Folder", "desktop.new-folder")
-            new.append("Text Document", "desktop.new-text")
+            new.append(tr("Folder"), "desktop.new-folder")
+            new.append(tr("Text Document"), "desktop.new-text")
             create = Gio.Menu()
-            create.append_submenu("New", new)
+            create.append_submenu(tr("New"), new)
             menu.append_section(None, create)
 
             if self._terminal_command():
                 tools = Gio.Menu()
-                tools.append("Open in Terminal", "desktop.open-terminal")
+                tools.append(tr("Open in Terminal"), "desktop.open-terminal")
                 menu.append_section(None, tools)
             return menu
 
         def _item_menu(self):
             menu = Gio.Menu()
-            menu.append("Open", "desktop.open")
+            menu.append(tr("Open"), "desktop.open")
             entries = self._selected_entries()
             if any(e.key == "system:trash" for e in entries):
-                menu.append("Empty Recycle Bin", "desktop.empty-trash")
+                menu.append(tr("Empty Recycle Bin"), "desktop.empty-trash")
             files = [e for e in entries if e.kind != "system"]
             if files:
                 clipboard = Gio.Menu()
-                clipboard.append("Cut", "desktop.cut")
-                clipboard.append("Copy", "desktop.copy")
+                clipboard.append(tr("Cut"), "desktop.cut")
+                clipboard.append(tr("Copy"), "desktop.copy")
                 menu.append_section(None, clipboard)
                 manage = Gio.Menu()
-                manage.append("Delete", "desktop.delete")
+                manage.append(tr("Delete"), "desktop.delete")
                 if len(entries) == 1 and files[0].kind in ("dir", "file"):
-                    manage.append("Rename", "desktop.rename")
+                    manage.append(tr("Rename"), "desktop.rename")
                 menu.append_section(None, manage)
             return menu
 
@@ -1296,10 +1304,10 @@ def get_plugin_class():
                     Gio.AppInfo.launch_default_for_uri(payload["uri"], None)
             except GLib.Error as e:
                 self.logger.error(f"Cannot open {key}: {e.message}")
-                self._notify("Cannot open the item.")
+                self._notify(tr("Cannot open the item."))
 
         def _notify(self, message):
-            self.notify_send("Desktop", message, "dialog-error")
+            self.notify_send(tr("Desktop"), message, "dialog-error")
 
         def _selected_files(self):
             return [
@@ -1323,7 +1331,8 @@ def get_plugin_class():
                     failed.append(gfile.get_basename())
             if failed:
                 self.schedule_in_gtk_thread(
-                    self._notify, f"Could not move to the trash: {', '.join(failed)}"
+                    self._notify,
+                    tr("Could not move to the trash: {words}", words=", ".join(failed)),
                 )
             self.schedule_in_gtk_thread(self._refresh)
 
@@ -1382,7 +1391,9 @@ def get_plugin_class():
                 done = subprocess.run(argv, capture_output=True, text=True, check=False)
                 if done.returncode != 0:
                     self.logger.error(f"{argv[0]} failed: {done.stderr.strip()}")
-                    self.schedule_in_gtk_thread(self._notify, "Could not copy the items.")
+                    self.schedule_in_gtk_thread(
+                        self._notify, tr("Could not copy the items.")
+                    )
             except OSError as e:
                 self.logger.error(f"Transfer failed: {e}")
             self.schedule_in_gtk_thread(self._refresh)
@@ -1410,9 +1421,9 @@ def get_plugin_class():
             except OSError:
                 taken = set()
             if kind == "folder":
-                name = unique_name("New folder", taken)
+                name = unique_name(tr("New folder"), taken)
             else:
-                name = unique_name("New Text Document", taken, ".txt")
+                name = unique_name(tr("New Text Document"), taken, ".txt")
             path = os.path.join(self._folder, name)
             key = Gio.File.new_for_path(path).get_uri()
             self._pending_rename = key
@@ -1431,7 +1442,9 @@ def get_plugin_class():
             except OSError as e:
                 self.logger.error(f"Cannot create {path}: {e}")
                 self._pending_rename = None
-                self.schedule_in_gtk_thread(self._notify, "Could not create the item.")
+                self.schedule_in_gtk_thread(
+                    self._notify, tr("Could not create the item.")
+                )
             self.schedule_in_gtk_thread(self._refresh)
 
         def _later(self, delay, callback, *args):
@@ -1542,7 +1555,9 @@ def get_plugin_class():
                 renamed = Gio.File.new_for_uri(key).set_display_name(new_name, None)
             except GLib.Error as e:
                 self.logger.error(f"Cannot rename {key}: {e.message}")
-                self.schedule_in_gtk_thread(self._notify, "Could not rename the item.")
+                self.schedule_in_gtk_thread(
+                    self._notify, tr("Could not rename the item.")
+                )
                 return
             self.schedule_in_gtk_thread(self._after_rename, key, renamed.get_uri())
 
@@ -1560,9 +1575,9 @@ def get_plugin_class():
         def _confirm_empty_trash(self):
             try:
                 dialog = Gtk.AlertDialog()
-                dialog.set_message("Empty the Recycle Bin?")
-                dialog.set_detail("Every item in it will be deleted permanently.")
-                dialog.set_buttons(["Cancel", "Empty Recycle Bin"])
+                dialog.set_message(tr("Empty the Recycle Bin?"))
+                dialog.set_detail(tr("Every item in it will be deleted permanently."))
+                dialog.set_buttons([tr("Cancel"), tr("Empty Recycle Bin")])
                 dialog.set_cancel_button(0)
                 dialog.set_default_button(0)
                 dialog.choose(self._window, None, self._on_trash_choice)

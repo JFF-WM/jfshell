@@ -2,6 +2,10 @@
 
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from . import _clipboard_helpers as clips
 from ._clipboard_format import format_age
 
@@ -122,7 +126,7 @@ class Row(Gtk.ListBoxRow):
         clip = self.clip
         if clip.expires is not None:
             left = max(0, round(clip.expires - GLib.get_real_time() / 1e6))
-            self.about.set_label(f"Forgotten in {left} s")
+            self.about.set_label(tr("Forgotten in {left} s", left=left))
             return
         parts = (self.app_name, format_age(clip.time))
         self.about.set_label(" · ".join(part for part in parts if part))

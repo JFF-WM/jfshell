@@ -7,6 +7,10 @@ jff answers in one of two shapes: a panel backlight reply with the real
 import re
 from typing import Any, NamedTuple, Optional
 
+from src.shared.i18n import tr
+
+
+
 BACKLIGHT = "backlight"
 DDC = "ddc"
 ERROR = "error"
@@ -26,17 +30,19 @@ class BrightnessReply(NamedTuple):
 def parse_reply(reply: Any) -> BrightnessReply:
     """Sort a reply into backlight (has ``percent``), DDC (``pending``) or error."""
     if not isinstance(reply, dict):
-        return BrightnessReply(ERROR, error="jff sent no reply")
+        return BrightnessReply(ERROR, error=tr("jff sent no reply"))
     if not reply.get("ok"):
         return BrightnessReply(
-            ERROR, error=str(reply.get("error") or "brightness failed")
+            ERROR, error=str(reply.get("error") or tr("brightness failed"))
         )
     percent = reply.get("percent")
     if isinstance(percent, (int, float)) and not isinstance(percent, bool):
         return BrightnessReply(BACKLIGHT, percent=clamp_percent(percent))
     if reply.get("pending"):
         return BrightnessReply(DDC)
-    return BrightnessReply(ERROR, error="jff sent a brightness reply without a level")
+    return BrightnessReply(
+        ERROR, error=tr("jff sent a brightness reply without a level")
+    )
 
 
 def clamp_percent(value: Any) -> int:

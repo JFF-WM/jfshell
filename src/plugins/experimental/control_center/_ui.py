@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_ui_class():
     from gi.repository import Gtk, Adw, GObject, Pango
     from typing import Any, List, Dict
@@ -28,7 +33,7 @@ def get_ui_class():
             """Initializes the main window: sidebar on the left, settings on the right."""
             win = self.adw.ApplicationWindow()
             win.add_css_class("control-center-window")
-            win.set_title("JFShell Control Center")
+            win.set_title(tr("JFShell Control Center"))
             win.set_default_size(900, 640)
             # Small enough to be usable on a narrow screen.
             win.set_size_request(360, 360)
@@ -58,14 +63,14 @@ def get_ui_class():
 
         def _create_sidebar_page(self):
             header = self.adw.HeaderBar()
-            header.set_title_widget(self.adw.WindowTitle.new("Settings", ""))
+            header.set_title_widget(self.adw.WindowTitle.new(tr("Settings"), ""))
 
             search_button = self.gtk.ToggleButton(icon_name="tabler-search-symbolic")
-            search_button.set_tooltip_text("Search (Ctrl+F)")
+            search_button.set_tooltip_text(tr("Search (Ctrl+F)"))
             header.pack_start(search_button)
 
             self.p.search_entry = self.gtk.SearchEntry(
-                placeholder_text="Search settings"
+                placeholder_text=tr("Search settings")
             )
             self.p.search_entry.set_hexpand(True)
             self.p.search_entry.connect("search-changed", self.p.on_search_changed)
@@ -99,7 +104,7 @@ def get_ui_class():
             toolbar.add_top_bar(header)
             toolbar.add_top_bar(self.p.search_bar)
             toolbar.set_content(scrolled)
-            return self.adw.NavigationPage.new(toolbar, "Settings")
+            return self.adw.NavigationPage.new(toolbar, tr("Settings"))
 
         def _create_content_page(self):
             header = self.adw.HeaderBar()
@@ -107,8 +112,8 @@ def get_ui_class():
             header.set_title_widget(self.p.content_title)
 
             # Edits wait here until they are saved; a banner says so.
-            self.p.banner = self.adw.Banner.new("You have unsaved changes")
-            self.p.banner.set_button_label("Save")
+            self.p.banner = self.adw.Banner.new(tr("You have unsaved changes"))
+            self.p.banner.set_button_label(tr("Save"))
             self.p.banner.set_revealed(False)
             self.p.banner.connect("button-clicked", lambda _b: self.p.save_dirty())
 
@@ -121,14 +126,14 @@ def get_ui_class():
             toolbar.add_top_bar(header)
             toolbar.add_top_bar(self.p.banner)
             toolbar.set_content(self.p.content_stack)
-            self.p.content_page = self.adw.NavigationPage.new(toolbar, "Settings")
+            self.p.content_page = self.adw.NavigationPage.new(toolbar, tr("Settings"))
             return self.p.content_page
 
         def _create_no_results(self):
             status = self.adw.StatusPage(
                 icon_name="tabler-search-symbolic",
-                title="No Results",
-                description="Try a different search term.",
+                title=tr("No Results"),
+                description=tr("Try a different search term."),
             )
             status.add_css_class("compact")
             return status
@@ -215,7 +220,7 @@ def get_ui_class():
             if not first_plugin:
                 row.set_header(None)
                 return
-            heading = self.gtk.Label(label="Plugins", xalign=0)
+            heading = self.gtk.Label(label=tr("Plugins"), xalign=0)
             heading.add_css_class("heading")
             heading.set_margin_top(12)
             heading.set_margin_bottom(6)
@@ -245,9 +250,11 @@ def get_ui_class():
             if css is None:
                 return []
             switch = self.adw.SwitchRow(
-                title="Dark mode",
-                subtitle="Also changes the applications that follow the system. "
-                "The Home page has a button for it.",
+                title=tr("Dark mode"),
+                subtitle=tr(
+                    "Also changes the applications that follow the system. "
+                    "The Home page has a button for it."
+                ),
             )
             switch.set_active(css.mode() == theme_mode.DARK)
 
@@ -261,14 +268,22 @@ def get_ui_class():
             rows: List[Gtk.Widget] = [switch]
             choices: List[Gtk.Widget] = []
             modes = css.themes()
-            for mode, title in (
-                (theme_mode.DARK, "Dark theme"),
-                (theme_mode.LIGHT, "Light theme"),
+            for mode, title, words in (
+                (
+                    theme_mode.DARK,
+                    tr("Dark theme"),
+                    tr("The look of JFShell in dark mode."),
+                ),
+                (
+                    theme_mode.LIGHT,
+                    tr("Light theme"),
+                    tr("The look of JFShell in light mode."),
+                ),
             ):
                 choices.append(
                     self._create_choice_row(
                         title,
-                        f"The look of JFShell in {mode} mode.",
+                        words,
                         [name for name in modes if modes[name] == mode],
                         css.theme_of(mode),
                         lambda row, mode=mode: css.choose_theme(
@@ -286,9 +301,11 @@ def get_ui_class():
         def _create_jff_colors_row(self, css, choices: List[Gtk.Widget]) -> Gtk.Widget:
             """The switch for the colours of jff, which replace those of a theme."""
             switch = self.adw.SwitchRow(
-                title="Colours of jff",
-                subtitle="Draw with the theme of jff's config, as its borders, "
-                "tabs and notices do. Off: the themes below.",
+                title=tr("Colours of jff"),
+                subtitle=tr(
+                    "Draw with the theme of jff's config, as its borders, "
+                    "tabs and notices do. Off: the themes below."
+                ),
             )
 
             def show(on: bool) -> None:
@@ -318,7 +335,7 @@ def get_ui_class():
             row = self._create_choice_row(
                 title,
                 subtitle,
-                theme_names or ["(No themes found)"],
+                theme_names or [tr("(No themes found)")],
                 current_theme,
                 lambda r: self._helpers._on_gsettings_theme_selected(r, schema, key),
             )
@@ -331,25 +348,31 @@ def get_ui_class():
             """Appearance: changes apply at once, there is nothing to save."""
             page = self.adw.PreferencesPage()
             group = self.adw.PreferencesGroup(
-                title="Style",
-                description="Choose how JFShell and your GTK applications look. "
-                "Changes apply right away.",
+                title=tr("Style"),
+                description=tr(
+                    "Choose how JFShell and your GTK applications look. "
+                    "Changes apply right away."
+                ),
             )
             for row in self._create_mode_rows():
                 group.add(row)
             group.add(
                 self._create_gsettings_theme_row(
-                    title="GTK Theme",
-                    subtitle="Used by GTK 3 and GTK 4 applications.",
+                    title=tr("GTK Theme"),
+                    subtitle=tr("Used by GTK 3 and GTK 4 applications."),
                     schema="org.gnome.desktop.interface",
                     key="gtk-theme",
-                    theme_dirs=["/usr/share/themes", "~/.local/share/themes", "~/.themes"],
+                    theme_dirs=[
+                        "/usr/share/themes",
+                        "~/.local/share/themes",
+                        "~/.themes",
+                    ],
                 )
             )
             group.add(
                 self._create_gsettings_theme_row(
-                    title="Icon Theme",
-                    subtitle="Used by applications for their icons.",
+                    title=tr("Icon Theme"),
+                    subtitle=tr("Used by applications for their icons."),
                     schema="org.gnome.desktop.interface",
                     key="icon-theme",
                     theme_dirs=["/usr/share/icons", "~/.local/share/icons", "~/.icons"],
@@ -433,7 +456,9 @@ def get_ui_class():
             if kind in ("entry", "list"):
                 is_list = kind == "list"
                 row = self.adw.EntryRow(
-                    title=f"{title} (separated by commas)" if is_list else title
+                    title=tr("{title} (separated by commas)", title=title)
+                    if is_list
+                    else title
                 )
                 row.set_text(", ".join(map(str, value)) if is_list else value)
                 row.value_kind = values.list_kind(value) if is_list else "str"  # pyright: ignore
@@ -473,10 +498,10 @@ def get_ui_class():
                 )
                 expander.set_use_markup(False)
 
-                name_row = self.adw.EntryRow(title="Name")
+                name_row = self.adw.EntryRow(title=tr("Name"))
                 name_row.set_text(item_dict.get("name", ""))
                 name_row.value_kind = "str"  # pyright: ignore
-                cmd_row = self.adw.EntryRow(title="Command")
+                cmd_row = self.adw.EntryRow(title=tr("Command"))
                 cmd_row.set_text(item_dict.get("cmd", ""))
                 cmd_row.value_kind = "str"  # pyright: ignore
                 if name_hint:

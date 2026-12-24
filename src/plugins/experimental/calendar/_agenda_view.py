@@ -2,6 +2,10 @@
 
 from gi.repository import Gtk, Pango  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
+
 HEADER_HEIGHT = 28
 ROW_HEIGHT = 30
 ROWS_SHOWN = 3
@@ -25,7 +29,7 @@ class AgendaView(Gtk.Box):
         self.title.set_ellipsize(Pango.EllipsizeMode.END)
         self.title.add_css_class("calendar-agenda-title")
         self.add_button = Gtk.Button(
-            icon_name="tabler-plus-symbolic", tooltip_text="Add a reminder"
+            icon_name="tabler-plus-symbolic", tooltip_text=tr("Add a reminder")
         )
         self.add_button.add_css_class("calendar-agenda-add")
         self.add_button.set_cursor_from_name("pointer")

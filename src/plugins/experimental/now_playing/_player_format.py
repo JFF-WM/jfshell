@@ -4,6 +4,9 @@ import colorsys
 import re
 from typing import Any, Iterable, Mapping, Optional
 
+from src.shared.i18n import tr
+
+
 
 def format_time(microseconds: int | None) -> str:
     """Format a media time as ``m:ss`` or ``h:mm:ss``.
@@ -72,11 +75,12 @@ def subtitle(data: Mapping[str, Any], service: str) -> str:
 def state_text(data: Mapping[str, Any]) -> str:
     """``playing`` or where it is paused, for the list of the other players."""
     if data.get("status") == "Playing":
-        return "playing"
+        return tr("playing")
     position = data.get("position")
     if data.get("status") == "Paused" and isinstance(position, int) and position > 0:
-        return f"paused at {format_time(position)}"
-    return (data.get("status") or "").lower()
+        return tr("paused at {time}", time=format_time(position))
+    status = (data.get("status") or "").lower()
+    return {"paused": tr("paused"), "stopped": tr("stopped")}.get(status, status)
 
 
 def pick_main(

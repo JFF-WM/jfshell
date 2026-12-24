@@ -4,6 +4,10 @@ from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 from gi.repository import Gio, GLib  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
+
 SERVICE = "org.freedesktop.Notifications"
 OBJECT = "/org/freedesktop/Notifications"
 ICON = "alarm-symbolic"
@@ -57,7 +61,7 @@ class NoteAlerts:
         except GLib.Error as error:
             self._logger.error(f"Notes: no session bus: {error}")
             return
-        actions = ["default", "Open"]
+        actions = ["default", tr("Open")]
         for key, words in buttons:
             actions += [key, words]
         self._bus.call(
@@ -68,7 +72,7 @@ class NoteAlerts:
             GLib.Variant(
                 "(susssasa{sv}i)",
                 (
-                    "Notes",
+                    tr("Notes"),
                     0,
                     ICON,
                     title,

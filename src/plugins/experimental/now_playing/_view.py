@@ -5,6 +5,10 @@ from typing import Any, Callable, Dict, Mapping, Optional
 
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._player_format import (
     button_colours,
     cover_colour,
@@ -172,7 +176,7 @@ class MediaPage(Gtk.Box):
         )
         self.append(self._build_card())
         self.others_title = _label("media-section")
-        self.others_title.set_label("Also open")
+        self.others_title.set_label(tr("Also open"))
         self.others = _box(vertical=True, spacing=6)
         self.append(self.others_title)
         self.append(self.others)
@@ -206,7 +210,7 @@ class MediaPage(Gtk.Box):
 
         self.cover = Cover(self._covers, 40, SQUARE)
         cover_button = self._button(
-            self.cover, "media-cover-button", "Go to the window", self._do("window")
+            self.cover, "media-cover-button", tr("Go to the window"), self._do("window")
         )
         cover_button.set_valign(Gtk.Align.START)
         self.title = _label("media-title", lines=2)
@@ -219,7 +223,7 @@ class MediaPage(Gtk.Box):
         window = self._button(
             "tabler-app-window-symbolic",
             "media-icon-button",
-            "Go to the window",
+            tr("Go to the window"),
             self._do("window"),
         )
         window.set_valign(Gtk.Align.START)
@@ -249,7 +253,7 @@ class MediaPage(Gtk.Box):
         self.previous = self._button(
             "media-skip-backward-symbolic",
             "media-control",
-            "Previous",
+            tr("Previous"),
             self._do("previous"),
         )
         self.play_icon = Gtk.Image()
@@ -257,7 +261,7 @@ class MediaPage(Gtk.Box):
             self.play_icon, "media-play", "", self._do("play_pause")
         )
         self.next = self._button(
-            "media-skip-forward-symbolic", "media-control", "Next", self._do("next")
+            "media-skip-forward-symbolic", "media-control", tr("Next"), self._do("next")
         )
         for button in (self.previous, self.play, self.next):
             controls.append(button)
@@ -274,7 +278,7 @@ class MediaPage(Gtk.Box):
         self.output = self._button(
             line,
             "media-line",
-            "Volume and outputs",
+            tr("Volume and outputs"),
             lambda: self._on_action("output", "", None),
         )
         self.output.set_visible(False)
@@ -284,7 +288,7 @@ class MediaPage(Gtk.Box):
 
     def show_output(self, name: str) -> None:
         self.output.set_visible(bool(name))
-        self.output_label.set_label(f"Sound goes to {name}")
+        self.output_label.set_label(tr("Sound goes to {name}", name=name))
 
     def show_players(self, main: str, players: Mapping[str, Mapping[str, Any]]) -> None:
         """Shows ``main`` on the card and the other players below it."""
@@ -322,7 +326,7 @@ class MediaPage(Gtk.Box):
             if playing
             else "media-playback-start-symbolic"
         )
-        self.play.set_tooltip_text("Pause" if playing else "Play")
+        self.play.set_tooltip_text(tr("Pause") if playing else tr("Play"))
         self.previous.set_sensitive(bool(data.get("can_prev")))
         self.next.set_sensitive(bool(data.get("can_next")))
         self.cover.show_art(
@@ -394,7 +398,7 @@ class MediaPage(Gtk.Box):
         show = self._button(
             line,
             "media-row",
-            "Show this player",
+            tr("Show this player"),
             lambda: self._on_action("show", player, None),
         )
         show.set_hexpand(True)
@@ -424,7 +428,9 @@ class MediaPage(Gtk.Box):
             if playing
             else "media-playback-start-symbolic"
         )
-        row["toggle"].set_tooltip_text("Pause" if playing else "Play this instead")
+        row["toggle"].set_tooltip_text(
+            tr("Pause") if playing else tr("Play this instead")
+        )
         row["cover"].show_art(data.get("art_url") or "", name)
 
     # ---- Position --------------------------------------------------------

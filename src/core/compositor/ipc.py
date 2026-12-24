@@ -20,6 +20,10 @@ from typing import (
 )
 from functools import wraps
 
+from src.shared.i18n import tr
+
+
+
 logger = logging.getLogger(__name__)
 
 TypeInput: TypeAlias = Type | list[Type] | tuple[Type, ...]
@@ -401,12 +405,12 @@ class IPC:
             reply = jff_msg(command)
         except Exception as e:
             logger.error(f"jff IPC error in '{command}': {e}")
-            return "jff does not answer"
+            return tr("jff does not answer")
         if reply.get("ok"):
             return ""
-        error = str(reply.get("error") or "it did not work")
+        error = str(reply.get("error") or tr("it did not work"))
         if needs_new and error.startswith("unknown command"):
-            return f"{needs_new} needs a newer jff"
+            return tr("{needs_new} needs a newer jff", needs_new=needs_new)
         return error[:1].upper() + error[1:]
 
     def capture_window(self, window_id: int) -> str:
@@ -427,18 +431,19 @@ class IPC:
     def move_to_container(self, container: int, window_id: int) -> str:
         return self._told(
             f"move-to-container {int(container)} {int(window_id)}",
-            "Moving a window to a container",
+            tr("Moving a window to a container"),
         )
 
     def container_with(self, other: int, window_id: int) -> str:
         """Puts a window into the container of another, or starts one with the two."""
         return self._told(
-            f"container-with {int(other)} {int(window_id)}", "Starting a container"
+            f"container-with {int(other)} {int(window_id)}", tr("Starting a container")
         )
 
     def leave_container(self, window_id: int) -> str:
         return self._told(
-            f"leave-container {int(window_id)}", "Taking a window out of a container"
+            f"leave-container {int(window_id)}",
+            tr("Taking a window out of a container"),
         )
 
     @handle_ipc_error
@@ -561,8 +566,12 @@ class IPC:
         except ValueError as e:
             return {"ok": False, "error": str(e)}
         except (OSError, json.JSONDecodeError) as e:
-            return {"ok": False, "error": f"jff did not answer: {e}"}
-        return reply if isinstance(reply, dict) else {"ok": False, "error": "bad reply"}
+            return {"ok": False, "error": tr("jff did not answer: {e}", e=e)}
+        return (
+            reply
+            if isinstance(reply, dict)
+            else {"ok": False, "error": tr("bad reply")}
+        )
 
     @handle_ipc_error
     def move_window_to_monitor(self, window_id=None, target: str = "next") -> bool:
@@ -660,7 +669,7 @@ class IPC:
             reply = jff_msg(command)
         except Exception as e:
             return str(e) or type(e).__name__
-        return "" if reply.get("ok") else str(reply.get("error") or "jff refused")
+        return "" if reply.get("ok") else str(reply.get("error") or tr("jff refused"))
 
     def type_key_only(self, key: str, times: int = 1) -> str:
         """``type_key``, several times and without the modifiers the user holds. Why not, or ""."""

@@ -5,14 +5,18 @@ from datetime import datetime
 from html.parser import HTMLParser
 from typing import Any, List, Mapping, NamedTuple, Optional, Tuple
 
+from src.shared.i18n import tr, trn
+
+
+
 FOLDERS = {
-    "xdg-desktop": "Desktop",
-    "xdg-documents": "Documents",
-    "xdg-download": "Downloads",
-    "xdg-music": "Music",
-    "xdg-pictures": "Pictures",
-    "xdg-public-share": "Public",
-    "xdg-videos": "Videos",
+    "xdg-desktop": tr("Desktop", ctx="folder"),
+    "xdg-documents": tr("Documents", ctx="folder"),
+    "xdg-download": tr("Downloads", ctx="folder"),
+    "xdg-music": tr("Music", ctx="folder"),
+    "xdg-pictures": tr("Pictures", ctx="folder"),
+    "xdg-public-share": tr("Public", ctx="folder"),
+    "xdg-videos": tr("Videos", ctx="folder"),
 }
 ALL_FILES = ("host", "home", "~")
 
@@ -44,9 +48,9 @@ def _files(filesystems: List[str]) -> Tuple[Optional[Access], bool]:
         if name and name not in folders:
             folders.append(name)
             changes = changes or mode != "ro"
-    verb = "Read and change" if changes else "Read"
+    verb = tr("Read and change") if changes else tr("Read")
     if everything:
-        return Access("folder", f"{verb} all your files", True), True
+        return Access("folder", tr("{verb} all your files", verb=verb), True), True
     if folders:
         return Access("folder", f"{verb} {', '.join(sorted(folders))}"), False
     return None, False
@@ -68,27 +72,35 @@ def accesses(permissions: Optional[Mapping[str, Any]]) -> List[Access]:
 
     found = []
     if "org.freedesktop.Flatpak" in talk:
-        found.append(Access("terminal-2", "Run commands outside its sandbox", True))
+        found.append(Access("terminal-2", tr("Run commands outside its sandbox"), True))
     if files:
         found.append(files)
     if "all" in devices:
-        found.append(Access("camera", "Use the camera and every other device", True))
+        found.append(
+            Access("camera", tr("Use the camera and every other device"), True)
+        )
     if "org.freedesktop.secrets" in talk:
-        found.append(Access("key", "Use the keyring with your passwords", True))
+        found.append(Access("key", tr("Use the keyring with your passwords"), True))
     if "session-bus" in sockets or "system-bus" in sockets:
-        found.append(Access("puzzle", "Control other apps and services", True))
+        found.append(Access("puzzle", tr("Control other apps and services"), True))
     if "ssh-auth" in sockets:
-        found.append(Access("key", "Use your SSH keys", True))
+        found.append(Access("key", tr("Use your SSH keys"), True))
     if "x11" in sockets and "fallback-x11" not in sockets:
-        found.append(Access("app-window", "See the windows of other X11 apps", True))
+        found.append(
+            Access("app-window", tr("See the windows of other X11 apps"), True)
+        )
     if "network" in shared:
-        found.append(Access("world", "Use the internet"))
+        found.append(Access("world", tr("Use the internet")))
     if "pulseaudio" in sockets:
-        found.append(Access("microphone", "Play sound and use the microphone"))
+        found.append(Access("microphone", tr("Play sound and use the microphone")))
     if "cups" in sockets:
-        found.append(Access("printer", "Print"))
+        found.append(Access("printer", tr("Print")))
     if not all_files:
-        found.append(Access("lock", "Not your other files" if files else "Not your files"))
+        found.append(
+            Access(
+                "lock", tr("Not your other files") if files else tr("Not your files")
+            )
+        )
     return sorted(found, key=lambda access: not access.sensitive)
 
 
@@ -160,17 +172,17 @@ def age_words(timestamp: Any, now: datetime) -> str:
     except (TypeError, ValueError, OverflowError, OSError):
         return ""
     if days <= 0:
-        return "Today"
-    for unit, length in (("year", 365), ("month", 30), ("day", 1)):
-        if days >= length:
-            number = days // length
-            return f"{number} {unit}{'s' if number > 1 else ''} ago"
-    return ""
+        return tr("Today")
+    if days >= 365:
+        return trn("{n} year ago", "{n} years ago", days // 365)
+    if days >= 30:
+        return trn("{n} month ago", "{n} months ago", days // 30)
+    return trn("{n} day ago", "{n} days ago", days)
 
 
 def licence_words(licence: Any) -> str:
     text = str(licence or "")
-    return "Proprietary" if text.startswith("LicenseRef-proprietary") else text
+    return tr("Proprietary") if text.startswith("LicenseRef-proprietary") else text
 
 
 def is_verified(data: Mapping[str, Any]) -> bool:

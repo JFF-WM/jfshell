@@ -12,6 +12,10 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from gi.repository import Gdk, GLib  # pyright: ignore
 
+from src.shared.i18n import tr
+
+
+
 MANAGER = "xx_hotkey_manager_v1"
 DISPLAY, REGISTRY, FIRST_SYNC = 1, 2, 3
 MODIFIERS = {
@@ -96,7 +100,12 @@ class GlobalHotkeys:
     def add(self, shortcut, description, on_press, on_release) -> bool:
         """Before ``open``. False when ``shortcut`` is not one."""
         if parse(shortcut) is None:
-            self._on_problem(f"“{shortcut}” is not a shortcut. Write it like Ctrl+Alt+V.")
+            self._on_problem(
+                tr(
+                    "“{shortcut}” is not a shortcut. Write it like Ctrl+Alt+V.",
+                    shortcut=shortcut,
+                )
+            )
             return False
         self._wanted.append(Hotkey(shortcut, description, on_press, on_release))
         return True
@@ -112,7 +121,7 @@ class GlobalHotkeys:
                 connection.connect(path)
             except OSError as e:
                 connection.close()
-                self._on_problem(f"The shortcut could not be set: {e}")
+                self._on_problem(tr("The shortcut could not be set: {e}", e=e))
                 return False
         self._socket = connection
         self._send(DISPLAY, GET_REGISTRY, struct.pack("=I", REGISTRY))
@@ -169,10 +178,17 @@ class GlobalHotkeys:
         elif object_id == FIRST_SYNC:
             if not self._offered:
                 self._on_problem(
-                    "jff does not offer global shortcuts. Add “global-hotkeys #true” to its config."
+                    tr(
+                        "jff does not offer global shortcuts. Add “global-hotkeys #true” to its config."
+                    )
                 )
         elif object_id == DISPLAY and opcode == 0:
-            self._on_problem(f"jff refused the shortcut: {_read_string(body, 8)}")
+            self._on_problem(
+                tr(
+                    "jff refused the shortcut: {read_string}",
+                    read_string=_read_string(body, 8),
+                )
+            )
         elif object_id in self._bound:
             self._hotkey_event(self._bound[object_id], opcode, body)
 
@@ -183,11 +199,25 @@ class GlobalHotkeys:
             hotkey.on_release()
         elif opcode == DENIED:
             (reason,) = struct.unpack_from("=I", body)
-            why = _read_string(body, 4) or ("it is in use" if reason == 0 else "not allowed")
-            self._on_problem(f"{hotkey.shortcut} is not available: {why}")
+            why = _read_string(body, 4) or (
+                tr("it is in use") if reason == 0 else tr("not allowed")
+            )
+            self._on_problem(
+                tr(
+                    "{shortcut} is not available: {why}",
+                    shortcut=hotkey.shortcut,
+                    why=why,
+                )
+            )
         elif opcode == REVOKED:
-            why = _read_string(body, 0) or "jff took it back"
-            self._on_problem(f"{hotkey.shortcut} stopped working: {why}")
+            why = _read_string(body, 0) or tr("jff took it back")
+            self._on_problem(
+                tr(
+                    "{shortcut} stopped working: {why}",
+                    shortcut=hotkey.shortcut,
+                    why=why,
+                )
+            )
 
     def _new_id(self) -> int:
         self._next_id += 1

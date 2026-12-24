@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "Adds a Power page to the clock popover: battery level, time left, "
@@ -109,7 +114,7 @@ def get_plugin_class():
             self.calendar.add_page(
                 PAGE_ID,
                 ["battery-symbolic", "battery-full-symbolic"],
-                "Power",
+                tr("Power"),
                 self.page.root,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,
@@ -201,10 +206,15 @@ def get_plugin_class():
                 self.summary, self.low_percent, self.critical_percent
             )
             if level > self.warned:
-                title = "Battery critically low" if level == 2 else "Battery low"
+                title = (
+                    tr("Battery critically low") if level == 2 else tr("Battery low")
+                )
                 self.notify_send(
                     title,
-                    f"{self.summary.percent}% left. Plug in the charger.",
+                    tr(
+                        "{percent}% left. Plug in the charger.",
+                        percent=self.summary.percent,
+                    ),
                     "battery-caution-symbolic",
                 )
             # Kept while on battery, so a wobbling reading does not notify twice.
@@ -242,12 +252,12 @@ def get_plugin_class():
                     if target:
                         result = self.powerprofiles("set", target)
                         if result.returncode != 0:
-                            error = result.stderr.strip() or "Could not set profile"
+                            error = result.stderr.strip() or tr("Could not set profile")
                             self.logger.error(f"Power: {error}")
                     current = self.powerprofiles("get").stdout.strip()
                     available = parse_profile_list(self.powerprofiles("list").stdout)
                 except (OSError, self.subprocess.TimeoutExpired) as e:
-                    error = f"powerprofilesctl failed: {e}"
+                    error = tr("powerprofilesctl failed: {e}", e=e)
                     self.logger.error(f"Power: {error}")
             self.schedule_in_gtk_thread(self.apply_profiles, current, available, error)
 

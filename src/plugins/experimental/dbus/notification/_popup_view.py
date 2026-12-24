@@ -5,6 +5,7 @@ from typing import Any, Callable, List, NamedTuple, Optional
 
 from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango  # pyright: ignore
 
+from src.shared.i18n import tr
 from src.shared.level_capsule import Fill
 
 from ._activate import file_to_open, is_urgent, parse_actions
@@ -34,11 +35,11 @@ def actions_of(notification: Notification) -> List[Action]:
     path = file_to_open(notification)
     if not path:
         return []
-    found = [Action(_FOLDER, "Folder")]
+    found = [Action(_FOLDER, tr("Folder"))]
     if picture_of(notification) == path:
-        found.insert(0, Action(_COPY, "Copy"))
+        found.insert(0, Action(_COPY, tr("Copy")))
     if target_of(path) == path:
-        found.insert(0, Action(_OPEN, "Open"))
+        found.insert(0, Action(_OPEN, tr("Open")))
     return found
 
 
@@ -53,9 +54,9 @@ def text_of(notification: Notification) -> str:
 
 def sender_of(notification: Notification) -> str:
     if is_screenshot(notification):
-        return "Screenshot"
+        return tr("Screenshot")
     name = app_title(notification.get("app_name") or "")
-    return "" if name == "Other" else name
+    return "" if name == tr("Other") else name
 
 
 def picture_height(width: int, size: tuple) -> int:
@@ -205,7 +206,7 @@ class PopupCard(Gtk.Box):
         close = Gtk.Button(valign=Gtk.Align.START)
         close.set_child(Gtk.Image.new_from_icon_name("tabler-x-symbolic"))
         close.add_css_class("notify-popup-close")
-        close.set_tooltip_text("Close")
+        close.set_tooltip_text(tr("Close"))
         close.connect("clicked", lambda _b: on_close())
 
         row = Gtk.Box(spacing=12)
@@ -242,7 +243,7 @@ class PopupCard(Gtk.Box):
             self._on_action(key)
             return
         if key == _COPY:
-            button.get_child().set_label("Copied")
+            button.get_child().set_label(tr("Copied"))
         self._on_file(key.partition(":")[2], file_to_open(self.notification))
 
     def _tick(self) -> bool:

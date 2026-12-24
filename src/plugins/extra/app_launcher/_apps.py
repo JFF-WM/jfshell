@@ -8,6 +8,10 @@ import shlex
 import unicodedata
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
+from src.shared.i18n import tr
+
+
+
 # Matches below this are only shown when nothing better was found.
 _WEAK = 20
 
@@ -114,14 +118,16 @@ def ago_text(then: Optional[float], now: float) -> str:
         return ""
     minutes = max(0, int((now - then) / 60))
     if minutes < 1:
-        return "opened just now"
+        return tr("opened just now")
     if minutes < 60:
-        return f"opened {minutes} min ago"
+        return tr("opened {minutes} min ago", minutes=minutes)
     hours = minutes // 60
     if hours < 24:
-        return f"opened {hours} h ago"
+        return tr("opened {hours} h ago", hours=hours)
     days = hours // 24
-    return "opened yesterday" if days == 1 else f"opened {days} days ago"
+    return (
+        tr("opened yesterday") if days == 1 else tr("opened {days} days ago", days=days)
+    )
 
 
 def new_hits(hits: Iterable[Dict], installed: Iterable[str], limit: int) -> List[Dict]:

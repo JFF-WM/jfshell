@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     return {
         "id": "org.jfshell.plugin.system_monitor",
@@ -79,7 +84,7 @@ def get_plugin_class():
             self.calendar.add_page(
                 PAGE_ID,
                 [icon, "utilities-system-monitor-symbolic"],
-                "System monitor",
+                tr("System monitor"),
                 self.content,
                 on_show=self.on_page_show,
                 on_hide=self.on_page_hide,
@@ -211,7 +216,12 @@ def get_plugin_class():
             self.cpu_value.set_label("–")
             self.cpu_temp = self.label("system-cpu-temp", xalign=1.0)
             span = self.label("system-note", xalign=1.0)
-            span.set_label(f"Last {HISTORY_SECONDS // 60} minutes")
+            span.set_label(
+                tr(
+                    "Last {history_seconds} minutes",
+                    history_seconds=HISTORY_SECONDS // 60,
+                )
+            )
             left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             left.append(title)
             left.append(self.cpu_value)
@@ -228,14 +238,14 @@ def get_plugin_class():
             app = next((name for name in MONITOR_APPS if shutil.which(name)), None)
             if app:
                 self.make_clickable(
-                    card, "Open the system monitor", lambda: self.run_cmd(app)
+                    card, tr("Open the system monitor"), lambda: self.run_cmd(app)
                 )
             return card
 
         def build_memory_card(self):
             card = self.card()
             title = self.label("system-title")
-            title.set_label("Memory")
+            title.set_label(tr("Memory"))
             self.memory_note = self.label("system-note", xalign=1.0)
             self.memory_value = self.label("system-value")
             self.memory_bar = self.bar()
@@ -248,7 +258,7 @@ def get_plugin_class():
             self.gpu_card = card = self.card()
             card.set_visible(False)
             title = self.label("system-title")
-            title.set_label("Graphics")
+            title.set_label(tr("Graphics"))
             self.gpu_title = title
             self.gpu_temp = self.label("system-note", xalign=1.0)
             self.gpu_value = self.label("system-value")
@@ -261,7 +271,7 @@ def get_plugin_class():
             if shutil.which("amdgpu_top"):
                 self.make_clickable(
                     card,
-                    "Open amdgpu_top",
+                    tr("Open amdgpu_top"),
                     self.helper.open_terminal_with_amdgpu_top,
                 )
             return card
@@ -342,8 +352,8 @@ def get_plugin_class():
                 rows.append(
                     (
                         "battery",
-                        "Battery",
-                        "Charging" if charging else "",
+                        tr("Battery"),
+                        tr("Charging") if charging else "",
                         percent,
                         low if percent <= 25 else "",
                     )
@@ -363,7 +373,7 @@ def get_plugin_class():
         def show_other_temperatures(self, readings):
             temps = list(readings.other_temps)
             if readings.gpu is None and readings.gpu_temp:
-                temps.insert(0, readings.gpu_temp._replace(name="Graphics"))
+                temps.insert(0, readings.gpu_temp._replace(name=tr("Graphics")))
             child = self.temps_card.get_first_child()
             while child is not None:
                 following = child.get_next_sibling()

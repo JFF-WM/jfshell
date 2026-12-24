@@ -10,6 +10,9 @@ Tabbed and tiled containers look alike. In a tabbed one the icons of the tabs th
 are not shown are dimmed, in a tiled one every window is on screen and none is.
 """
 
+
+from src.shared.i18n import tr
+
 from ._model import BOX_FULL_TABS, any_audio, box_is_tiled, count_text, grid_cells
 
 # Icons of the folded stack, and how much of each one the next covers.
@@ -213,7 +216,13 @@ class DockCapsules:
         capsule.sound_marks = []
         capsule.set_size_request(-1, self.height)
         count = len(entry.views)
-        capsule.set_tooltip_text(f"{self.plugin.name_for(entry)} ({count} windows)")
+        capsule.set_tooltip_text(
+            tr(
+                "{name_for} ({count} windows)",
+                name_for=self.plugin.name_for(entry),
+                count=count,
+            )
+        )
         for css, on in (
             ("opened", entry.opened),
             ("folded", not entry.opened),
@@ -341,7 +350,12 @@ class DockCapsules:
         button.add_css_class("dock-capsule-button")
         button.set_child(row)
         self._label_for_readers(
-            button, f"{self.plugin.name_for(entry)}, {len(icons)} windows"
+            button,
+            tr(
+                "{name_for}, {count} windows",
+                name_for=self.plugin.name_for(entry),
+                count=len(icons),
+            ),
         )
         button.connect("clicked", self._on_stack_clicked, entry.key)
         self.plugin.gtk_helper.add_cursor_effect(button)

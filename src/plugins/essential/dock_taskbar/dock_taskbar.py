@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel_instance):
     """Retrieves metadata for the Dock Taskbar plugin."""
     plugin_id = "org.jfshell.plugin.dock_taskbar"
@@ -650,7 +655,7 @@ def get_plugin_class():
         def name_for(self, entry):
             """Name shown in the tooltip (the bar itself shows no titles)."""
             if entry.kind == BOX:
-                return entry.name or "Container"
+                return entry.name or tr("Container")
             if entry.pinned and entry.item.get("id"):
                 return str(entry.item["id"])
             return self.app_info(entry.app_id)["name"] or entry.app_id
@@ -754,7 +759,7 @@ def get_plugin_class():
         def told(self, error):
             """Shows why jff did not do something. ``error`` is empty when it did."""
             if error:
-                self.notify_send("Dock", error, "dialog-warning-symbolic")
+                self.notify_send(tr("Dock"), error, "dialog-warning-symbolic")
 
         def close_all(self, entry):
             for view in list(entry.views):

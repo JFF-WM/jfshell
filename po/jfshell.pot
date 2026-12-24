@@ -1,0 +1,7216 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: jfshell\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: run.py
+#, python-brace-format
+msgid "Building {words}"
+msgstr ""
+
+#: run.py
+msgid "Compiling jfshell"
+msgstr ""
+
+#: run.py
+#, python-brace-format
+msgid "Downloading {words}"
+msgstr ""
+
+#: run.py
+msgid "Finishing up"
+msgstr ""
+
+#: run.py
+msgid "Installing packages"
+msgstr ""
+
+#: run.py
+msgid "Loading plugins"
+msgstr ""
+
+#: run.py
+msgid "Step 1 of 4 · Preparing your configuration"
+msgstr ""
+
+#: run.py
+msgid "Step 2 of 4 · Creating the Python environment"
+msgstr ""
+
+#: run.py
+msgid "Step 3 of 4 · Installing dependencies"
+msgstr ""
+
+#: run.py
+msgid "Step 4 of 4 · Starting jfshell"
+msgstr ""
+
+#: run.py
+msgid "This is the slowest step"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "bad reply"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "it did not work"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+#, python-brace-format
+msgid "jff did not answer: {e}"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "jff does not answer"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "jff refused"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "Moving a window to a container"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "Starting a container"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+msgid "Taking a window out of a container"
+msgstr ""
+
+#: src/core/compositor/ipc.py
+#, python-brace-format
+msgid "{needs_new} needs a newer jff"
+msgstr ""
+
+#: src/core/splash.py
+msgid "Getting ready"
+msgstr ""
+
+#: src/core/splash.py
+msgid "jfshell setup"
+msgstr ""
+
+#: src/core/splash.py
+msgid "Setting up for the first time"
+msgstr ""
+
+#: src/core/splash.py
+msgid "This only happens once and can take a few minutes. jfshell starts on its own when it is done."
+msgstr ""
+
+#: src/panel.kdl
+msgid "'quiet' is a darker bar without borders, boxes or numbers on the icons, 'standard' is the look of the theme."
+msgstr ""
+
+#: src/panel.kdl
+msgid "'single' has one bottom panel with everything in it, 'classic' has a top and a bottom panel."
+msgstr ""
+
+#: src/panel.kdl
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+#: src/shared/config_template.py
+msgid "Bottom"
+msgstr ""
+
+#: src/panel.kdl
+#: src/shared/config_template.py
+msgid "Exclusive"
+msgstr ""
+
+#: src/panel.kdl
+#: src/shared/config_template.py
+msgid "Height"
+msgstr ""
+
+#: src/panel.kdl
+msgid "Height in pixels."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Height in pixels. The dock icons grow with it."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Keep windows from covering this panel."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Layout, height and margins of the panel. Changes here need a restart of jfshell."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Margin bottom"
+msgstr ""
+
+#: src/panel.kdl
+msgid "Margin top"
+msgstr ""
+
+#: src/panel.kdl
+#: src/plugins/experimental/global_menu/global_menu.kdl
+msgid "Mode"
+msgstr ""
+
+#: src/panel.kdl
+msgid "Name of the monitor, like DP-1 or HDMI-A-1. Empty uses the first one."
+msgstr ""
+
+#: src/panel.kdl
+#: src/shared/config_template.py
+msgid "Primary output"
+msgstr ""
+
+#: src/panel.kdl
+msgid "Show this panel."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Single"
+msgstr ""
+
+#: src/panel.kdl
+msgid "Space in pixels above the panel."
+msgstr ""
+
+#: src/panel.kdl
+msgid "Space in pixels below the panel."
+msgstr ""
+
+#: src/panel.kdl
+msgid "The bottom panel of the classic mode."
+msgstr ""
+
+#: src/panel.kdl
+msgid "The monitor the panel is on."
+msgstr ""
+
+#: src/panel.kdl
+msgid "The one bottom panel of the single mode."
+msgstr ""
+
+#: src/panel.kdl
+msgid "The top panel of the classic mode."
+msgstr ""
+
+#: src/panel.kdl
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+#: src/shared/config_template.py
+msgid "Top"
+msgstr ""
+
+#: src/plugins/core/css_generator/css_generator.kdl
+msgid "Css generator"
+msgstr ""
+
+#: src/plugins/core/css_generator/css_generator.kdl
+msgid "Font family"
+msgstr ""
+
+#: src/plugins/core/css_generator/css_generator.kdl
+msgid "The primary font stack for the panel"
+msgstr ""
+
+#: src/plugins/core/event_manager.py
+msgid "Passes the events of jff on to the plugins."
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Hide bottom panel"
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Hide panels"
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Hide top panel"
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Panels"
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Sink the bottom panel into the background and release screen space."
+msgstr ""
+
+#: src/plugins/core/hide_panels.kdl
+msgid "Sink the top panel into the background and release screen space."
+msgstr ""
+
+#: src/plugins/core/hide_panels.py
+msgid "Orchestrates panel visibility by sinking layers and removing exclusive zones."
+msgstr ""
+
+#: src/plugins/core/panels/single_panel.py
+msgid "One exclusive bottom panel that hosts every widget when single panel mode is active."
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "Clock"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "Configuration for the Clock plugin display."
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "Format"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "Single date format"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "Single time format"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "The datetime format string (strftime) used to display the time. Example: %A, %B %d, %Y"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "The strftime format of the first line of the clock. Example: %H:%M"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.kdl
+msgid "The strftime format of the line below the time; empty for none. Example: %a, %d %b"
+msgstr ""
+
+#: src/plugins/essential/clock/clock.py
+msgid "Displays current date and time in the top panel."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_capsule.py
+#, python-brace-format
+msgid "{name_for} ({count} windows)"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_capsule.py
+#, python-brace-format
+msgid "{name_for}, {count} windows"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Always on top"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/hdr/_page.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Back"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Capture this window"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Close all windows"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+#, python-brace-format
+msgid "Close all {count} windows"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Close window"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Freeze app"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Fullscreen"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Hide in revealer"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Move to"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Move to container"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Move to next output"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Mute audio"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "New container with"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "New note"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+#, python-brace-format
+msgid "New note for {name}"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "New output"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "New window"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Not always on top"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+#, python-brace-format
+msgid "Notes for {name}"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Pin to dock"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Restore"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Send to output"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Show in dock"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Sticky"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Take out of its container"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "There is no other window to share one with"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Unfreeze app"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Unmute audio"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Unpin from dock"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_menu.py
+msgid "Unstick"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview.py
+#: src/plugins/essential/dock_taskbar/dock_taskbar.py
+msgid "Container"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview.py
+msgid "In a container"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview.py
+#, python-brace-format
+msgid "In a container with {count} windows"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview.py
+#, python-brace-format
+msgid "{rest} more"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview_view.py
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/extra/app_launcher/_install_window.py
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Close"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview_view.py
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Mute"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_preview_view.py
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Unmute"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_ui.py
+#, python-brace-format
+msgid "Hidden apps ({count})"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/_ui.py
+#, python-brace-format
+msgid "{name} (in a container)"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Also show running applications that are not pinned."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Behavior"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Blur to dock"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Button padding"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Clicking the icon of the focused application with several windows focuses the next window."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Cycle on click"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Delay ms"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Dock taskbar"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Fit panel height"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Fps"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Frames per second open thumbnails are redrawn at (0 = still pictures)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Group containers"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Hide on overview drag"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Hide the panel (its layer) while a window is dragged from the overview."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Hover time before the thumbnails open (ms)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "How the windows of an application show on its icon: 'badge' (a number in the corner from two windows on, and a thin bar under the icon while it runs), 'dots' (one dot per window below the icon, which makes the bar taller) or 'auto' ('badge' in single panel mode, 'dots' otherwise)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/essential/window_title/window_title.kdl
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Icon size"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "If True, the panel is set to Layer.TOP and reserves space."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "In single panel mode, size the icons to the height of the panel (``layout.icon_size`` is then not used), so the dock never makes the panel taller. Change the panel's own height to get bigger icons."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Indicator style"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Layer always exclusive"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/experimental/calendar/calendar.kdl
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Layout"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Make only the dock take input in its panel window, so the compositor blurs just the dock (not the whole window). Round its corners with `layer-radius` in the blur block of the jff config."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/experimental/now_playing/now_playing.kdl
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "Max height"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Max indicators"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Max width"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Max windows"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Most dots drawn for one application."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Most windows of one application shown in the thumbnails."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Padding in pixels around each icon, inside its hover highlight."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Position"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Preview"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show a small speaker badge on the icon of an application that is playing sound."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show audio indicator"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show indicators"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show running apps"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show small badges on the icon of an application that has a window that is always on top, sticky (visible on all workspaces) and/or on a transient output."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show state badges"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show the dock on every monitor, not only on the one of the panel (bottom panel only)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show the open windows of an application on its icon (see ``indicator_style``)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show the window thumbnails when hovering an icon."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Show the windows of a jff container together, in a capsule with one icon per window that folds while the container is not in use. Off, they show on the icons of their applications."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Size of the application icons. In single panel mode the height of the panel (Panel > Single > Height) sets it instead, unless Fit panel height is off."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Spacing"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Spacing in pixels between the icons."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Tallest thumbnail, in logical pixels."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Which panel the bar sits on (bottom, top)."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Widest thumbnail, in logical pixels."
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.py
+msgid "Dock"
+msgstr ""
+
+#: src/plugins/essential/dock_taskbar/dock_taskbar.py
+msgid "Dock and taskbar in one: pinned launchers plus running apps, always grouped per application, with window thumbnails on hover."
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "+10 min"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "An app"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/notes.py
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Done"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Done, no need to be reminded"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "End the phone cast"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "End the recording"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Go on recording"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "in less than a minute"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#, python-brace-format
+msgid "In the terminal · {clock}"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#, python-brace-format
+msgid "in {minutes} min"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Microphone in use"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Microphone muted"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Mute the microphone"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/now_playing/_view.py
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Next"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/jfremote/_view.py
+#: src/plugins/experimental/now_playing/_view.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Pause"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Pause the recording"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/jfremote/_view.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Paused"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Phone on screen"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Play"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/experimental/now_playing/_view.py
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Previous"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#, python-brace-format
+msgid "rain at {rain_from}"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Recording"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Remind 10 minutes later"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Stop"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "The screen"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Turn the microphone on"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_model.py
+msgid "Updating the system"
+msgstr ""
+
+#: src/plugins/essential/live_spot/_view.py
+msgid "Hide until it is over"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "How many minutes before its time a reminder of a note shows up."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Ignored microphone apps"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Live spot"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Longest text shown, in characters; a longer one ends in '…'."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Max chars"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Names of apps that may use the microphone without being shown."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Reminder minutes"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show media"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show microphone"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show the weather while nothing else goes on."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show weather"
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show what is playing, with its buttons."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "Show which app uses the microphone, with a button to mute it."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.kdl
+msgid "The one thing that matters now, at the left of the single panel: a recording, a reminder, the microphone, a phone cast, media or an update, and the weather when nothing goes on. Turn it off to have the title of the window there."
+msgstr ""
+
+#: src/plugins/essential/live_spot/live_spot.py
+msgid "The one thing that matters now, at the left of the single panel: a recording, a reminder, the microphone, a phone cast, media or an update, and the weather when nothing goes on."
+msgstr ""
+
+#: src/plugins/essential/on_output_connect.kdl
+msgid "Debounce delay ms"
+msgstr ""
+
+#: src/plugins/essential/on_output_connect.kdl
+msgid "Delay (ms) before moving the panel after an output change."
+msgstr ""
+
+#: src/plugins/essential/on_output_connect.kdl
+msgid "On output connect"
+msgstr ""
+
+#: src/plugins/essential/on_output_connect.py
+msgid "Automatically moves the panel to a valid monitor when the current one is disabled."
+msgstr ""
+
+#: src/plugins/essential/overview/overview.kdl
+msgid "Configuration for the Overview button."
+msgstr ""
+
+#: src/plugins/essential/overview/overview.kdl
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Icon"
+msgstr ""
+
+#: src/plugins/essential/overview/overview.kdl
+msgid "Icon name of the button that toggles the overview."
+msgstr ""
+
+#: src/plugins/essential/overview/overview.py
+msgid "Adds an Overview button to the left of the top panel that toggles the overview."
+msgstr ""
+
+#: src/plugins/essential/overview/overview.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/essential/overview/overview.kdl
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Overview"
+msgstr ""
+
+#: src/plugins/essential/overview_only_panels.kdl
+msgid "Hide every non-exclusive panel unless the overview is open."
+msgstr ""
+
+#: src/plugins/essential/overview_only_panels.kdl
+msgid "Overview only panels"
+msgstr ""
+
+#: src/plugins/essential/overview_only_panels.py
+msgid "Hides every non-exclusive panel window unless the overview is open. The bottom panel of a monitor shows only while the overview is open on that monitor."
+msgstr ""
+
+#: src/plugins/essential/scale_exclusive.py
+msgid "Monitors the jff 'overview' to enable or disable exclusive layer mode on panels."
+msgstr ""
+
+#: src/plugins/essential/show_desktop/show_desktop.py
+msgid "Adds a thin Show Desktop strip at the right end of the single panel. It toggles jff's show-desktop: the first click minimizes every window, the second one restores them."
+msgstr ""
+
+#: src/plugins/essential/show_desktop/show_desktop.py
+msgid "Show desktop"
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.kdl
+msgid "List of absolute paths to folders containing plugins to be synced."
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.kdl
+msgid "Plugin sync"
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.kdl
+msgid "Source folders"
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.py
+msgid "A developer-centric sync engine that allows you to work on plugins in any local directory (like ~/Git) while automatically mirroring changes—including file deletions—to the JFShell environment. Supports multiple source folders with isolated state tracking to ensure no file collisions."
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.py
+msgid "JFShell Sync"
+msgstr ""
+
+#: src/plugins/essential/sync_plugins/sync_plugins.py
+msgid "Plugins mirrored to isolated subfolders. Restart the panel."
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Max name chars"
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Show icon"
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Show the icon of the app before the text."
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Size of the icon in pixels."
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "The icon and title of the focused window, at the left of the panel."
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "What to show: 'title' is the title of the window, 'app' is the name of its app."
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Window title"
+msgstr ""
+
+#: src/plugins/essential/window_title/window_title.py
+msgid "Shows the icon and title of the focused window in the panel, right after the Overview button and before the global menu."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#, python-brace-format
+msgid " · battery {battery}%"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "another device"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Another microphone is in use"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Call"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Call HD"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Device"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Elsewhere"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Here"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "It is connected, but the computer can't send sound to it"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Its microphone did not show up"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Linked"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Mic"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Missing"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Muted"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "None"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Play here"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#, python-brace-format
+msgid "Preparing the sound{charge}"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Quality"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Ready for calls"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Reconnect"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#: src/plugins/experimental/home/_panel_icons.py
+msgid "Sound"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Sound plays here"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#, python-brace-format
+msgid "Sound plays on {playing_on}"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "The sound is muted"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+msgid "Use this one"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_audio.py
+#, python-brace-format
+msgid "{name} has no sound output"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Already connected"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Another operation is in progress"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Bluetooth is blocked (rfkill)"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Bluetooth is not ready"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Could not reach the device"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Operation failed"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Pairing failed. Check the code and try again"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Pairing timed out"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Pairing was cancelled"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluetooth_model.py
+msgid "Pairing was rejected"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_bluez_client.py
+msgid "Timed out"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Add a device"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Best sound, the microphone is off"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Bluetooth settings"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Calls"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/control_center/_helpers.py
+#: src/plugins/experimental/control_center/control_center.py
+#: src/plugins/experimental/network_manager/network_manager.py
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Cancel"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Connect"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+#: src/plugins/experimental/jfremote/_phone.py
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Disconnect"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Does the device show this same code?"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Forget"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Forget device"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Forget this device? You would have to pair it again."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Music"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Nearby"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "No"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Pair"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Put your device in pairing mode. On headphones, usually hold the power button until the light blinks."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Stop searching"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "The microphone is on, the sound quality is lower"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Type the code of the device:"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Type this code on the device, then press Enter:"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/_view.py
+msgid "Yes, pair"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Auto connect"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Bluetooth"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+#: src/plugins/experimental/notes/notes.kdl
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Fallback main icons"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Icon of the panel button."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Icons tried when the main one is not found."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Look for new devices every time the Bluetooth page is opened. It can make Bluetooth sound stutter."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+#: src/plugins/experimental/home/home.kdl
+#: src/plugins/experimental/jfremote/jfremote.kdl
+#: src/plugins/experimental/notes/notes.kdl
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+#: src/plugins/experimental/universal_update/universal_update.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Main icon"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Names or addresses of the devices to connect when the panel starts."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Scan duration"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Scan on open"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.kdl
+msgid "Seconds a search for new devices runs before it stops by itself."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid ""
+"A plugin that provides a dashboard for managing Bluetooth devices.\n"
+"It shows where the sound of the connected device goes and with what quality,\n"
+"switches headsets between music and calls,\n"
+"and allows the user to connect, disconnect, pair new devices, forget old ones\n"
+"and switch the adapter on or off.\n"
+"Shown as a page of the clock popover, with its own icon in the sidebar."
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Bluetooth Audio"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Bluetooth is off"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Could not change the mode"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Could not send the sound there"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Could not turn the sound on"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+#, python-brace-format
+msgid "Default audio set to {name}"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+#: src/plugins/experimental/calendar/weather.py
+msgid "Loading…"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "No Bluetooth adapter found"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "No devices yet. Add one with +"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Pairing"
+msgstr ""
+
+#: src/plugins/experimental/bluetooth/bluetooth.py
+msgid "Your devices"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_agenda.py
+msgid "Holiday"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_agenda.py
+#, python-brace-format
+msgid "Tomorrow {clock}"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_agenda_view.py
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Add a reminder"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_calendar_holidays.py
+#, python-brace-format
+msgid "in {days} days"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_calendar_holidays.py
+#: src/plugins/experimental/universal_update/_changes.py
+msgid "today"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_calendar_holidays.py
+#: src/plugins/experimental/calendar/_calendar_info.py
+msgid "tomorrow"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_calendar_info.py
+#: src/plugins/experimental/universal_update/_changes.py
+msgid "yesterday"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+msgid "%B %Y"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+msgid "1 reminder"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+msgid "Back to today"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+msgid "Next month"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+msgid "Previous month"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_month_view.py
+#, python-brace-format
+msgid "{notes} reminders"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Clear sky"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Cloudy"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Extreme"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Fair"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Fog"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy rain"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy rain showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy sleet"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy sleet showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy snow"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Heavy snow showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "High"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light rain"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light rain showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light sleet"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light sleet showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light snow"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Light snow showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Low"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Moderate"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "No rain expected in the next 6 hours"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Partly cloudy"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+#: src/plugins/experimental/calendar/weather.py
+msgid "Rain"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Rain expected: "
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Rain showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Sleet"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Sleet showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Snow"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Snow showers"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+#: src/plugins/experimental/home/home.py
+msgid "Unknown"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+msgid "Very high"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+#, python-brace-format
+msgid "{weather} and thunder"
+msgstr ""
+
+#: src/plugins/experimental/calendar/_weather_model.py
+#, python-brace-format
+msgid "{words} · +{extra} more"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Bottom margin (in pixels) for the calendar grid content."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Column spacing"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Country"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "End (right) margin (in pixels) for the calendar grid content."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Holidays"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Horizontal spacing (in pixels) between columns in the calendar grid."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Margin from end"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Margin from start"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Margin to bottom"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Margin to top"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Optional state or province code for regional holidays, for example SP for Brazil or CA for the United States."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Remember page"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Row spacing"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Settings controlling the layout, spacing, and margins of the Calendar popover's internal grid."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Sidebar"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Start (left) margin (in pixels) for the calendar grid content."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Subdivision"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Time zones shown as world clocks on the date card of the calendar, at most four, as IANA names such as America/New_York or Asia/Tokyo. An empty list hides the clocks."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Top margin (in pixels) for the calendar grid content."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Two letter country code (BR, US, DE...) whose holidays the calendar header shows. Empty uses the country of the weather location."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Vertical spacing (in pixels) between rows in the calendar grid."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "When true the popover reopens on the page that was open when it closed, otherwise it always opens on the calendar."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "World clocks"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+msgid " · yesterday"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+#, python-brace-format
+msgid " · {days} days ago"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+#: src/plugins/experimental/calendar/calendar.kdl
+msgid "Calendar"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+msgid "Coming up"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+msgid "Nothing coming up"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+msgid "Nothing on this day"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+msgid "This plugin adds a calendar popover to the panel, which is displayed when the user clicks on the clock widget. The popover has a vertical sidebar where other plugins add their own pages."
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+#, python-brace-format
+msgid "Week {week} · Day {day_of_year} of the year"
+msgstr ""
+
+#: src/plugins/experimental/calendar/calendar.py
+#, python-brace-format
+msgid "{n} day left in {year}"
+msgid_plural "{n} days left in {year}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Altitude"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "celsius or fahrenheit"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Clock 24h"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Hours shown"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Latitude in decimal degrees, -90 to 90. Example: -23.5505"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Longitude in decimal degrees, -180 to 180. Example: -46.6333"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Minutes between forecast updates (10 to 360). MET Norway asks clients not to poll more often."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Name shown in the weather header. Filled in by the city search on the weather page."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Number of hourly slots in the forecast strip (4 to 24)."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Optional altitude in metres. Improves the temperature in hilly terrain. Leave empty to let MET Norway use its own terrain model."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Precipitation"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Rain amount unit: mm or in"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Refresh minutes"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Sent to MET Norway, whose terms require a User-Agent that identifies the app and a contact (URL or email). Put your own here if you fork the plugin."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Show times in 24-hour format."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Units"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "User agent"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Wind speed unit: m/s, km/h, mph or kn"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid ""
+"\n"
+"    This plugin adds a weather page to the calendar popover,\n"
+"    fetching weather data asynchronously and updating the\n"
+"    display periodically. The location, units and refresh\n"
+"    interval can be changed from the page itself or in the config.\n"
+"    "
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "24-hour clock"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Altitude (m)"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Altitude must be in metres, from -500 to 9000."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Cloud cover"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Couldn't reach the weather service."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Enter a latitude between -90 and 90 and a longitude between -180 and 180."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Forecast: MET Norway"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Humidity"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Latitude"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Location"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Longitude"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/control_center/_helpers.py
+#: src/plugins/experimental/control_center/_ui.py
+#: src/plugins/extra/desktop/desktop.py
+#: src/panel.kdl
+#: src/plugins/experimental/calendar/weather.kdl
+#: src/shared/config_template.py
+msgid "Name"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "No matching places found."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Not available"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Now"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "optional"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Pick a result to fill in the location."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Pressure"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Rain (24h)"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "Refresh"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Refresh (min)"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/control_center/_ui.py
+#: src/plugins/experimental/control_center/control_center.py
+#: src/plugins/experimental/jfremote/_phone.py
+#: src/plugins/experimental/notes/_notes_quick.py
+msgid "Save"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Search"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Search failed. Check your connection."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Search for a city…"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Searching…"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "Selected {label}."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Shown in the header"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Temperature"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "The weather service returned unreadable data."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Type at least two letters."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Units and updates"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "Updated {clock}"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "UV index"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Weather"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Weather settings"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#: src/plugins/experimental/calendar/weather.kdl
+msgid "Wind"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+msgid "Wind speed"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "{error} Check your connection and location."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "{error} Showing the last forecast."
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "{low} to {temperature}"
+msgstr ""
+
+#: src/plugins/experimental/calendar/weather.py
+#, python-brace-format
+msgid "↑ {temperature}   ↓ {temperature2}   ·   next 24 h"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Change it before pasting"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "Copy"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Copy only (Shift+Enter)"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Copy the words"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "Delete"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Drop what only follows you around"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Edit"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Enter"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Fill the fields of a form"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Hide"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "In the order you marked them"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Indent the JSON"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Join the lines"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Not a password"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Nothing secret"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "One after another"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "One line"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+#: src/plugins/experimental/notes/_notes_alerts.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/experimental/notes/notes.py
+#: src/plugins/extra/app_launcher/_install_window.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "Open"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Paste each one by itself, pictures too"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Pin"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Save as note"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Show"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Show in folder"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Show it like any other text from now on"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "The text found in the picture"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Tidy up"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Unpin"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "With Tab between"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+msgid "Without tracking"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_detail.py
+#, python-brace-format
+msgid "{count} marked"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "%b %d"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "%b %d, %Y"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "Just now"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{days} day ago"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+#: src/plugins/experimental/universal_update/_changes.py
+#, python-brace-format
+msgid "{days} days ago"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{delta} h ago"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_format.py
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{delta} min ago"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+msgid "(empty)"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Code"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+msgid "Color"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Earlier"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+msgid "File"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/experimental/notes/notes.py
+msgid "Image"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+msgid "Link"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Pinned"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/essential/window_title/window_title.kdl
+msgid "Text"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/notes/_notes_dates.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Today"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/experimental/dbus/notification/_groups.py
+#: src/plugins/experimental/notes/_notes_dates.py
+msgid "Yesterday"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#, python-brace-format
+msgid "{name} and {more} more"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_clipboard_rows.py
+#, python-brace-format
+msgid "Forgotten in {left} s"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_cycle.py
+#, python-brace-format
+msgid "(+{n} line)"
+msgid_plural "(+{n} lines)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/clipboard/_secrets.py
+msgid "Access token"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_secrets.py
+msgid "Card number"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_secrets.py
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Password"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_secrets.py
+msgid "Private key"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/_secrets.py
+msgid "Recovery phrase"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "App ids of more terminals, which paste with Ctrl+Shift+V. The usual ones are known."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Client"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+#: src/plugins/experimental/jfremote/jfremote.kdl
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Dialog height"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+#: src/plugins/experimental/jfremote/jfremote.kdl
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Dialog width"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Paste directly"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Paste into the app you were in. Off: only copy, and paste it yourself."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Preview max chars"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Preview text length"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Row thumbnail size"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Terminals"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "The height (in pixels) of the clipboard dialog."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "The maximum number of characters of the clipboard content to display before truncating with '...'. Does not apply to pinned items with custom labels."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "The maximum number of characters shown in the detail preview of a text entry. Longer entries are cut with '...' in the preview only."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "The size (in pixels) of the image thumbnails in the history list."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "The width (in pixels) of the clipboard dialog."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "All"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Clear the history"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/home/_panel_icons.py
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/experimental/clipboard/clipboard_client.kdl
+msgid "Clipboard"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/jfremote/_view.py
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Close (Esc)"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Colors"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Copied. The app was not ready to paste."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#, python-brace-format
+msgid "Copy {how}"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#, python-brace-format
+msgid "Could not open it: {message}"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Files"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Forget them"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#, python-brace-format
+msgid ""
+"Forget {count} entries?\n"
+"Pinned ones stay."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Give it a name"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/experimental/notes/notes.py
+msgid "Images"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#, python-brace-format
+msgid "into {app}"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Links"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Mark several (Ctrl+click)"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Nothing like that"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Only pinned entries are left."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "Paste"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Private is on: nothing is saved"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Private: save nothing"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "Search text, apps, words in pictures"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "The clipboard history: search it by word, app or kind, change an entry and paste it straight into the app you were in."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_client.py
+msgid "What you copy shows up here"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Entries"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "How many of the newest entries are in the list, 2 to 20."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Offer copied pictures too, not only text."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Pictures"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Shortcut"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Shortcut back"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Shows the last entries at the text cursor. Each time after that marks the next one, letting go of Ctrl and Alt pastes it, Esc closes the list. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "The same in the other direction, like Ctrl+Alt+Shift+V. Empty: none."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "A shortcut that shows the last clipboard entries at the text cursor. Press it again for the next one, let go to paste it."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+#: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+msgid "Clipboard cycle"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+#, python-brace-format
+msgid "Copied, but not pasted: {problem}"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "Paste from the clipboard history"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "Paste from the clipboard history, backwards"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "There is nothing in the history to paste."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "This needs the newest jff. Install it, then restart jff."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_cycle.py
+msgid "wl-copy is missing. Install wl-clipboard."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Clipboard server"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "How long a copied password stays in the history, in seconds. It is never written to disk. 0 stores passwords like any other text."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Languages of the words in pictures, as tesseract names them (por+eng). Empty: the system's language and English."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Read the words in copied pictures, to search and copy them. Needs tesseract."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Server/max items"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Server/password seconds"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Server/picture languages"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "Server/read pictures"
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.kdl
+msgid "The maximum number of non-pinned clipboard items to store in the database. When the limit is reached, the oldest non-pinned item is deleted."
+msgstr ""
+
+#: src/plugins/experimental/clipboard/clipboard_server.py
+msgid "Records what is copied: texts, files and pictures, with the app they come from. Passwords stay in memory for a minute."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#: src/plugins/experimental/control_center/_ui.py
+msgid "(No themes found)"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "A configuration section for '{name}'."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "A custom field needs a name."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Add"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Add Custom Field"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Adds a setting that is not listed on this page."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "Could not save the settings: {e}"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "Error applying {replace}: {e}"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "Error wiping configuration: {e}"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Path (optional, like layout.options)"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Remove field"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Reset"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "Reset {pretty} Settings?"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Restart"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Settings saved."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Settings saved. Restart jfshell to apply them."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "This removes the settings of '{category_name}' from config.kdl and the plugin goes back to its defaults. This cannot be undone."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+msgid "Value"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "{display_name} set to {selected_theme}."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_helpers.py
+#, python-brace-format
+msgid "{pretty} settings were reset."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Add Custom Field…"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "appearance theme style look dark light mode icon"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Custom Fields"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+#: src/panel.kdl
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+#: src/plugins/essential/overview_only_panels.kdl
+#: src/plugins/experimental/home/home.kdl
+#: src/plugins/experimental/power/power.kdl
+#: src/shared/config_template.py
+msgid "Enabled"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "General"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Make sure config.kdl exists and is valid."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "No Configuration Found"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Remove this plugin's section from config.kdl. Its defaults are used again."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Reset Settings"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Reset…"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+#: src/plugins/experimental/control_center/_ui.py
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Settings"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Settings that are not listed above."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+msgid "Turn this plugin on or off right away."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+#, python-brace-format
+msgid "{name} is now off."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_logic.py
+#, python-brace-format
+msgid "{name} is now on."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Also changes the applications that follow the system. The Home page has a button for it."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Choose how JFShell and your GTK applications look. Changes apply right away."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Colours of jff"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Command"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Dark mode"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Dark theme"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Draw with the theme of jff's config, as its borders, tabs and notices do. Off: the themes below."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "GTK Theme"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Icon Theme"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "JFShell Control Center"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Light theme"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "No Results"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Plugins"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Search (Ctrl+F)"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Search settings"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+#: src/panel.kdl
+msgid "Style"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "The look of JFShell in dark mode."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "The look of JFShell in light mode."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Try a different search term."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Used by applications for their icons."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "Used by GTK 3 and GTK 4 applications."
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+msgid "You have unsaved changes"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_ui.py
+#, python-brace-format
+msgid "{title} (separated by commas)"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_values.py
+msgid "Appearance"
+msgstr ""
+
+#: src/plugins/experimental/control_center/_values.py
+#: src/shared/app_names.py
+#: src/panel.kdl
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "Panel"
+msgstr ""
+
+#: src/plugins/experimental/control_center/control_center.py
+msgid "Discard"
+msgstr ""
+
+#: src/plugins/experimental/control_center/control_center.py
+msgid "Plugin Control Center for JFShell"
+msgstr ""
+
+#: src/plugins/experimental/control_center/control_center.py
+msgid "Save Changes?"
+msgstr ""
+
+#: src/plugins/experimental/control_center/control_center.py
+msgid "Some settings have changed and are not saved yet."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_groups.py
+msgid "Notification cleared"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_groups.py
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+msgid "Other"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_groups.py
+msgid "Screenshots"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_groups.py
+#, python-brace-format
+msgid "{count} notifications cleared"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Clear"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Clear all"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Clear this one"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#, python-brace-format
+msgid "Clear {title}"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#: src/plugins/experimental/dbus/notification/_icon_state.py
+msgid "Do Not Disturb"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Do Not Disturb is on: no pop-ups"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "No notifications"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Notification"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#: src/plugins/experimental/dbus/notification/notify_client.py
+#: src/plugins/experimental/home/_panel_icons.py
+#: src/plugins/experimental/jfremote/jfremote.kdl
+#: src/plugins/experimental/power/power.kdl
+msgid "Notifications"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Show all"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Show less"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#, python-brace-format
+msgid "Show {hidden} more"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+msgid "Turn Do Not Disturb off"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Undo"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#, python-brace-format
+msgid "{count} messages"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_history_view.py
+#, python-brace-format
+msgid "{when} · the file is gone"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_icon_state.py
+msgid "No new notifications"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_icon_state.py
+#, python-brace-format
+msgid "{n} new notification"
+msgid_plural "{n} new notifications"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/dbus/notification/_icon_state.py
+#, python-brace-format
+msgid "{words} (Do Not Disturb)"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.kdl
+msgid "Distance of the popup from the top, in pixels. The single panel shows it above the clock instead."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.kdl
+msgid "Notify server ui"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.kdl
+msgid "Popup position y"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.kdl
+msgid "Popup width"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.kdl
+msgid "Width of the notification popup, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_notify_server_ui.py
+msgid ""
+"\n"
+"            This module provides the user-facing graphical interface (UI)\n"
+"            for the notification server, responsible for rendering ephemeral\n"
+"            pop-up notifications on the desktop.\n"
+"            "
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Copied"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Folder"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/_popup_view.py
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Screenshot"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "Configuration for the Notification Client plugin, managing the history and UI."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "If True, the server shows messages; False enables Do Not Disturb mode (server-side setting)."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "Max notifications"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "Notify client"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "Server timeout"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "Show messages"
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "The maximum number of recent notifications to display in the popover history."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.kdl
+msgid "The timeout (in seconds) before a new notification disappears (server-side setting)."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_client.py
+msgid "This plugin provides a page in the clock popover for viewing and managing recent desktop notifications, acting as a client to the D-Bus notification server plugin."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_icon.py
+msgid "Systray icon that opens the clock popover on the notifications page. It shows notifications-new-symbolic while there are unseen notifications, notifications-symbolic otherwise and notifications-disabled-symbolic in Do Not Disturb."
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_server.py
+msgid ""
+"\n"
+"            This plugin is a D-Bus service that acts as a notification\n"
+"            daemon, implementing the FreeDesktop.org Notifications\n"
+"            Specification. It receives, stores, and displays desktop\n"
+"            notifications from other applications.\n"
+"            "
+msgstr ""
+
+#: src/plugins/experimental/dbus/notification/notify_watcher.py
+msgid ""
+"\n"
+"            This plugin monitors a local notifications database file and\n"
+"            automatically shows or hides a notification button based on\n"
+"            whether new notifications are available.\n"
+"            "
+msgstr ""
+
+#: src/plugins/experimental/dbus/status_notifier/_tray_menu.py
+msgid "No actions available"
+msgstr ""
+
+#: src/plugins/experimental/dbus/status_notifier/client.py
+msgid ""
+"This plugin acts as a system tray client for jfshell.\n"
+"It uses D-Bus to communicate with applications that implement the\n"
+"StatusNotifierItem specification, allowing it to display their icons,\n"
+"tooltips, and context menus."
+msgstr ""
+
+#: src/plugins/experimental/global_menu/_menu_model.py
+msgid "Application"
+msgstr ""
+
+#: src/plugins/experimental/global_menu/global_menu.kdl
+msgid "Global menu"
+msgstr ""
+
+#: src/plugins/experimental/global_menu/global_menu.kdl
+msgid "How the menu bar is shown: 'auto' collapses it into a single Menu button when it does not fit the panel (always, in single panel mode), 'full' always shows every entry, 'compact' always shows the Menu button."
+msgstr ""
+
+#: src/plugins/experimental/global_menu/global_menu.py
+msgid "Menu"
+msgstr ""
+
+#: src/plugins/experimental/global_menu/global_menu.py
+msgid "Shows the menu bar of the focused window in the panel. Apps export it over com.canonical.dbusmenu and jff tells the panel where each window's menu lives."
+msgstr ""
+
+#: src/plugins/experimental/global_shortcuts.py
+msgid "Registers global actions for user-defined keyboard shortcuts."
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Brighter, stronger colors and easier to see in the dark"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+#: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Desktop"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Dimmer windows and softer highlights, for a dark room"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Games"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Movies"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Not working"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Off"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "On"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+#, python-brace-format
+msgid "On · up to {peak} nits"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_looks.py
+msgid "Windows as on a normal screen, nothing added"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "0 is grey, 1 is normal"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Back to the settings of the jff config file"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Blue light"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Color strength"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Colors the screen can't show"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Contrast"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Contrast, shadows, color"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Copy as lines for the jff config file"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Desktop brightness"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Fine tuning"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+#, python-brace-format
+msgid "Fine tuning · {name}"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Full strength"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Go back to the brightness the monitor says it can reach"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Green light"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+#, python-brace-format
+msgid "HDR is off on {name}. Turn it on to choose a look."
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Higher makes dark parts darker and highlights brighter"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Higher shows more in the dark parts, lower makes them blacker"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Highlights"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Highlights too bright for the screen"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "How bright normal windows look"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "jff gives no reason"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Keeps more detail in them (BT.2390)"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Keeps the rest untouched (knee)"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Looking for monitors…"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Make your own"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Mine"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Punchy"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Red light"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Restore when the panel starts"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Right tone"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Shadows"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Slightly paler, the same tone (compress)"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Smooth"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Stronger, the tone may shift (clip)"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "The brightest parts of HDR videos and games"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+#, python-brace-format
+msgid "The monitor is not showing HDR: {reason}"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Turn HDR off"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Turn HDR on"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Use the monitor's"
+msgstr ""
+
+#: src/plugins/experimental/hdr/_page.py
+msgid "Your own settings"
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Hdr"
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "How often the page re-reads the monitor while it is open, in seconds."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Icon name of the HDR button in the popover's sidebar."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Peak max"
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+#: src/plugins/experimental/home/home.kdl
+msgid "Refresh seconds"
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Settings of the HDR page in the clock popover."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.kdl
+msgid "Upper end of the highlights slider, in nits (100 to 10000)."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.py
+msgid "Adds an HDR page to the clock popover: turn HDR on or off per monitor, pick a ready-made mode or your own, and fine tune brightness, contrast, shadows and color while jff runs."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.py
+#, python-brace-format
+msgid "Copied. Paste it in output \"{name}\" of the jff config file."
+msgstr ""
+
+#: src/plugins/experimental/hdr/hdr.py
+msgid "Nothing differs from the config file."
+msgstr ""
+
+#: src/plugins/experimental/home/_brightness.py
+msgid "brightness failed"
+msgstr ""
+
+#: src/plugins/experimental/home/_brightness.py
+msgid "jff sent a brightness reply without a level"
+msgstr ""
+
+#: src/plugins/experimental/home/_brightness.py
+msgid "jff sent no reply"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/power/_page.py
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Balanced"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Idle"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Not connected"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Nothing playing"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#, python-brace-format
+msgid "Paused · {artist}"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/power/_page.py
+msgid "Performance"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Playing"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#: src/plugins/experimental/home/home.py
+msgid "Power Profile"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Power Saver"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+msgid "Uptime unknown"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#, python-brace-format
+msgid "Uptime – {uptime}"
+msgstr ""
+
+#: src/plugins/experimental/home/_home_info.py
+#, python-brace-format
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/home/_home_info.py
+#, python-brace-format
+msgid "{n} hour"
+msgid_plural "{n} hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/home/_home_info.py
+#, python-brace-format
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Battery"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#: src/plugins/experimental/network_icon/network_icon.py
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Network"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+msgid "Phone remote"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#: src/plugins/experimental/universal_update/universal_update.py
+msgid "Updates"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#, python-brace-format
+msgid "{count} of {count2} shown"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#, python-brace-format
+msgid "{label}: appears when there is something to show"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#, python-brace-format
+msgid "{label}: hidden, click to show it"
+msgstr ""
+
+#: src/plugins/experimental/home/_panel_icons.py
+#, python-brace-format
+msgid "{label}: shown, click to hide it"
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Brightness"
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Card background"
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Icon of the Home button in the clock popover's sidebar."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Long running command that keeps the system awake while Caffeine is on. It is stopped when Caffeine is turned off."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Long running command that tints the screen while Night Light is on. It is stopped when Night Light is turned off."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Night light"
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Path of an image drawn behind the user card. Empty keeps the theme gradient."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Seconds between state checks while the Home page is open."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+msgid "Show the screen brightness (jff brightness IPC): every monitor over DDC/CI, or the backlight of a laptop."
+msgstr ""
+
+#: src/plugins/experimental/home/home.kdl
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Timing"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Airplane Mode"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Airplane mode failed"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "All displays"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Brightness of every display"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+#, python-brace-format
+msgid "Brightness of {monitor}"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+#: src/plugins/experimental/home/home.kdl
+msgid "Caffeine"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Hide the list"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+#: src/plugins/experimental/home/home.kdl
+msgid "Home"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Home page of the clock popover: user card, now playing, power profile, quick toggles (Wi-Fi, Bluetooth, airplane mode, caffeine, night light) and screen brightness (jff brightness IPC)."
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Night Light"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Panel icons"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "rfkill failed"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+#: src/plugins/experimental/power/_page.py
+msgid "Screen brightness"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Set each display on its own"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Switch to dark mode"
+msgstr ""
+
+#: src/plugins/experimental/home/home.py
+msgid "Switch to light mode"
+msgstr ""
+
+#: src/plugins/experimental/ipc_commands.py
+msgid "Registers IPC commands for remote debugging and status inspection."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_client.py
+#, python-brace-format
+msgid "jfremote answered with error {code}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_client.py
+#, python-brace-format
+msgid "jfremote does not answer: {error}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_client.py
+msgid "jfremote's admin page looks different than expected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_client.py
+msgid "jfremote's admin.json has no usable address"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/universal_update/_page.py
+msgid "%-d %B"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "%-d %B %Y"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid ", now blocked"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Access paused"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Access resumed"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Air Mouse"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Blocked addresses cleared"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#: src/plugins/experimental/home/home.kdl
+#: src/plugins/experimental/universal_update/universal_update.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Commands"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Desktop put back"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Gamepad"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Hears a window"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "less than a minute"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Never connected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "New certificate made"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "no screen"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Pairing cancelled"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "Pairing refused to {ip}: {lockout}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Pairing started"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Plays or watches a window"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "Refused {words}: {why}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Screen View"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Seen just now"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "Seen {duration} ago"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Sees the window list"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Shows the phone's screen here"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "Touchpad"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "Turned away {ip}: {lockout}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{a} is now {b}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{count} days"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{count} min"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} looked at your windows"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} may control"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} may not use the menu"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} may only watch"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} may see {screens}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} may use the menu"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} was disconnected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} was paired"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{n} was removed"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{p} is not private any more"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{p} is now private"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+#, python-brace-format
+msgid "{what} ({n} times)"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "a window is being dragged"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Activity"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Address"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "App id or pattern, for example *keepass*"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Blocked addresses"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Certificate fingerprint"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Codes are good for a short time only."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Connection details"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Copy link"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Copy log"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Copy the fingerprint"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Fingerprint copied"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid ""
+"Good for {countdown}. Open the jfconnect app and scan it.\n"
+"This computer is {address}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "jff reports no screens."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Link copied"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Log copied"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Making a code"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "May control"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "No code this time"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Nothing yet."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Now: "
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Off in jfremote's config"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "On, but the adapter is not ready"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Only watch"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Open this link on the phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Pair a phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Pairing code"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "panels are hidden"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Phone remote is off"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Phones never see or hear these."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Pointer size"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Privacy and activity"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Private apps"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Put back"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Put Python scripts in jfremote's scripts folder to run them here and from the phone."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Put the desktop back"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Ready, {active_links} connected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Run"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Run {name}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Scan with the phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Screens"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "screens are zoomed"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Scripts"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Scripts and screens"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Show the code"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Start with the computer"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Take {app} off the list"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "The code ran out"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "The folder with jfremote.py, or the command that starts it."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "The only screen that is on"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Too many wrong tries, blocked for {left} more"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Turn on"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Turning on"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Unblock"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Unblock all"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Use it"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Use your phone as a touchpad, a gamepad or a screen"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Use your phone as a touchpad, a gamepad or a screen. Choose what it may do, then scan the code with the jfconnect app."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Where is jfremote?"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "While a phone moves it, in pixels"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Zoom, panels, pointer and dragging, if a phone left them changed"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "{name} is on"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "A name or pattern, for example TRANSIENT*"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Allow"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Allow by name"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Apps, Steam, commands and monitors"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Click a screen to show it to this phone or to hide it."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#: src/plugins/experimental/jfremote/_view.py
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Connected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Connected for {duration}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Control the computer"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Hide {name}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Hide {name} from this phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "It has to be paired again to come back."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "It sees no screen yet. Click one to show it."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Keep"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Needs control of the computer"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Off: it can only watch"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Open right now"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Paired as {device_id}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Paired on {day}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Paired phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Remove phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Remove {name}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Rename this phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Screens it may see"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Show {name}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Show {name} to this phone"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Stop: {words}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+#, python-brace-format
+msgid "Take {rule} away"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_phone.py
+msgid "Use the menu"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Disconnect all"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Disconnect every phone and let none connect"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Let phones connect again"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "No phone is paired yet"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Resume"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Resume first: no phone can connect while paused"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Running"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Turn off"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
+msgid "Turn the phone remote off"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Background refresh interval in seconds (0 to disable)"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "How to start jfremote: the folder with jfremote.py, the file, or a command. Empty: an installed jfremote, then ~/Git/jfremote."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Jfremote"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "jfremote state directory containing admin.json"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "On connect"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Optional PC LAN IP override put into generated pairing QR codes"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Pair host"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Panel button icon name for JFRemote"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Refresh interval"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Show a desktop notification when a phone connects or disconnects"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Start command"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Start with panel"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "State dir"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "The height (in pixels) of the JFRemote dialog."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "The width (in pixels) of the JFRemote dialog."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.kdl
+msgid "Turn jfremote on when the panel starts."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "Could not turn on: {error}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "jfremote did not take the request to stop"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "jfremote is not running"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "jfremote is running, but its admin page does not answer. admin_port = 0 in its config turns that page off."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "jfremote stopped right away"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "no phone connected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "Nothing to start at {words}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Phone Connected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Phone Disconnected"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Phone removed"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "Started: {words}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "The desktop is back"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Turning off"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Your phone as a remote: starts jfremote, pairs phones, and says what each one may see and do."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "{name} is paired. Choose the screens it may see."
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.kdl
+msgid "Automatically open file manager when a device is mounted"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.kdl
+msgid "Behavior/auto open"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.kdl
+msgid "Monitor devices"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+msgid "Eject"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+msgid "GTK4 Hardware monitor with Mount/Eject controls."
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+msgid "Joypad"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+msgid "Storage"
+msgstr ""
+
+#: src/plugins/experimental/monitor_devices/monitor_devices.py
+#, python-brace-format
+msgid "{value} Connected"
+msgstr ""
+
+#: src/plugins/experimental/network_icon/network_icon.py
+msgid "Systray icon that opens the clock popover on the network (Wi-Fi) page added by the network_manager plugin. The icon and tooltip follow the current connection."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Cable"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Check the cable at both ends, or restart the router."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Checking your connection…"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Connect the cable, or join a Wi-Fi network below."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Disconnected"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Internet"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Internet may be unstable"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "It is plugged in, but its connection is turned off."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Join a Wi-Fi network below."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Move closer to it, or restart it."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "No answer"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Plug it in, or join a Wi-Fi network below."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Restart the router, or disconnect and connect again."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Router"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Site names don't open"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Site names work, but the test address isn't answering."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "The cable is not in use"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "The cable is unplugged"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+#, python-brace-format
+msgid "The cable only runs at {speed}. It may be damaged."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "The router gave no address"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "The Wi-Fi signal is weak here."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "You are not connected"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "You are online"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "You have internet, but the DNS isn't answering."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Your PC is fine. Restart the router or call your provider."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Your router has no internet"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_checks.py
+msgid "Your router isn't answering"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_cli_backend.py
+msgid "Could not connect"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_cli_backend.py
+msgid "Wrong password"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Gateway"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Security"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Wi-Fi disconnected"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/_network_parse.py
+msgid "Wired connection"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Auto connect ssids"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Network manager"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Scan interval"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Server used to test the internet while the Network page is open. jfshell only opens a connection to its port 443 and closes it."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Settings for the Network Manager plugin, which controls and displays network connection status."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Test address"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Time in (Seconds) to scan for Wi-Fi networks."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.kdl
+msgid "Wi-Fi networks to connect to automatically."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "A plugin that monitors and displays system network status (wired and Wi-Fi). Shown as a page of the clock popover, with its own icon in the sidebar."
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Available"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Connecting…"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Could not scan for networks"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Download"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Forget network"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Go offline?"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Network disconnected"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Network Manager"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Network settings"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "No networks found"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Out of range"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgctxt "networks"
+msgid "Saved"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Scan for networks"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Scanning…"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+#, python-brace-format
+msgid "Signal: {signal}%"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Test again"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Testing…"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "The DNS of the system"
+msgstr ""
+
+#: src/plugins/experimental/network_manager/network_manager.py
+msgid "Upload"
+msgstr ""
+
+#: src/plugins/experimental/next_workspace_with_views.py
+msgid ""
+"\n"
+"\n"
+"        A plugin that cycles through jff workspaces with active windows.\n"
+"\n"
+"        Includes state-locking to prevent race conditions during rapid clicking.\n"
+"\n"
+"        "
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_alerts.py
+#: src/plugins/experimental/notes/notes.py
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Notes"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_dates.py
+msgid "every day"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_dates.py
+msgid "every month"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_dates.py
+msgid "every week"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_dates.py
+msgid "Tomorrow"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_editor.py
+msgid "Ctrl+click to open"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "%b %d, %H:%M"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+msgid "1 time left"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "in {delta} days"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "in {delta} h"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "in {delta} min"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "Next {countdown} • every {interval} • {times}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#: src/plugins/experimental/notes/_notes_glance_model.py
+msgid "now"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{days} day"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#: src/plugins/experimental/notes/_notes_glance_model.py
+#, python-brace-format
+msgid "{days} days"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{hours} h {rest} min"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#: src/plugins/experimental/notes/_notes_glance_model.py
+#, python-brace-format
+msgid "{minutes} min"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_format.py
+#, python-brace-format
+msgid "{remaining} times left"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "10 min later"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Add a task"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Add note"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Add task"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Add the task"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "All notes"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid "All notes  {count}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Enter saves a note, friday 15h sets a reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgctxt "agenda"
+msgid "Next"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Next 7 days"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid "Next: {describe}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Nothing planned"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Nothing to do. Write the first one below."
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Open the note"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Picture"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "reminders"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "Reminders count down here"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid "Reminds you {describe}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#: src/plugins/experimental/notes/notes.py
+msgid "Tasks"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+msgid "What’s on your mind?"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid "{more} more"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid ""
+"{n} thing\n"
+"to go"
+msgid_plural ""
+"{n} things\n"
+"to go"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/notes/_notes_glance.py
+#, python-brace-format
+msgid "{words}: {count}. Click to add a reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_glance_model.py
+msgid "1 day"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_quick.py
+msgid "friday 15h sets a reminder, #word a tag"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_quick.py
+msgid "No reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_quick.py
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Shows up with {app_name}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_quick.py
+#, python-brace-format
+msgid "Tie to {app_name}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_quick.py
+msgid "Write it down"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Add an area of the screen"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Add image files"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Add something you copied"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Again "
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Checklist (Ctrl+L)"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Choose a time"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Copy the text"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Created {created}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Daily"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Delete it for good?"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Delete {count} notes for good?"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Deleted {words}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Deleted {words}, kept for {days} days"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Empty the trash"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "friday 15h, tomorrow, in 20 min"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "In 1 hour"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "in 1 hour"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "in 1 week"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "In a week"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "List"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Monthly"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Move to the trash"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "New note (Ctrl+N)"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "No app"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Nothing copied yet"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Nothing left. Start an item with [ ] in a note."
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Once"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Open the app first, then choose it here"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Remind"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "Remind me {describe}?"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Remove the image"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Remove the reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Saved"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Set"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Set a reminder"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Show it when an app opens"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Show this note when it opens"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "The trash is empty"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "This evening"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "This week"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Title"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "To do"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "To do {open_items}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "today 20:00"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "tomorrow 20:00"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Tomorrow 9:00"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "tomorrow 9:00"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Tomorrow evening"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Trash"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Untitled"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/desktop/desktop.py
+msgid "View"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Weekly"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "With {app_name}"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+msgid "Write something down"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "{count} of {count2} done"
+msgstr ""
+
+#: src/plugins/experimental/notes/_notes_window.py
+#, python-brace-format
+msgid "{total} to do"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "A prioritized list of fallback icons to use if the main icon is not found."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "App notes"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "How many days a deleted note stays in the trash."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "How often (in seconds) due note reminders are checked."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Notes with checklists, tags and images, reminders that understand dates, and a bar to write one line down."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Reminder check interval"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Show a note when the app it is tied to opens."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "The default icon name for the notes plugin."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "The height (in pixels) of the notes dialog."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "The notes button opens the overview: what comes next, a list to tick and the last notes as tiles. Off, it opens the list of notes."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "The width (in pixels) of the notes dialog."
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.kdl
+msgid "Trash days"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Add images"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Could not save the image"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+#, python-brace-format
+msgid "Image: {words}"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "In 10 minutes"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Moved to the trash"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Only images can be added"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "Saved as a note"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+#, python-brace-format
+msgid "Saved as a note: {title}"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+msgid "The screenshot did not work"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+#, python-brace-format
+msgid "Your note for {app_name}"
+msgstr ""
+
+#: src/plugins/experimental/notes/notes.py
+#, python-brace-format
+msgid "{theirs} (phone)"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_player_format.py
+msgid "paused"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_player_format.py
+#, python-brace-format
+msgid "paused at {time}"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_player_format.py
+msgid "playing"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_player_format.py
+msgid "stopped"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Also open"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Go to the window"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Play this instead"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Show this player"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+#, python-brace-format
+msgid "Sound goes to {name}"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/_view.py
+msgid "Volume and outputs"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/now_playing.kdl
+msgid "Height in pixels the media page grows to before it scrolls."
+msgstr ""
+
+#: src/plugins/experimental/now_playing/now_playing.kdl
+msgid "Now playing"
+msgstr ""
+
+#: src/plugins/experimental/now_playing/now_playing.py
+msgid "Media page in the clock popover: the player in use with its cover, position and controls, the other open players and the sound output."
+msgstr ""
+
+#: src/plugins/experimental/now_playing/now_playing.py
+msgid "Media Player"
+msgstr ""
+
+#: src/plugins/experimental/overflow_indicator.kdl
+msgid "auto reveal"
+msgstr ""
+
+#: src/plugins/experimental/overflow_indicator.kdl
+msgid "Auto reveal"
+msgstr ""
+
+#: src/plugins/experimental/overflow_indicator.kdl
+msgid "Overflow indicator"
+msgstr ""
+
+#: src/plugins/experimental/overflow_indicator.py
+msgid "Provides a toggle button to reveal or hide an overflow container for other panel widgets."
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+#, python-brace-format
+msgid " of {energy_design} Wh"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "AC power"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Battery details"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Capacity"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Charge cycles"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Charge limit"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Devices"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Health"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "No battery found"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+#: src/plugins/experimental/power/power.py
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/experimental/power/power.kdl
+msgid "Power"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Power draw"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Power profile"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Power saver when unplugged"
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Reading battery..."
+msgstr ""
+
+#: src/plugins/experimental/power/_page.py
+msgid "Saver"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Charging"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+#, python-brace-format
+msgid "Charging · {duration} until {goal}"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+msgctxt "battery"
+msgid "full"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+msgid "Fully charged"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+#: src/plugins/experimental/power/power.kdl
+msgid "On battery"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+#, python-brace-format
+msgid "On battery · {duration} left"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+msgid "Plugged in"
+msgstr ""
+
+#: src/plugins/experimental/power/_power_model.py
+msgid "Plugged in, not charging"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Auto profile"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Battery level that sends a critical notification. 0 disables it."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Battery level that sends a low battery notification. 0 disables it."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Critical percent"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Low percent"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "On ac"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Poll seconds"
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Profile used on battery: power-saver, balanced or performance."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Profile used while plugged in: power-saver, balanced or performance."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Seconds between battery reads."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Settings of the Power page and battery indicator."
+msgstr ""
+
+#: src/plugins/experimental/power/power.kdl
+msgid "Switch the power profile when the charger is plugged or unplugged."
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+msgid "Adds a Power page to the clock popover: battery level, time left, health and draw, power profiles, laptop screen brightness, peripheral batteries and low battery notifications."
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+msgid "Battery critically low"
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+msgid "Battery low"
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+msgid "Could not set profile"
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+#, python-brace-format
+msgid "powerprofilesctl failed: {e}"
+msgstr ""
+
+#: src/plugins/experimental/power/power.py
+#, python-brace-format
+msgid "{percent}% left. Plug in the charger."
+msgstr ""
+
+#: src/plugins/experimental/power_icon/power_icon.kdl
+msgid "Power icon"
+msgstr ""
+
+#: src/plugins/experimental/power_icon/power_icon.kdl
+msgid "Show percentage"
+msgstr ""
+
+#: src/plugins/experimental/power_icon/power_icon.kdl
+msgid "Show the battery percentage next to the icon."
+msgstr ""
+
+#: src/plugins/experimental/power_icon/power_icon.py
+msgid "Laptop battery indicator that opens the clock popover on the Power page added by the power plugin. It stays hidden on machines without a battery."
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+msgid "AMD graphics"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+msgid "Board"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+msgid "Chipset"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+msgid "Disk"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+#: src/plugins/extra/desktop/desktop.py
+msgctxt "folder"
+msgid "Home"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/_readings.py
+msgid "System"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "Background history"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "Height in pixels the system monitor page grows to before it scrolls."
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "Keep measuring the CPU while the page is closed, so its graph is complete when you open it. When off, the graph starts empty each time."
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "The default icon name for the system monitor plugin."
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Graphics"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+#, python-brace-format
+msgid "Last {history_seconds} minutes"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Memory"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Open amdgpu_top"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Open the system monitor"
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+msgid "Page of the clock popover with the CPU load of the last minutes, memory, graphics card, temperatures and disks."
+msgstr ""
+
+#: src/plugins/experimental/system_monitor/system_monitor.py
+#: src/plugins/experimental/system_monitor/system_monitor.kdl
+msgid "System monitor"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_changes.py
+msgid "less than 1 MB"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid ""
+"\n"
+"Couldn't check {words}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid " · restart was needed"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Back to the updates"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Check again"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Check your connection, then try again"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "Checked at {time}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "checked at {time}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Checking for updates"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Couldn't check"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Find a package"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "Last good check at {time}: {was}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "Last updated {day}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "New versions"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "no restart"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "No update of “{words}” in the log"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "No updates found"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "Restart after updating: {words}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "restart needed"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Same version, rebuilt"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Show older updates"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "Show {rest} more"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Small fixes"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "up to date"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Update everything"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "Update history"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+msgid "You are up to date"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "{n} package"
+msgid_plural "{n} packages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "{n} update"
+msgid_plural "{n} updates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/experimental/universal_update/_page.py
+#, python-brace-format
+msgid "{words} for {size}"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Actions"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Apk"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Apt"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Background check interval."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Check interval seconds"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Check timeout seconds"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Combined update command for all detected managers."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Command timeout per backend."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for APK."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for APT."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for DNF."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for Flatpak."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for Pacman."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for XBPS."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Custom command for Zypper."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Dnf"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Flatpak"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Height in pixels after which the package list scrolls."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Icon of the update button in the clock popover's sidebar."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "List max height"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Pacman"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "PID check interval."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Preferred terminals."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "System update command"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Terminal monitor interval seconds"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Terminal preference"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Ui"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Universal update"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Xbps"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.kdl
+msgid "Zypper"
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.py
+msgid "No terminal found. Choose one in the settings."
+msgstr ""
+
+#: src/plugins/experimental/universal_update/universal_update.py
+msgid "Universal Linux update manager with per-backend custom commands, shown as a page of the clock popover. A systray icon appears while updates are available and opens that page."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Anchor edge"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Default"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Left"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Margin from the bottom edge, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Margin from the left edge, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Margin from the right edge, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Margin from the top edge, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Max volume"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Popup size"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Popup timeout"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Right"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Screen edges the volume popup is anchored to. With only TOP, the single panel shows it by the clock instead."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "The duration in seconds the OSD remains visible."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "The maximum volume percentage allowed. Must be > 100."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Volume scroll"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Width"
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.kdl
+msgid "Width of the volume popup, in pixels."
+msgstr ""
+
+#: src/plugins/experimental/volume-scroll/volume_scroll.py
+msgid ""
+"A plugin that allows volume control via the scroll wheel and\n"
+"displays a floating on-screen display (OSD)."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_apps.py
+msgid "opened just now"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_apps.py
+msgid "opened yesterday"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_apps.py
+#, python-brace-format
+msgid "opened {days} days ago"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_apps.py
+#, python-brace-format
+msgid "opened {hours} h ago"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_apps.py
+#, python-brace-format
+msgid "opened {minutes} min ago"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_browser.py
+msgid "Flathub Store"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover.py
+msgctxt "apps"
+msgid "New"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover.py
+msgid "Popular"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover.py
+msgid "Trending"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover.py
+msgctxt "apps"
+msgid "Updated"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Could not reach Flathub."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Flathub website"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Loading from Flathub…"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Nothing new here: you have them all."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "See all"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+msgid "Trending on Flathub"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_discover_view.py
+#: src/plugins/extra/app_launcher/_install_window.py
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Try again"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#, python-brace-format
+msgid ""
+"\n"
+"error: {e}\n"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Could not load this app from Flathub."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Everyone"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "flatpak did not say why."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "For every user, may ask for a password"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "In your home folder, without a password"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Install"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Installed"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#, python-brace-format
+msgid "Installing · {fraction}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Installs"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "It will be able to"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Licence"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#, python-brace-format
+msgid "Not installed: {reason}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Only for me"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#, python-brace-format
+msgid "Picture {index}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Preparing…"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Published by its developer"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Unknown developer"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+msgid "Updated"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_install_window.py
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Version"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Add to the dock"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Move to the start"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Open its .desktop file"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Remove from the dock"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+msgid "Stop hiding"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_menu.py
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Uninstall"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Control other apps and services"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Desktop"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Documents"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Downloads"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Music"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Not your files"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Not your other files"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Pictures"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Play sound and use the microphone"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Print"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Proprietary"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Public"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Read"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Read and change"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Run commands outside its sandbox"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "See the windows of other X11 apps"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Use the camera and every other device"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Use the internet"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Use the keyring with your passwords"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgid "Use your SSH keys"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+msgctxt "folder"
+msgid "Videos"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+#, python-brace-format
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+#, python-brace-format
+msgid "{n} month ago"
+msgid_plural "{n} months ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+#, python-brace-format
+msgid "{n} year ago"
+msgid_plural "{n} years ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/extra/app_launcher/_store_info.py
+#, python-brace-format
+msgid "{verb} all your files"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid ""
+"\n"
+"[CONFIRMED] Application removed.\n"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid ""
+"\n"
+"[CONFIRMED] Application successfully removed from system.\n"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Application Details"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Application not found or partially installed."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+#, python-brace-format
+msgid ""
+"Commit: {commit}\n"
+"Date: {date}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+#, python-brace-format
+msgid "Error: {e}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Failed"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Flatpak Uninstaller"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Installed Size"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "License"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Origin"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Reading local installation data..."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Uninstalled"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Uninstalling..."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_uninstall_window.py
+msgid "Verifying..."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "All apps"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#, python-brace-format
+msgid "All apps · {count}"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Also found"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Apps"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Close the panel?"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Discover"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Exit panel"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "From Flathub"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "jff settings"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Lock the screen"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Log out"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Log out now?"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#, python-brace-format
+msgid "No app here matches “{words}”"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Not installed"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Only Flatpaks"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Panel settings"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Reboot"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Reboot now?"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Recent"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Restart panel"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Right-click an app and choose Pin to keep it here"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Search apps"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Show ignored"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Shut down"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Shut down now?"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Single panel"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Suspend"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/_view.py
+msgid "Two panels"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "App launcher"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Apps in a row."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command of the jff settings button (the jff compositor's control center). The button is hidden when the program is not installed."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command to end the Wayland session (quits jff)."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command to immediately power off the system."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command to immediately stop all JFShell processes."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command to put the system into a low-power sleep state."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Command to restart the system."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Height of the launcher between the search box and the bottom row, in pixels."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Jff settings"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Lock screen"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Logout"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Max apps per row"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Max recent apps db"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Only flatpak"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Only show Flatpak applications in the launcher"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Popover height"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Popover width"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Show the trending apps of Flathub on the home page of the launcher. Off, Flathub is only asked when you search or open Discover."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Show trending"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Shutdown"
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "The default icon name (Gnome/Freedesktop standard) for the launcher button on the panel."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "The full command used to lock the screen."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "The maximum number of recently launched applications to store in the database for sorting/prioritization."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Whether to show applications marked as ignored."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.kdl
+msgid "Width of the launcher, in pixels."
+msgstr ""
+
+#: src/plugins/extra/app_launcher/app_launcher.py
+msgid "The application launcher: pinned and recent apps, every app, a search that picks the best match, Flathub, and the settings, lock and power buttons."
+msgstr ""
+
+#: src/plugins/extra/desktop/_layout.py
+msgid "A name cannot contain a slash."
+msgstr ""
+
+#: src/plugins/extra/desktop/_layout.py
+#, python-brace-format
+msgid "An item named \"{new}\" already exists."
+msgstr ""
+
+#: src/plugins/extra/desktop/_layout.py
+msgid "That name is not allowed."
+msgstr ""
+
+#: src/plugins/extra/desktop/_layout.py
+msgid "The name cannot be empty."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Auto arrange"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Command of 'Open in Terminal'. Empty looks for a known terminal."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Extend under panels"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Folder shown as the desktop. Empty means the user's Desktop folder."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Icon size in pixels (view presets: 32, 48, 64)."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Keep the icons packed in sort order instead of where they were dropped."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Label lines"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Let the desktop cover the space of the panels as well."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Lines of text under an icon before the name is cut."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Margin"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Monitor connector that carries the desktop. Empty means the panel monitor."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show hidden"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show hidden files of the desktop folder."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show home"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show the home folder icon."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show the icons on the desktop."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show the Recycle Bin icon."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Show trash"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Sort order: name, size, type or modified."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Space around the icon grid in pixels."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Terminal"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "A desktop layer below every window: the icons of the Desktop folder, home and trash on a grid, with selection, drag and drop, rename, cut/copy/paste and a context menu. It reserves no screen space. It shows only while the overview is closed and no window covers the workspace."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Auto arrange icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Cannot open the item."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Could not copy the items."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Could not create the item."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+#, python-brace-format
+msgid "Could not move to the trash: {words}"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Could not rename the item."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Cut"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Date modified"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Empty Recycle Bin"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Empty the Recycle Bin?"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Every item in it will be deleted permanently."
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Item type"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Large icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Medium icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "New"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "New folder"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "New Text Document"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Open in Terminal"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Recycle Bin"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Rename"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Show desktop icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Size"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Small icons"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Sort by"
+msgstr ""
+
+#: src/plugins/extra/desktop/desktop.py
+msgid "Text Document"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_app_audio.py
+#, python-brace-format
+msgid "App: {app}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+msgid "Default microphone"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+msgid "Desktop audio (default output)"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+msgid "Everything you hear"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+#, python-brace-format
+msgid "Input: {description}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+msgid "Microphone (default input)"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+msgid "No audio"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_audio.py
+#, python-brace-format
+msgid "Output: {description}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_build.py
+msgid "ffmpeg development files ("
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_build.py
+#, python-brace-format
+msgid "{tool} (not found)"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_saved.py
+msgid ""
+"\n"
+"Click to open the folder."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_saved.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Open folder"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_saved.py
+msgid "Recording saved"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_session.py
+msgid "jff-desktop-encode is too old to record a region and could not be updated, see the panel log"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Choose an area and record"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "High quality"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "No open windows"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#, python-brace-format
+msgid "Quality {crf}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Record all monitors"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Record both monitors"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Record the screen"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#, python-brace-format
+msgid "Record {output}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#, python-brace-format
+msgid "Record {window}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Recording an area"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+#, python-brace-format
+msgid "Recording {window}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "Small file"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_stage.py
+msgid "the screen"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/essential/dock_taskbar/dock_taskbar.kdl
+msgid "All monitors"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Click again to delete it"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Computer sound"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Continue"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Countdown before the recording: click for the next one"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Discard this recording"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Drag over the screen to choose the area"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Esc cancels"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Frame rate: click for the next one"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Last recordings"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Microphone"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "No pointer"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "No wait"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "off"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "on, click to leave it out"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#, python-brace-format
+msgid "Play {name}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Pointer"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Quality: click for the next one"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Recording starts in"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Region"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Screen"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+msgid "Whether the pointer is in the video"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screen_recorder/_windows.py
+msgid "Window"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#, python-brace-format
+msgid "{size_text} free"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/_view.py
+#, python-brace-format
+msgid "{title}: none found"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Audio the popover starts with, set by the last recording: empty for none, desktop (what you hear), mic (the default microphone) or a source name from pactl list sources short. Two of them, with a space between, are mixed."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Codec"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Countdown"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Crf"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Cursor"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Folder for the recordings. Empty: the Videos folder."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Frame rate of the video file."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Linear"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Output dir"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Paint the pointer into the video."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Quality (VAAPI quantizer), lower is better and makes bigger files. The popover offers 30, 23 and 18."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Seconds to count down before a recording starts."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Use linear buffers only, for a GPU that can't import tiled ones."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "VAAPI encoder, for example hevc_vaapi or av1_vaapi. Empty: h264_vaapi, or hevc_vaapi above 4096 pixels."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Building the screen recording encoder"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Building, this takes a little while..."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+#, python-brace-format
+msgid ""
+"Could not update the encoder, using the old one.\n"
+"{error}"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Install slurp to record a region"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Nothing was recorded."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Paused at"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Recording failed"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+#, python-brace-format
+msgid "Recording needs the GPU encoder, jff-desktop-encode. It is built from the source that comes with this plugin, which needs a C compiler, make, pkg-config and the ffmpeg development files. Nothing is installed system-wide: the program goes to {data_home}/bin."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Screen recorder"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "Systray button that records the whole desktop, one monitor, one window or a region selected with slurp to a video file on the GPU. The plugin build step for its jff-desktop-encode helper runs automatically."
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+msgid "The screen recording encoder could not be built"
+msgstr ""
+
+#: src/plugins/extra/screen_recorder/screen_recorder.py
+#, python-brace-format
+msgid "{state} {time_text}. Middle click stops it"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/_levels.py
+msgid "1 hidden app"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/_levels.py
+#, python-brace-format
+msgid "Showing {apps}"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/_levels.py
+#, python-brace-format
+msgid "{count} hidden apps"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Advanced volume"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Blacklist"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Ignored streams"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Keywords to hide input devices."
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Keywords to hide output devices."
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "List of application names currently hidden."
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Maximum character length for device names."
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Name lenght"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.kdl
+msgid "Soundcard"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+#: src/plugins/extra/screen_recorder/screen_recorder.kdl
+msgid "Audio"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Default device"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Hide application"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "No applications playing audio"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "No input device"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "No output device"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+#: src/plugins/extra/desktop/desktop.kdl
+msgid "Output"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Output device"
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Professional audio manager. Adds an Audio page to the clock popover. Enable the wayaudio_icon plugin for a systray icon that opens it."
+msgstr ""
+
+#: src/plugins/extra/wayaudio/wayaudio.py
+msgid "Show application"
+msgstr ""
+
+#: src/plugins/extra/wayaudio_icon/_volume_icon.py
+#, python-brace-format
+msgid "Muted ({percent}%)"
+msgstr ""
+
+#: src/plugins/extra/wayaudio_icon/_volume_icon.py
+msgid "No audio output"
+msgstr ""
+
+#: src/plugins/extra/wayaudio_icon/_volume_icon.py
+#, python-brace-format
+msgid "Volume {percent}%"
+msgstr ""
+
+#: src/plugins/extra/wayaudio_icon/wayaudio_icon.py
+msgid "Systray icon that opens the clock popover on the audio page added by the wayaudio plugin. The icon follows the volume and mute state of the default output."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "A comma-separated list of disabled plugins (e.g., 'tile, weather'). These plugins will be skipped during the loading process."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "A comma-separated list of enabled plugins (e.g., 'taskbar, calendar'). If left empty, all discovered plugins will be loaded, unless disabled."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Absolute path to search for user-defined or custom plugins."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Bottom panel configuration. Often used for the Taskbar plugin."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Configuration for loading and managing JFShell plugins."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Custom path"
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Disabled"
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Global settings for JFShell's panels "
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Layer position"
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Set to **1.0 (enabled)** or **0.0 (disabled)** to show or hide this entire panel layer."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Set to **1.0 (exclusive)** if the panel should permanently reserve screen space, preventing maximized windows from covering it and resizing the available desktop area."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Set to **1.0 (exclusive)** if the panel should permanently reserve screen space."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Settings for the main display output/monitor."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "The **stacking order layer** this panel will be placed on. Panels are always placed on 'TOP' (above windows)."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "The fixed height (in pixels) of the top panel area."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "The fixed height (in pixels) of this horizontal panel."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "The name of your main display output, as recognized by the Wayland compositor (e.g., DP-1, HDMI-A-1). This output determines where JFShell is placed by default."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "The width (in pixels) of this horizontal panel, matched to the primary output width."
+msgstr ""
+
+#: src/shared/config_template.py
+msgid "Top panel configuration. Often used for status indicators and menus."
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+msgid "it is in use"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+msgid "jff does not offer global shortcuts. Add “global-hotkeys #true” to its config."
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+#, python-brace-format
+msgid "jff refused the shortcut: {read_string}"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+msgid "jff took it back"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+msgid "not allowed"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+#, python-brace-format
+msgid "The shortcut could not be set: {e}"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+#, python-brace-format
+msgid "{shortcut} is not available: {why}"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+#, python-brace-format
+msgid "{shortcut} stopped working: {why}"
+msgstr ""
+
+#: src/shared/global_hotkeys.py
+#, python-brace-format
+msgid "“{shortcut}” is not a shortcut. Write it like Ctrl+Alt+V."
+msgstr ""
+
+#: src/shared/level_capsule.py
+msgid "Mute or unmute"
+msgstr ""

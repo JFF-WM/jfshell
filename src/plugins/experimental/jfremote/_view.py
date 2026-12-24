@@ -2,6 +2,10 @@
 
 from gi.repository import GLib, Gtk
 
+
+
+from src.shared.i18n import tr
+
 from . import _model as model
 from ._pages import DesktopPage, OffPage, PairPage, PrivacyPage
 from ._phone import PhonePage
@@ -55,7 +59,7 @@ class RemoteView(Gtk.Stack):
 
     def _close_button(self):
         return button(
-            "", self.actions.close_dialog, icon_name="x", tooltip="Close (Esc)"
+            "", self.actions.close_dialog, icon_name="x", tooltip=tr("Close (Esc)")
         )
 
     def _sidebar(self):
@@ -68,7 +72,7 @@ class RemoteView(Gtk.Stack):
         top = Gtk.Box(spacing=9)
         self.dot = Gtk.Box(valign=Gtk.Align.CENTER)
         self.dot.add_css_class("jfremote-dot")
-        self.running = label("Running", "jfremote-strong")
+        self.running = label(tr("Running"), "jfremote-strong")
         self.running.set_hexpand(True)
         self.pause = Gtk.Button()
         self.pause.add_css_class("jfremote-plain")
@@ -81,19 +85,19 @@ class RemoteView(Gtk.Stack):
         side.append(scrolled(self.phones))
 
         self.disconnect_all = button(
-            "Disconnect all", self.actions.disconnect_all, "jfremote-plain"
+            tr("Disconnect all"), self.actions.disconnect_all, "jfremote-plain"
         )
         self.disconnect_all.set_halign(Gtk.Align.FILL)
         side.append(self.disconnect_all)
         self.pair_button = button(
-            "Pair a phone", self.open_pairing, "jfremote-go", icon_name="scan"
+            tr("Pair a phone"), self.open_pairing, "jfremote-go", icon_name="scan"
         )
         side.append(self.pair_button)
 
         self.links = {}
         for name, words, picture in (
-            ("desktop", "Scripts and screens", "player-play"),
-            ("privacy", "Privacy and activity", "shield-lock"),
+            ("desktop", tr("Scripts and screens"), "player-play"),
+            ("privacy", tr("Privacy and activity"), "shield-lock"),
         ):
             link = Gtk.Button()
             link.add_css_class("jfremote-row")
@@ -107,11 +111,11 @@ class RemoteView(Gtk.Stack):
 
         bottom = Gtk.Box(spacing=8)
         self.power = button(
-            "Turn off",
+            tr("Turn off"),
             self.actions.turn_off,
             "jfremote-plain",
             icon_name="power",
-            tooltip="Turn the phone remote off",
+            tooltip=tr("Turn the phone remote off"),
         )
         self.power.set_hexpand(True)
         self.power.set_halign(Gtk.Align.START)
@@ -194,19 +198,21 @@ class RemoteView(Gtk.Stack):
     def _update_sidebar(self, state):
         for name, on in (("paused", state.paused), ("on", not state.paused)):
             (self.dot.add_css_class if on else self.dot.remove_css_class)(name)
-        self.running.set_text("Paused" if state.paused else "Running")
-        self.pause.set_label("Resume" if state.paused else "Pause")
+        self.running.set_text(tr("Paused") if state.paused else tr("Running"))
+        self.pause.set_label(tr("Resume") if state.paused else tr("Pause"))
         self.pause.set_tooltip_text(
-            "Let phones connect again"
+            tr("Let phones connect again")
             if state.paused
-            else "Disconnect every phone and let none connect"
+            else tr("Disconnect every phone and let none connect")
         )
         (self.pause.add_css_class if state.paused else self.pause.remove_css_class)(
             "jfremote-go"
         )
         self.pair_button.set_sensitive(not state.paused)
         self.pair_button.set_tooltip_text(
-            "Resume first: no phone can connect while paused" if state.paused else None
+            tr("Resume first: no phone can connect while paused")
+            if state.paused
+            else None
         )
 
         live = [d for d in state.devices if state.is_live(d.device_id)]
@@ -225,7 +231,7 @@ class RemoteView(Gtk.Stack):
             for item in rows:
                 self.phones.append(self._phone_row(*item))
             if not rows:
-                self.phones.append(label("No phone is paired yet", "jfremote-dim"))
+                self.phones.append(label(tr("No phone is paired yet"), "jfremote-dim"))
 
     @staticmethod
     def _about(state, phone):
@@ -236,7 +242,7 @@ class RemoteView(Gtk.Stack):
                 f"{model.transport_label(client.transport)}"
             )
         if state.is_live(phone.device_id):
-            return "Connected"
+            return tr("Connected")
         return model.seen_text(phone.last_seen, state.now)
 
     def _phone_row(self, phone_id, name, about, live, selected):

@@ -4,12 +4,15 @@ GTK comes in through the constructor (``gtk``), so the module has no top-level
 GTK imports of its own.
 """
 
+
+from src.shared.i18n import tr
+
 from ._power_model import state_text
 
 PROFILES = (
-    ("power-saver", "Saver"),
-    ("balanced", "Balanced"),
-    ("performance", "Performance"),
+    ("power-saver", tr("Saver")),
+    ("balanced", tr("Balanced")),
+    ("performance", tr("Performance")),
 )
 
 
@@ -55,7 +58,7 @@ class PowerPage:
         for side in ("top", "bottom", "start", "end"):
             getattr(content, f"set_margin_{side}")(10)
 
-        content.append(self._label("Power", "power-title"))
+        content.append(self._label(tr("Power"), "power-title"))
 
         # Battery card
         card = self._box(css="power-card")
@@ -64,7 +67,7 @@ class PowerPage:
         self.icon.set_pixel_size(48)
         texts = self._box(spacing=2)
         self.percent = self._label("", "power-percent", expand=True)
-        self.state = self._label("Reading battery...", "power-state", wrap=True)
+        self.state = self._label(tr("Reading battery..."), "power-state", wrap=True)
         texts.append(self.percent)
         texts.append(self.state)
         top.append(self.icon)
@@ -82,7 +85,7 @@ class PowerPage:
 
         # Power profile
         self.profile_card = self._box(css="power-card")
-        self.profile_card.append(self._label("Power profile", "power-card-title"))
+        self.profile_card.append(self._label(tr("Power profile"), "power-card-title"))
         row = self._box(vertical=False, spacing=0)
         row.add_css_class("linked")
         row.set_homogeneous(True)
@@ -100,9 +103,7 @@ class PowerPage:
             row.append(button)
         self.profile_card.append(row)
         self.auto_row = self._box(vertical=False)
-        self.auto_row.append(
-            self._label("Power saver when unplugged", expand=True)
-        )
+        self.auto_row.append(self._label(tr("Power saver when unplugged"), expand=True))
         self.auto_switch = gtk.Switch()
         self.auto_switch.set_valign(gtk.Align.CENTER)
         self.auto_switch.connect("notify::active", self._on_auto_toggled)
@@ -114,7 +115,7 @@ class PowerPage:
         # Screen brightness, laptop backlight only
         self.brightness_card = self._box(css="power-card")
         self.brightness_card.append(
-            self._label("Screen brightness", "power-card-title")
+            self._label(tr("Screen brightness"), "power-card-title")
         )
         line = self._box(vertical=False, spacing=10)
         self.scale = gtk.Scale.new_with_range(gtk.Orientation.HORIZONTAL, 1, 100, 1)
@@ -131,14 +132,14 @@ class PowerPage:
 
         # Battery details
         self.details_card = self._box(spacing=4, css="power-card")
-        self.details_card.append(self._label("Battery details", "power-card-title"))
+        self.details_card.append(self._label(tr("Battery details"), "power-card-title"))
         self.details = {}
         for key, text in (
-            ("health", "Health"),
-            ("capacity", "Capacity"),
-            ("power", "Power draw"),
-            ("cycles", "Charge cycles"),
-            ("limit", "Charge limit"),
+            ("health", tr("Health")),
+            ("capacity", tr("Capacity")),
+            ("power", tr("Power draw")),
+            ("cycles", tr("Charge cycles")),
+            ("limit", tr("Charge limit")),
         ):
             line = self._box(vertical=False)
             line.append(self._label(text, expand=True))
@@ -175,8 +176,8 @@ class PowerPage:
         self.details_card.set_visible(self.has_battery)
         self.auto_row.set_visible(self.has_battery)
         if summary is None:
-            self.percent.set_text("AC power")
-            self.state.set_text("No battery found")
+            self.percent.set_text(tr("AC power"))
+            self.state.set_text(tr("No battery found"))
             return
         self.percent.set_text(f"{summary.percent}%")
         self.state.set_text(state_text(summary))
@@ -194,7 +195,10 @@ class PowerPage:
         if summary.energy_full is not None:
             capacity = f"{summary.energy_full:.1f} Wh"
             if summary.energy_design is not None:
-                capacity += f" of {summary.energy_design:.1f} Wh"
+                capacity += tr(
+                    " of {energy_design} Wh",
+                    energy_design=f"{summary.energy_design:.1f}",
+                )
         power = None
         if summary.power is not None and summary.power > 0.1:
             power = f"{summary.power:.1f} W"
@@ -226,7 +230,7 @@ class PowerPage:
         card.set_visible(bool(devices))
         if not devices:
             return
-        card.append(self._label("Devices", "power-card-title"))
+        card.append(self._label(tr("Devices"), "power-card-title"))
         for device in devices:
             line = self._box(vertical=False)
             name = self._label(device.name, expand=True)

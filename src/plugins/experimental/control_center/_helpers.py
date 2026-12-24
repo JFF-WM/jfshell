@@ -2,6 +2,10 @@ import os
 from gi.repository import Gtk, Adw  # pyright: ignore
 from typing import Any, Dict
 
+
+
+from src.shared.i18n import tr
+
 from . import _schemas
 from . import _values as values
 
@@ -40,7 +44,7 @@ class ControlCenterHelpers:
         final_key = keys[-1]
         value_hint = target_dict.get(f"{final_key}_hint")
         if value_hint:
-            return (
+            return tr(
                 "\n".join(value_hint)
                 if isinstance(value_hint, (tuple, list))
                 else str(value_hint)
@@ -49,7 +53,7 @@ class ControlCenterHelpers:
         if isinstance(target_section, dict):
             section_hint = target_section.get("_section_hint")
             if section_hint:
-                return (
+                return tr(
                     "\n".join(section_hint)
                     if isinstance(section_hint, (tuple, list))
                     else str(section_hint)
@@ -59,13 +63,13 @@ class ControlCenterHelpers:
                     "_items_hint"
                 )
                 if list_hint:
-                    return (
+                    return tr(
                         "\n".join(list_hint)
                         if isinstance(list_hint, (tuple, list))
                         else str(list_hint)
                     )
             key_name = final_key.replace("_", " ").capitalize()
-            return f"A configuration section for '{key_name}'."
+            return tr("A configuration section for '{name}'.", name=tr(key_name))
         key_name = final_key.replace("_", " ").capitalize()
         context = ".".join(keys[:-1]) if len(keys) > 1 else "Root"
         self.parent.logger.debug(
@@ -137,7 +141,7 @@ class ControlCenterHelpers:
     def confirm(self, heading, body, accept_label, on_accept, destructive=False):
         """Asks before doing something that cannot be taken back, or that loses edits."""
         dialog = self.make_dialog(heading, body)
-        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("cancel", tr("Cancel"))
         dialog.add_response("accept", accept_label)
         dialog.set_response_appearance(
             "accept",
@@ -163,10 +167,12 @@ class ControlCenterHelpers:
     def on_delete_config_clicked(self, button, category_name):
         """Asks to confirm removing a plugin's configuration."""
         self.confirm(
-            f"Reset {values.pretty(category_name)} Settings?",
-            f"This removes the settings of '{category_name}' from config.kdl and "
-            "the plugin goes back to its defaults. This cannot be undone.",
-            "Reset",
+            tr("Reset {pretty} Settings?", pretty=values.pretty(category_name)),
+            tr(
+                "This removes the settings of '{category_name}' from config.kdl and the plugin goes back to its defaults. This cannot be undone.",
+                category_name=category_name,
+            ),
+            tr("Reset"),
             lambda: self._execute_config_wipe(category_name),
             destructive=True,
         )
@@ -184,7 +190,9 @@ class ControlCenterHelpers:
             self.parent.config = self.parent.config_handler.config_data
 
             self.display_notify(
-                f"{values.pretty(category_name)} settings were reset.",
+                tr(
+                    "{pretty} settings were reset.", pretty=values.pretty(category_name)
+                ),
                 "user-trash-full-symbolic",
             )
 
@@ -195,8 +203,12 @@ class ControlCenterHelpers:
             self.parent.config_handler.save_config()
 
         except Exception as e:
-            self.parent.logger.error(f"Failed to execute config wipe for {category_name}: {e}")
-            self.display_notify(f"Error wiping configuration: {e}", "dialog-error")
+            self.parent.logger.error(
+                f"Failed to execute config wipe for {category_name}: {e}"
+            )
+            self.display_notify(
+                tr("Error wiping configuration: {e}", e=e), "dialog-error"
+            )
 
     def display_notify(self, title: str, icon_name: str):
         if not self.parent.toast_overlay:
@@ -209,9 +221,9 @@ class ControlCenterHelpers:
 
     def _on_add_field_clicked(self, row, group, category_name):
         """Asks for a path, a name and a value, and adds that setting to the page."""
-        path_row = Adw.EntryRow(title="Path (optional, like layout.options)")
-        key_row = Adw.EntryRow(title="Name")
-        value_row = Adw.EntryRow(title="Value")
+        path_row = Adw.EntryRow(title=tr("Path (optional, like layout.options)"))
+        key_row = Adw.EntryRow(title=tr("Name"))
+        value_row = Adw.EntryRow(title=tr("Value"))
         fields = Gtk.ListBox()
         fields.add_css_class("boxed-list")
         fields.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -219,11 +231,12 @@ class ControlCenterHelpers:
             fields.append(entry_row)
 
         dialog = self.make_dialog(
-            "Add Custom Field", "Adds a setting that is not listed on this page."
+            tr("Add Custom Field"),
+            tr("Adds a setting that is not listed on this page."),
         )
         dialog.set_extra_child(fields)
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("add", "Add")
+        dialog.add_response("cancel", tr("Cancel"))
+        dialog.add_response("add", tr("Add"))
         dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("add")
         dialog.set_close_response("cancel")
@@ -233,7 +246,7 @@ class ControlCenterHelpers:
                 return
             key = key_row.get_text().strip()
             if not key:
-                self.display_notify("A custom field needs a name.", "dialog-error")
+                self.display_notify(tr("A custom field needs a name."), "dialog-error")
                 return
             self._add_dynamic_field(
                 group,
@@ -254,7 +267,7 @@ class ControlCenterHelpers:
 
         remove_button = Gtk.Button(icon_name="tabler-trash-symbolic", valign=Gtk.Align.CENTER)
         remove_button.add_css_class("flat")
-        remove_button.set_tooltip_text("Remove field")
+        remove_button.set_tooltip_text(tr("Remove field"))
         row.add_suffix(remove_button)
 
         field = (path, key, row)
@@ -272,7 +285,7 @@ class ControlCenterHelpers:
 
     def _on_gsettings_theme_selected(self, combobox, schema: str, key: str):
         selected_theme = self.selected_text(combobox)
-        if not selected_theme or selected_theme == "(No themes found)":
+        if not selected_theme or selected_theme == tr("(No themes found)"):
             return
 
         is_flatpak = os.path.exists("/.flatpak-info")
@@ -284,12 +297,16 @@ class ControlCenterHelpers:
 
             display_name = key.replace("-", " ").capitalize()
             self.display_notify(
-                f"{display_name} set to {selected_theme}.",
+                tr(
+                    "{display_name} set to {selected_theme}.",
+                    display_name=display_name,
+                    selected_theme=selected_theme,
+                ),
                 "preferences-desktop-theme-symbolic",
             )
         except Exception as e:
             self.display_notify(
-                f"Error applying {key.replace('-', ' ')}: {e}",
+                tr("Error applying {replace}: {e}", replace=key.replace("-", " "), e=e),
                 "dialog-error-symbolic",
             )
 
@@ -347,7 +364,9 @@ class ControlCenterHelpers:
             self.parent.config_handler.save_config()
         except Exception as e:
             self.parent.logger.error(f"Failed to save settings: {e}")
-            self.display_notify(f"Could not save the settings: {e}", "dialog-error")
+            self.display_notify(
+                tr("Could not save the settings: {e}", e=e), "dialog-error"
+            )
             return
         self.parent.dirty.difference_update(categories)
         if not self.parent.dirty:
@@ -355,12 +374,12 @@ class ControlCenterHelpers:
         if values.PANEL_KEY in categories:
             self._offer_restart()
         else:
-            self.display_notify("Settings saved.", "configure-symbolic")
+            self.display_notify(tr("Settings saved."), "configure-symbolic")
 
     def _offer_restart(self):
         """The panel is only built at startup, so its settings wait for a restart."""
-        toast = Adw.Toast.new("Settings saved. Restart jfshell to apply them.")
-        toast.set_button_label("Restart")
+        toast = Adw.Toast.new(tr("Settings saved. Restart jfshell to apply them."))
+        toast.set_button_label(tr("Restart"))
         toast.set_timeout(0)
         toast.connect("button-clicked", self._on_restart_clicked)
         self.parent.toast_overlay.add_toast(toast)

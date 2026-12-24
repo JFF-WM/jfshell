@@ -10,16 +10,20 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
+
+
+from src.shared.i18n import tr
+
 from . import _secrets
 
 LINK, COLOR, IMAGE, FILES, CODE, TEXT = "link", "color", "image", "files", "code", "text"
 KIND_NAMES = {
-    LINK: "Link",
-    COLOR: "Color",
-    IMAGE: "Image",
-    FILES: "File",
-    CODE: "Code",
-    TEXT: "Text",
+    LINK: tr("Link"),
+    COLOR: tr("Color"),
+    IMAGE: tr("Image"),
+    FILES: tr("File"),
+    CODE: tr("Code"),
+    TEXT: tr("Text"),
 }
 
 # Parameters that only tell a site where the visitor came from
@@ -243,33 +247,33 @@ def title_of(clip: Clip, limit: int, now: Optional[float] = None) -> str:
         return clip.shown
     if clip.kind == IMAGE:
         name = os.path.basename(clip.image)
-        return "Image" if re.match(r"clip_\d+\.png$", name) else name
+        return tr("Image") if re.match(r"clip_\d+\.png$", name) else name
     if clip.kind == FILES:
         name = os.path.basename(clip.paths[0].rstrip("/")) or "/"
         more = len(clip.paths) - 1
-        return f"{name} and {more} more" if more else name
+        return tr("{name} and {more} more", name=name, more=more) if more else name
     text = clip.shown.strip()
     if clip.kind == LINK:
         text = re.sub(r"^https?://(www\.)?", "", text).rstrip("/")
     for line in text.splitlines():
         if line.strip():
             return line.strip()[: max(1, limit)]
-    return "(empty)"
+    return tr("(empty)")
 
 
 def group_of(clip: Clip, now: Optional[float] = None) -> str:
     """The heading an entry stands under."""
     if clip.pinned:
-        return "Pinned"
+        return tr("Pinned")
     now = time.time() if now is None else now
     then = clip.time or 0
     today = time.strftime("%Y-%m-%d", time.localtime(now))
     if time.strftime("%Y-%m-%d", time.localtime(then)) == today:
-        return "Today"
+        return tr("Today")
     yesterday = time.strftime("%Y-%m-%d", time.localtime(now - 86400))
     if time.strftime("%Y-%m-%d", time.localtime(then)) == yesterday:
-        return "Yesterday"
-    return "Earlier"
+        return tr("Yesterday")
+    return tr("Earlier")
 
 
 def matches(clip: Clip, query: str, app_name: str) -> bool:

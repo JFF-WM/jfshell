@@ -14,6 +14,10 @@ from datetime import datetime
 import requests
 from gi.repository import Gdk, GLib, Gtk, Pango
 
+
+
+from src.shared.i18n import tr
+
 from ._store_info import (
     Progress,
     accesses,
@@ -87,7 +91,7 @@ class FlatpakInstallWindow:
         columns = Gtk.Box()
         columns.append(Gtk.WindowHandle(child=self._build_side(hit_data)))
         columns.append(self._build_page(hit_data))
-        close = Gtk.Button(child=_icon("x", 16), tooltip_text="Close")
+        close = Gtk.Button(child=_icon("x", 16), tooltip_text=tr("Close"))
         close.add_css_class("store-close")
         close.set_halign(Gtk.Align.END)
         close.set_valign(Gtk.Align.START)
@@ -117,20 +121,20 @@ class FlatpakInstallWindow:
         self.developer = _label(hit.get("developer_name") or "", "store-dim")
         self.verified = _icon("rosette-discount-check", 15)
         self.verified.add_css_class("store-verified")
-        self.verified.set_tooltip_text("Published by its developer")
+        self.verified.set_tooltip_text(tr("Published by its developer"))
         self.verified.set_visible(False)
         author = Gtk.Box(spacing=5)
         author.append(self.developer)
         author.append(self.verified)
 
-        self.install_btn = Gtk.Button(label="Install")
+        self.install_btn = Gtk.Button(label=tr("Install"))
         self.install_btn.add_css_class("store-install")
         self.install_btn.connect("clicked", self._on_install_clicked)
-        self.open_btn = Gtk.Button(label="Open")
+        self.open_btn = Gtk.Button(label=tr("Open"))
         self.open_btn.add_css_class("store-install")
         self.open_btn.connect("clicked", self._launch_app)
         self.bar = Gtk.ProgressBar(valign=Gtk.Align.FILL)
-        self.bar_label = Gtk.Label(label="Preparing…")
+        self.bar_label = Gtk.Label(label=tr("Preparing…"))
         bar = Gtk.Overlay(child=self.bar)
         bar.add_css_class("store-progress")
         bar.add_overlay(self.bar_label)
@@ -142,10 +146,10 @@ class FlatpakInstallWindow:
         ):
             self.action.add_named(widget, key)
 
-        self.for_me = Gtk.ToggleButton(label="Only for me", active=True)
-        self.for_all = Gtk.ToggleButton(label="Everyone", group=self.for_me)
-        self.for_me.set_tooltip_text("In your home folder, without a password")
-        self.for_all.set_tooltip_text("For every user, may ask for a password")
+        self.for_me = Gtk.ToggleButton(label=tr("Only for me"), active=True)
+        self.for_all = Gtk.ToggleButton(label=tr("Everyone"), group=self.for_me)
+        self.for_me.set_tooltip_text(tr("In your home folder, without a password"))
+        self.for_all.set_tooltip_text(tr("For every user, may ask for a password"))
         self.scope = Gtk.Box(homogeneous=True)
         self.scope.add_css_class("store-scope")
         self.scope.append(self.for_me)
@@ -172,12 +176,12 @@ class FlatpakInstallWindow:
         release = (data.get("releases") or [{}])[0]
         when = release.get("timestamp") or summary.get("timestamp")
         for title, value in (
-            ("Download", size_words(summary.get("download_size"))),
-            ("Installed", size_words(summary.get("installed_size"))),
-            ("Version", release.get("version")),
-            ("Updated", age_words(when, datetime.now())),
-            ("Installs", count_words(stats.get("installs_total"))),
-            ("Licence", licence_words(data.get("project_license"))),
+            (tr("Download"), size_words(summary.get("download_size"))),
+            (tr("Installed"), size_words(summary.get("installed_size"))),
+            (tr("Version"), release.get("version")),
+            (tr("Updated"), age_words(when, datetime.now())),
+            (tr("Installs"), count_words(stats.get("installs_total"))),
+            (tr("Licence"), licence_words(data.get("project_license"))),
         ):
             if not value:
                 continue
@@ -234,7 +238,7 @@ class FlatpakInstallWindow:
         found = accesses(permissions)
         if not found:
             return
-        self.access.append(_label("It will be able to", "store-heading"))
+        self.access.append(_label(tr("It will be able to"), "store-heading"))
         for item in found:
             row = Gtk.Box(spacing=10)
             if item.sensitive:
@@ -255,7 +259,9 @@ class FlatpakInstallWindow:
         for index, shot in enumerate(shots):
             picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER)
             picture.set_size_request(*THUMB)
-            thumb = Gtk.Button(child=picture, tooltip_text=f"Picture {index + 1}")
+            thumb = Gtk.Button(
+                child=picture, tooltip_text=tr("Picture {index}", index=index + 1)
+            )
             thumb.add_css_class("store-thumb")
             thumb.set_overflow(Gtk.Overflow.HIDDEN)
             thumb.connect("clicked", lambda _b, i=index: self._show_shot(i))
@@ -329,7 +335,7 @@ class FlatpakInstallWindow:
         _clear(self.status)
         spinner = Gtk.Spinner(spinning=True)
         self.status.append(spinner)
-        self.status.append(_label("Loading from Flathub…", "store-dim"))
+        self.status.append(_label(tr("Loading from Flathub…"), "store-dim"))
         self.status.set_visible(True)
 
         def read(part):
@@ -349,14 +355,16 @@ class FlatpakInstallWindow:
     def _loaded(self, found):
         if found is None:
             _clear(self.status)
-            self.status.append(_label("Could not load this app from Flathub.", "store-dim"))
-            again = Gtk.Button(label="Try again")
+            self.status.append(
+                _label(tr("Could not load this app from Flathub."), "store-dim")
+            )
+            again = Gtk.Button(label=tr("Try again"))
             again.connect("clicked", lambda _b: self._load())
             self.status.append(again)
             return
         self.status.set_visible(False)
         data, summary, stats = found
-        self.developer.set_label(data.get("developer_name") or "Unknown developer")
+        self.developer.set_label(data.get("developer_name") or tr("Unknown developer"))
         self.developer.set_tooltip_text(self.developer.get_label())
         self.verified.set_visible(is_verified(data))
         self.summary.set_label(data.get("summary") or self.summary.get_label())
@@ -375,7 +383,7 @@ class FlatpakInstallWindow:
         self.scope.set_visible(False)
         self.progress = Progress()
         self.bar.set_fraction(0)
-        self.bar_label.set_label("Preparing…")
+        self.bar_label.set_label(tr("Preparing…"))
         self.action.set_visible_child_name("progress")
         self.pulse = GLib.timeout_add(PULSE_MS, self._pulse)
         scope = "--user" if self.for_me.get_active() else "--system"
@@ -413,7 +421,7 @@ class FlatpakInstallWindow:
                     GLib.idle_add(self._read_progress, decode(data))
             code = process.wait()
         except OSError as e:
-            GLib.idle_add(self._read_progress, f"\nerror: {e}\n")
+            GLib.idle_add(self._read_progress, tr("\nerror: {e}\n", e=e))
         GLib.idle_add(self._installed, code)
 
     def _read_progress(self, text):
@@ -422,7 +430,9 @@ class FlatpakInstallWindow:
         if fraction is not None and not self.closed:
             self._stop_pulse()
             self.bar.set_fraction(fraction)
-            self.bar_label.set_label(f"Installing · {fraction:.0%}")
+            self.bar_label.set_label(
+                tr("Installing · {fraction}", fraction=f"{fraction:.0%}")
+            )
         return False
 
     def _pulse(self):
@@ -436,17 +446,19 @@ class FlatpakInstallWindow:
 
     def _installed(self, code):
         self._stop_pulse()
-        reason = self.progress.error or "flatpak did not say why."
+        reason = self.progress.error or tr("flatpak did not say why.")
         if self.closed:
             self.app_launcher.notify_send(
                 title=self.name,
-                message="Installed" if code == 0 else f"Not installed: {reason}",
+                message=tr("Installed")
+                if code == 0
+                else tr("Not installed: {reason}", reason=reason),
                 icon="system-software-install-symbolic",
             )
         elif code == 0:
             self.action.set_visible_child_name("open")
         else:
-            self.install_btn.set_label("Try again")
+            self.install_btn.set_label(tr("Try again"))
             self.action.set_visible_child_name("install")
             self.scope.set_visible(True)
             self.message.set_label(reason)

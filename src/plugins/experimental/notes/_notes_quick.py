@@ -3,6 +3,7 @@
 from gi.repository import Gtk  # pyright: ignore
 
 from src.shared.app_names import app_name
+from src.shared.i18n import tr
 
 from . import _notes_dates as dates
 from . import _notes_text as notes_text
@@ -35,12 +36,12 @@ class QuickNote(Gtk.Box):
 
         line = Gtk.Box(spacing=10)
         line.append(tabler("pencil", 19))
-        self.entry = Gtk.Entry(placeholder_text="Write it down", hexpand=True)
+        self.entry = Gtk.Entry(placeholder_text=tr("Write it down"), hexpand=True)
         self.entry.add_css_class("notes-quick-entry")
         self.entry.connect("changed", lambda _: self._read())
         self.entry.connect("activate", lambda _: self._save())
         line.append(self.entry)
-        line.append(make_button("Save", self._save, css="notes-go"))
+        line.append(make_button(tr("Save"), self._save, css="notes-go"))
         self.append(line)
 
         facts = Gtk.Box(spacing=7)
@@ -49,13 +50,13 @@ class QuickNote(Gtk.Box):
         self.reminder.append(tabler("bell", 15))
         self.when = label()
         self.reminder.append(self.when)
-        self.reminder.append(make_button("", self._refuse, "x", "No reminder"))
+        self.reminder.append(make_button("", self._refuse, "x", tr("No reminder")))
         facts.append(self.reminder)
         self.tags = label("", "notes-tags")
         facts.append(self.tags)
         self.app_button = make_button("", self._tie, "app-window", css="notes-filter")
         facts.append(self.app_button)
-        self.hint = label("friday 15h sets a reminder, #word a tag", "notes-dim")
+        self.hint = label(tr("friday 15h sets a reminder, #word a tag"), "notes-dim")
         facts.append(self.hint)
         self.append(facts)
 
@@ -85,8 +86,10 @@ class QuickNote(Gtk.Box):
 
     def _show_app(self):
         set_class(self.app_button, "on", self._tied)
-        words = f"Shows up with {app_name(self._app)}" if self._tied else (
-            f"Tie to {app_name(self._app)}"
+        words = (
+            tr("Shows up with {app_name}", app_name=app_name(self._app))
+            if self._tied
+            else (tr("Tie to {app_name}", app_name=app_name(self._app)))
         )
         child = self.app_button.get_child()
         if isinstance(child, Gtk.Box):

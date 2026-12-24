@@ -10,10 +10,14 @@ import subprocess
 import threading
 from typing import Any, Callable, Dict, List, Sequence
 
+from src.shared.i18n import tr
+
+
+
 SERVICE = "org.freedesktop.Notifications"
 OBJECT = "/org/freedesktop/Notifications"
 DEFAULT_ACTION = "default"
-TITLE = "Recording saved"
+TITLE = tr("Recording saved")
 ICON = "media-record"
 TIMEOUT_MS = 10000
 
@@ -39,7 +43,7 @@ def open_folder(folder: str, spawn: Callable[..., Any] = subprocess.Popen) -> No
 
 def body(files: Sequence[str]) -> str:
     """Where the recording is, and what a click does."""
-    return "\n".join(files) + "\nClick to open the folder."
+    return "\n".join(files) + tr("\nClick to open the folder.")
 
 
 class SavedNotifier:
@@ -93,7 +97,7 @@ class SavedNotifier:
                 ICON,
                 TITLE,
                 body(files),
-                [DEFAULT_ACTION, "Open folder"],
+                [DEFAULT_ACTION, tr("Open folder")],
                 {"url": GLib.Variant("s", folder)},
                 TIMEOUT_MS,
             ),

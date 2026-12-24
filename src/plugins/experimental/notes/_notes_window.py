@@ -6,6 +6,7 @@ import time
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # pyright: ignore
 
 from src.shared.app_names import app_name
+from src.shared.i18n import tr
 
 from . import _notes_dates as dates
 from . import _notes_text as notes_text
@@ -99,13 +100,13 @@ def popup(parent, content):
 def title_of(note):
     """The title, else the first words."""
     title = split_content(note.content)[1]
-    return title or notes_text.preview(note.description) or "Untitled"
+    return title or notes_text.preview(note.description) or tr("Untitled")
 
 
 def reminder_words(note, now=None):
     """When the note reminds, in words."""
     if note.snooze_at and note.snooze_at == note.next_reminder:
-        return "Again " + dates.describe(note.snooze_at, "", now)
+        return tr("Again ") + dates.describe(note.snooze_at, "", now)
     if not note.reminds:
         return ""
     if note.repeat or note.remind_remaining == 1:
@@ -146,20 +147,25 @@ class ReminderPicker(Gtk.Box):
         self._repeat = ""
         self._found = None
 
-        self.entry = Gtk.Entry(placeholder_text="friday 15h, tomorrow, in 20 min")
+        self.entry = Gtk.Entry(placeholder_text=tr("friday 15h, tomorrow, in 20 min"))
         self.entry.connect("changed", self._read)
         self.entry.connect("activate", lambda _: self._set())
         self.append(self.entry)
 
         grid = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
         moment = time.localtime(now)
-        evening = "today 20:00" if moment.tm_hour < 19 else "tomorrow 20:00"
+        evening = tr("today 20:00") if moment.tm_hour < 19 else tr("tomorrow 20:00")
         for place, (words, text) in enumerate(
             (
-                ("In 1 hour", "in 1 hour"),
-                ("This evening" if moment.tm_hour < 19 else "Tomorrow evening", evening),
-                ("Tomorrow 9:00", "tomorrow 9:00"),
-                ("In a week", "in 1 week"),
+                (tr("In 1 hour"), tr("in 1 hour")),
+                (
+                    tr("This evening")
+                    if moment.tm_hour < 19
+                    else tr("Tomorrow evening"),
+                    evening,
+                ),
+                (tr("Tomorrow 9:00"), tr("tomorrow 9:00")),
+                (tr("In a week"), tr("in 1 week")),
             )
         ):
             button = make_button(words, lambda t=text: self.entry.set_text(t))
@@ -170,17 +176,17 @@ class ReminderPicker(Gtk.Box):
         often = Gtk.Box(spacing=5, homogeneous=True)
         self._often = {}
         for repeat, words in (
-            ("", "Once"),
-            (dates.DAILY, "Daily"),
-            (dates.WEEKLY, "Weekly"),
-            (dates.MONTHLY, "Monthly"),
+            ("", tr("Once")),
+            (dates.DAILY, tr("Daily")),
+            (dates.WEEKLY, tr("Weekly")),
+            (dates.MONTHLY, tr("Monthly")),
         ):
             button = make_button(words, lambda r=repeat: self._choose(r))
             self._often[repeat] = button
             often.append(button)
         self.append(often)
 
-        self.set_button = make_button("Set", self._set, "bell", css="notes-go")
+        self.set_button = make_button(tr("Set"), self._set, "bell", css="notes-go")
         self.append(self.set_button)
         self._choose("")
 
@@ -199,7 +205,7 @@ class ReminderPicker(Gtk.Box):
     def _show(self):
         found = self._found
         self.set_button.set_sensitive(found is not None)
-        words = dates.describe(found.at, self._repeat) if found else "Choose a time"
+        words = dates.describe(found.at, self._repeat) if found else tr("Choose a time")
         self.set_button.get_child().get_last_child().set_label(words)
 
     def _set(self):
@@ -255,15 +261,17 @@ class NotesWindow(Gtk.Box):
         side.add_css_class("notes-side")
         side.set_size_request(296, -1)
         top = Gtk.Box(spacing=8)
-        self.search = Gtk.SearchEntry(placeholder_text="Search", hexpand=True)
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Search"), hexpand=True)
         self.search.add_css_class("notes-search")
         self.search.connect("search-changed", lambda _: self._refilter())
         top.append(self.search)
         top.append(
-            make_button("", self.new_note, "plus", "New note (Ctrl+N)", "notes-go")
+            make_button("", self.new_note, "plus", tr("New note (Ctrl+N)"), "notes-go")
         )
         top.append(
-            make_button("", self.actions.open_glance, "layout-dashboard", "Overview")
+            make_button(
+                "", self.actions.open_glance, "layout-dashboard", tr("Overview")
+            )
         )
         side.append(top)
 
@@ -299,7 +307,7 @@ class NotesWindow(Gtk.Box):
         return side
 
     def _close_button(self):
-        return make_button("", self.actions.close_dialog, "x", "Close (Esc)")
+        return make_button("", self.actions.close_dialog, "x", tr("Close (Esc)"))
 
     def _build_note(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -307,7 +315,7 @@ class NotesWindow(Gtk.Box):
 
         header = Gtk.Box(spacing=6)
         words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-        self.title = Gtk.Entry(placeholder_text="Title", hexpand=True)
+        self.title = Gtk.Entry(placeholder_text=tr("Title"), hexpand=True)
         self.title.add_css_class("notes-title")
         self.title.connect("changed", self._on_edited)
         self.title.connect("activate", lambda _: self.editor.grab_focus())
@@ -315,15 +323,15 @@ class NotesWindow(Gtk.Box):
         words.append(self.title)
         words.append(self.about)
         header.append(words)
-        self.pin_button = make_button("", self._toggle_pin, "pin", "Pin")
+        self.pin_button = make_button("", self._toggle_pin, "pin", tr("Pin"))
         self.app_button = make_button(
-            "", self._choose_app, "app-window", "Show it when an app opens"
+            "", self._choose_app, "app-window", tr("Show it when an app opens")
         )
         for button in (
             self.pin_button,
             self.app_button,
-            make_button("", self.copy_note, "copy", "Copy the text"),
-            make_button("", self.trash_note, "trash", "Move to the trash"),
+            make_button("", self.copy_note, "copy", tr("Copy the text")),
+            make_button("", self.trash_note, "trash", tr("Move to the trash")),
             self._close_button(),
         ):
             button.set_valign(Gtk.Align.START)
@@ -353,7 +361,7 @@ class NotesWindow(Gtk.Box):
         self.reminder_label = label()
         self.reminder_chip.append(self.reminder_label)
         self.reminder_chip.append(
-            make_button("", self._remove_reminder, "x", "Remove the reminder")
+            make_button("", self._remove_reminder, "x", tr("Remove the reminder"))
         )
         self.suggestion = make_button("", self._take_suggestion, css="notes-suggestion")
         self.saved = label("", "notes-dim")
@@ -365,19 +373,32 @@ class NotesWindow(Gtk.Box):
 
         tools = Gtk.Box(spacing=6)
         self.remind_button = make_button(
-            "Remind", self._open_reminder, "bell", "Set a reminder"
+            tr("Remind"), self._open_reminder, "bell", tr("Set a reminder")
         )
         for button in (
-            make_button("List", self.editor.toggle_list, "checkbox", "Checklist (Ctrl+L)"),
+            make_button(
+                tr("List"),
+                self.editor.toggle_list,
+                "checkbox",
+                tr("Checklist (Ctrl+L)"),
+            ),
             self.remind_button,
             make_button(
-                "Screenshot", self.actions.capture, "screenshot", "Add an area of the screen"
+                tr("Screenshot"),
+                self.actions.capture,
+                "screenshot",
+                tr("Add an area of the screen"),
             ),
-            make_button("Image", self.actions.choose_images, "photo", "Add image files"),
+            make_button(
+                tr("Image"), self.actions.choose_images, "photo", tr("Add image files")
+            ),
         ):
             tools.append(button)
         self.clip_button = make_button(
-            "Clipboard", self._open_clipboard, "clipboard", "Add something you copied"
+            tr("Clipboard"),
+            self._open_clipboard,
+            "clipboard",
+            tr("Add something you copied"),
         )
         tools.append(self.clip_button)
         page.append(tools)
@@ -403,7 +424,7 @@ class NotesWindow(Gtk.Box):
     def _build_todo(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         page.add_css_class("notes-page")
-        header, _, self.todo_about = self._page_header("To do")
+        header, _, self.todo_about = self._page_header(tr("To do"))
         page.append(header)
         self.todo_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         page.append(
@@ -430,9 +451,11 @@ class NotesWindow(Gtk.Box):
             )
         )
         buttons = Gtk.Box(spacing=8)
-        buttons.append(make_button("Put back", self._restore, "restore", css="notes-go"))
+        buttons.append(
+            make_button(tr("Put back"), self._restore, "restore", css="notes-go")
+        )
         self.empty_trash_button = make_button(
-            "Empty the trash", self._ask_empty, "trash"
+            tr("Empty the trash"), self._ask_empty, "trash"
         )
         buttons.append(self.empty_trash_button)
         page.append(buttons)
@@ -448,10 +471,14 @@ class NotesWindow(Gtk.Box):
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         buttons.append(
             make_button(
-                "Open", lambda: self.actions.open_file(self._viewed), "external-link"
+                tr("Open"),
+                lambda: self.actions.open_file(self._viewed),
+                "external-link",
             )
         )
-        buttons.append(make_button("Back", self.leave_image, "chevron-left", css="notes-go"))
+        buttons.append(
+            make_button(tr("Back"), self.leave_image, "chevron-left", css="notes-go")
+        )
         page.append(buttons)
         return page
 
@@ -466,7 +493,9 @@ class NotesWindow(Gtk.Box):
         box.append(tabler("note", 46))
         self.empty_label = Gtk.Label(justify=Gtk.Justification.CENTER)
         box.append(self.empty_label)
-        self.empty_button = make_button("New note", self.new_note, "plus", css="notes-go")
+        self.empty_button = make_button(
+            tr("New note"), self.new_note, "plus", css="notes-go"
+        )
         self.empty_button.set_halign(Gtk.Align.CENTER)
         box.append(self.empty_button)
         page.set_child(box)
@@ -488,7 +517,7 @@ class NotesWindow(Gtk.Box):
         self.message.add_css_class("notes-message")
         self.message_label = label("", wrap=True)
         self.message.append(self.message_label)
-        self.undo_button = make_button("Undo", self._run_undo, css="notes-undo")
+        self.undo_button = make_button(tr("Undo"), self._run_undo, css="notes-undo")
         self.message.append(self.undo_button)
         return self.message
 
@@ -573,10 +602,18 @@ class NotesWindow(Gtk.Box):
             for item in notes_text.items(note.description)
         )
         pairs = [(split_content(n.content)[1], n.description) for n in self.notes]
-        chips = [(ALL, "All"), (TODO, f"To do {open_items}" if open_items else "To do")]
+        chips = [
+            (ALL, tr("All")),
+            (
+                TODO,
+                tr("To do {open_items}", open_items=open_items)
+                if open_items
+                else tr("To do"),
+            ),
+        ]
         chips += [(f"#{t}", f"#{t}") for t in notes_text.common_tags(pairs, TAGS_SHOWN)]
         if self.trash or self.kind == TRASH:
-            chips.append((TRASH, "Trash"))
+            chips.append((TRASH, tr("Trash")))
         if self.kind not in [kind for kind, _ in chips]:
             self.kind = ALL
         for kind, words in chips:
@@ -607,19 +644,21 @@ class NotesWindow(Gtk.Box):
 
     def _group(self, note, target):
         if self.kind == TRASH:
-            return 0, "Trash"
+            return 0, tr("Trash")
         if target and note.app == target:
-            return 0, f"With {app_name(target)}"
+            return 0, tr("With {app_name}", app_name=app_name(target))
         if note.pinned:
-            return 1, "Pinned"
+            return 1, tr("Pinned")
         days = (
             time.mktime(time.strptime(time.strftime("%Y-%m-%d"), "%Y-%m-%d"))
             - note.updated
         ) / 86400
-        for order, (limit, words) in enumerate(((0, "Today"), (6, "This week"))):
+        for order, (limit, words) in enumerate(
+            ((0, tr("Today")), (6, tr("This week")))
+        ):
             if days <= limit:
                 return 2 + order, words
-        return 4, "Earlier"
+        return 4, tr("Earlier")
 
     def _row(self, note, target):
         row = Gtk.ListBoxRow()
@@ -659,13 +698,19 @@ class NotesWindow(Gtk.Box):
     def _facts(self, note):
         """The second line: the reminder, the list, the first words, the age."""
         if note.trashed:
-            return f"Deleted {format_age(note.trashed).lower()}"
+            return tr("Deleted {words}", words=format_age(note.trashed).lower())
         facts = []
         if note.next_reminder:
             facts.append(reminder_words(note))
         items = notes_text.items(note.description)
         if items:
-            facts.append(f"{sum(i.done for i in items)} of {len(items)} done")
+            facts.append(
+                tr(
+                    "{count} of {count2} done",
+                    count=sum(i.done for i in items),
+                    count2=len(items),
+                )
+            )
         elif not facts and split_content(note.content)[1]:
             facts.append(notes_text.preview(note.description))
         if len([fact for fact in facts if fact]) < 2:
@@ -755,7 +800,7 @@ class NotesWindow(Gtk.Box):
     def _show_empty(self):
         trash = self.kind == TRASH
         self.empty_label.set_label(
-            "The trash is empty" if trash else "Write something down"
+            tr("The trash is empty") if trash else tr("Write something down")
         )
         self.empty_button.set_visible(not trash)
         self.pages.set_visible_child_name("empty")
@@ -826,11 +871,11 @@ class NotesWindow(Gtk.Box):
     def _show_facts(self, note):
         fields = self._fields(note)
         set_class(self.pin_button, "on", fields["pinned"])
-        self.pin_button.set_tooltip_text("Unpin" if fields["pinned"] else "Pin")
+        self.pin_button.set_tooltip_text(tr("Unpin") if fields["pinned"] else tr("Pin"))
         set_class(self.app_button, "on", bool(fields["app"]))
         about = []
         if note is None:
-            about.append("New note")
+            about.append(tr("New note"))
             words = (
                 dates.describe(fields["remind_at"], fields["repeat"])
                 if fields["remind_at"]
@@ -838,10 +883,14 @@ class NotesWindow(Gtk.Box):
             )
         else:
             stamp = split_content(note.content)[0]
-            about.append(f"Created {format_created(stamp)}" if stamp else "")
+            about.append(
+                tr("Created {created}", created=format_created(stamp)) if stamp else ""
+            )
             words = reminder_words(note)
         if fields["app"]:
-            about.append(f"Shows up with {app_name(fields['app'])}")
+            about.append(
+                tr("Shows up with {app_name}", app_name=app_name(fields["app"]))
+            )
         self.about.set_label(" · ".join(part for part in about if part))
         self.reminder_chip.set_visible(bool(words))
         self.reminder_label.set_label(words)
@@ -849,7 +898,10 @@ class NotesWindow(Gtk.Box):
         self.suggestion.set_visible(found is not None)
         if found:
             self.suggestion.set_label(
-                f"Remind me {dates.describe(found.at, found.repeat)}?"
+                tr(
+                    "Remind me {describe}?",
+                    describe=dates.describe(found.at, found.repeat),
+                )
             )
         self.remind_button.set_visible(not words)
 
@@ -898,7 +950,7 @@ class NotesWindow(Gtk.Box):
         if was_draft and self.draft:
             self.draft, self.note_id, self.draft_fields = False, note_id, {}
         if note_id == self.note_id and not self._dirty:
-            self.saved.set_label("Saved")
+            self.saved.set_label(tr("Saved"))
 
     def change(self, **fields):
         """Stores reminder, pin or app of the note on the page."""
@@ -991,7 +1043,7 @@ class NotesWindow(Gtk.Box):
         apps = self.actions.open_apps()
         if current and current not in apps:
             apps.append(current)
-        box.append(label("Show this note when it opens", "notes-dim"))
+        box.append(label(tr("Show this note when it opens"), "notes-dim"))
         for app in apps:
             button = make_button(
                 app_name(app), lambda a=app: choose("" if a == current else a)
@@ -1000,15 +1052,15 @@ class NotesWindow(Gtk.Box):
             button.set_halign(Gtk.Align.FILL)
             box.append(button)
         if not apps:
-            box.append(label("Open the app first, then choose it here"))
+            box.append(label(tr("Open the app first, then choose it here")))
         elif current:
-            box.append(make_button("No app", lambda: choose("")))
+            box.append(make_button(tr("No app"), lambda: choose("")))
         popover = popup(self.app_button, box)
 
     def copy_note(self):
         parts = (self.title.get_text().strip(), self.editor.stored().strip())
         self.actions.copy_text("\n".join(part for part in parts if part))
-        self.say("Copied")
+        self.say(tr("Copied"))
 
     def trash_note(self):
         if self.draft:
@@ -1026,7 +1078,11 @@ class NotesWindow(Gtk.Box):
         self.trashed_title.set_label(title_of(note))
         days = self.actions.trash_days()
         self.trashed_about.set_label(
-            f"Deleted {format_age(note.trashed).lower()}, kept for {days} days"
+            tr(
+                "Deleted {words}, kept for {days} days",
+                words=format_age(note.trashed).lower(),
+                days=days,
+            )
         )
         self.trashed_text.set_label(notes_text.to_shown(note.description))
         self.pages.set_visible_child_name("trashed")
@@ -1040,14 +1096,20 @@ class NotesWindow(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.add_css_class("notes-menu")
         count = len(self.trash)
-        box.append(label(f"Delete {count} notes for good?" if count > 1 else "Delete it for good?"))
+        box.append(
+            label(
+                tr("Delete {count} notes for good?", count=count)
+                if count > 1
+                else tr("Delete it for good?")
+            )
+        )
 
         def empty():
             popover.popdown()
             self.note_id = None
             self.actions.empty_trash()
 
-        box.append(make_button("Delete", empty, "trash"))
+        box.append(make_button(tr("Delete"), empty, "trash"))
         popover = popup(self.empty_trash_button, box)
 
     # Images
@@ -1074,10 +1136,10 @@ class NotesWindow(Gtk.Box):
                 picture.set_size_request(*THUMB)
             thumb = Gtk.Button(child=picture, sensitive=texture is not None)
             thumb.add_css_class("notes-thumb")
-            thumb.set_tooltip_text("View")
+            thumb.set_tooltip_text(tr("View"))
             thumb.connect("clicked", lambda _, p=path: self._view(p))
             remove = make_button(
-                "", lambda n=name: self._remove_image(n), "x", "Remove the image"
+                "", lambda n=name: self._remove_image(n), "x", tr("Remove the image")
             )
             remove.add_css_class("notes-thumb-remove")
             remove.set_halign(Gtk.Align.END)
@@ -1119,7 +1181,7 @@ class NotesWindow(Gtk.Box):
                 button.set_child(line)
                 box.append(button)
             if not clips:
-                box.append(label("Nothing copied yet"))
+                box.append(label(tr("Nothing copied yet")))
             popover = popup(self.clip_button, box)
 
         self.actions.recent_copies(show)
@@ -1155,7 +1217,10 @@ class NotesWindow(Gtk.Box):
                 head.append(label(reminder_words(note), "notes-dim"))
             head.append(
                 make_button(
-                    "", lambda n=note.id: self.open_note(n), "chevron-right", "Open the note"
+                    "",
+                    lambda n=note.id: self.open_note(n),
+                    "chevron-right",
+                    tr("Open the note"),
                 )
             )
             card.append(head)
@@ -1167,7 +1232,9 @@ class NotesWindow(Gtk.Box):
                 card.append(check)
             self.todo_box.append(card)
         self.todo_about.set_label(
-            f"{total} to do" if total else "Nothing left. Start an item with [ ] in a note."
+            tr("{total} to do", total=total)
+            if total
+            else tr("Nothing left. Start an item with [ ] in a note.")
         )
 
     def _on_done(self, check, note_id, item, words):

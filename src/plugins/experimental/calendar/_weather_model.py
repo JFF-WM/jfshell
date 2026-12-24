@@ -12,6 +12,10 @@ from email.utils import parsedate_to_datetime
 from typing import Any, List, Mapping, Optional, Tuple
 from urllib.parse import urlencode
 
+from src.shared.i18n import mark, tr
+
+
+
 FORECAST_ENDPOINT = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
 GEOCODE_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
 
@@ -331,15 +335,15 @@ def format_uv(index: Optional[float]) -> str:
     if index is None:
         return _PLACEHOLDER
     if index < 3:
-        band = "Low"
+        band = tr("Low")
     elif index < 6:
-        band = "Moderate"
+        band = tr("Moderate")
     elif index < 8:
-        band = "High"
+        band = tr("High")
     elif index < 11:
-        band = "Very high"
+        band = tr("Very high")
     else:
-        band = "Extreme"
+        band = tr("Extreme")
     return f"{index:.0f} · {band}"
 
 
@@ -361,15 +365,33 @@ def format_clock(moment: datetime, twenty_four_hour: bool = True) -> str:
 # --------------------------------------------------------------------------- #
 
 _BASE_LABELS = {
-    "clearsky": "Clear sky",
-    "fair": "Fair",
-    "partlycloudy": "Partly cloudy",
-    "cloudy": "Cloudy",
-    "fog": "Fog",
-    "rain": "Rain",
-    "sleet": "Sleet",
-    "snow": "Snow",
+    "clearsky": mark("Clear sky"),
+    "fair": mark("Fair"),
+    "partlycloudy": mark("Partly cloudy"),
+    "cloudy": mark("Cloudy"),
+    "fog": mark("Fog"),
+    "rain": mark("Rain"),
+    "sleet": mark("Sleet"),
+    "snow": mark("Snow"),
 }
+# Some of these with how much of it falls; every language has its own word order
+_FALLING = (
+    mark("Light rain"),
+    mark("Heavy rain"),
+    mark("Rain showers"),
+    mark("Light rain showers"),
+    mark("Heavy rain showers"),
+    mark("Light sleet"),
+    mark("Heavy sleet"),
+    mark("Sleet showers"),
+    mark("Light sleet showers"),
+    mark("Heavy sleet showers"),
+    mark("Light snow"),
+    mark("Heavy snow"),
+    mark("Snow showers"),
+    mark("Light snow showers"),
+    mark("Heavy snow showers"),
+)
 
 
 def split_symbol(code: Optional[str]) -> Tuple[str, str]:
@@ -421,13 +443,12 @@ def symbol_label(code: Optional[str]) -> str:
             break
     core = _BASE_LABELS.get(base)
     if core is None:
-        return "Unknown"
+        return tr("Unknown")
     text = f"{intensity.capitalize()} {core.lower()}" if intensity else core
     if showers:
         text += " showers"
-    if thunder:
-        text += " and thunder"
-    return text
+    text = tr(text)
+    return tr("{weather} and thunder", weather=text) if thunder else text
 
 
 # --------------------------------------------------------------------------- #
@@ -601,11 +622,11 @@ def describe_rain_soon(
 ) -> str:
     """One-line summary of rain expected in the next six hours."""
     if not rain_soon:
-        return "No rain expected in the next 6 hours"
+        return tr("No rain expected in the next 6 hours")
     parts = [
         f"{format_clock(moment, twenty_four_hour)} {format_precipitation(amount, unit)}"
         for moment, amount in rain_soon[:4]
     ]
     extra = len(rain_soon) - len(parts)
-    text = "Rain expected: " + " · ".join(parts)
-    return f"{text} · +{extra} more" if extra > 0 else text
+    text = tr("Rain expected: ") + " · ".join(parts)
+    return tr("{words} · +{extra} more", words=text, extra=extra) if extra > 0 else text

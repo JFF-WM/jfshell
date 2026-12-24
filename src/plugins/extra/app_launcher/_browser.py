@@ -1,11 +1,14 @@
 from gi.repository import Gtk, Adw, WebKit, Gdk
 
+from src.shared.i18n import tr
+
+
 
 class FlathubBrowser(Gtk.ApplicationWindow):
     """Dedicated WebKit window for Flathub with SPA-aware installation detection."""
 
     def __init__(self, plugin, **kwargs):
-        super().__init__(title="Flathub Store", **kwargs)
+        super().__init__(title=tr("Flathub Store"), **kwargs)
         self.plugin = plugin
         self.set_default_size(1100, 800)
 

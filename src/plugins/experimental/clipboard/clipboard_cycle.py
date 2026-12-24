@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(_):
     about = (
         "A shortcut that shows the last clipboard entries at the text cursor. Press it "
@@ -20,7 +25,7 @@ def get_plugin_class():
     from . import _clipboard_helpers as clips
     from ._cycle import as_item, choices
 
-    TITLE = "Clipboard cycle"
+    TITLE = tr("Clipboard cycle")
     # What jff answers when it knows lists but can't show one now
     NOT_NOW = ("nothing can be picked", "no window")
 
@@ -40,10 +45,12 @@ def get_plugin_class():
 
         def on_start(self):
             shortcut = self.setting(["shortcut"])
-            named = [(shortcut, "Paste from the clipboard history", 1)]
+            named = [(shortcut, tr("Paste from the clipboard history"), 1)]
             back = self.setting(["shortcut_back"]).strip()
             if back:
-                named.append((back, "Paste from the clipboard history, backwards", -1))
+                named.append(
+                    (back, tr("Paste from the clipboard history, backwards"), -1)
+                )
             self.hotkeys = GlobalHotkeys("org.jfshell", self._tell)
             added = [
                 self.hotkeys.add(
@@ -71,7 +78,9 @@ def get_plugin_class():
             """True when jff did it."""
             if problem and not problem.startswith(NOT_NOW):
                 self.logger.error(f"{TITLE}: {problem}")
-                self._tell("This needs the newest jff. Install it, then restart jff.")
+                self._tell(
+                    tr("This needs the newest jff. Install it, then restart jff.")
+                )
             return not problem
 
         @property
@@ -115,7 +124,7 @@ def get_plugin_class():
                 entries, min(20, self.setting(["entries"])), self.setting(["pictures"])
             )
             if not found:
-                self.notify_send(TITLE, "There is nothing in the history to paste.")
+                self.notify_send(TITLE, tr("There is nothing in the history to paste."))
                 return
             app = self.window.get("app_id") or ""
             terminal = clips.is_terminal(app, self.client.more_terminals)
@@ -142,7 +151,7 @@ def get_plugin_class():
             if message.get("inserted"):
                 return
             if not copied:
-                self._tell("wl-copy is missing. Install wl-clipboard.")
+                self._tell(tr("wl-copy is missing. Install wl-clipboard."))
                 return
             self._paste(self.window)
 
@@ -159,6 +168,6 @@ def get_plugin_class():
                 clips.paste_key(app, self.client.more_terminals)
             )
             if problem:
-                self._tell(f"Copied, but not pasted: {problem}")
+                self._tell(tr("Copied, but not pasted: {problem}", problem=problem))
 
     return ClipboardCycle

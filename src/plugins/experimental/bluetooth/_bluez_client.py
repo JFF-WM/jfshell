@@ -9,6 +9,10 @@ from typing import Awaitable, Callable, List, Optional, Tuple
 
 from dbus_fast import DBusError, Message, MessageType, Variant
 
+
+
+from src.shared.i18n import tr
+
 from ._bluetooth_model import (
     ADAPTER_IFACE,
     DEVICE_IFACE,
@@ -61,7 +65,7 @@ class BluezClient:
             return False, friendly_error(e.type, e.text)
         except asyncio.TimeoutError:
             self.logger.error(f"Bluetooth: {label} timed out")
-            return False, "Timed out"
+            return False, tr("Timed out")
         except Exception as e:
             self.logger.error(f"Bluetooth: {label} failed: {e}")
             return False, friendly_error("", str(e))

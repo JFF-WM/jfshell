@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from src.shared.i18n import tr
+
+
+
 RECORDING, REMINDER, MICROPHONE, CAST, MEDIA, UPDATE, IDLE = range(7)
 
 # A paused player keeps its place this long.
@@ -53,21 +57,21 @@ def clock(seconds: float) -> str:
 
 
 def recording_item(what: str, seconds: float, paused: bool) -> Item:
-    state = "Paused" if paused else "Recording"
+    state = tr("Paused") if paused else tr("Recording")
     return Item(
         key="recording",
         kind=RECORDING,
         icon="tabler-player-record-symbolic",
         title=f"{state} · {clock(seconds)}",
-        detail=what or "The screen",
+        detail=what or tr("The screen"),
         tone="amber" if paused else "red",
         actions=(
             Action(
                 "pause",
-                "Go on recording" if paused else "Pause the recording",
+                tr("Go on recording") if paused else tr("Pause the recording"),
                 icon=f"tabler-player-{'play' if paused else 'pause'}-symbolic",
             ),
-            Action("stop", "End the recording", words="Stop"),
+            Action("stop", tr("End the recording"), words=tr("Stop")),
         ),
     )
 
@@ -75,8 +79,8 @@ def recording_item(what: str, seconds: float, paused: bool) -> Item:
 def wait_words(seconds: float) -> str:
     minutes = int(seconds // 60)
     if minutes < 1:
-        return "in less than a minute"
-    return f"in {minutes} min"
+        return tr("in less than a minute")
+    return tr("in {minutes} min", minutes=minutes)
 
 
 def reminder_item(note_id: int, title: str, at: int, now: float) -> Item:
@@ -88,8 +92,8 @@ def reminder_item(note_id: int, title: str, at: int, now: float) -> Item:
         detail=f"{wait_words(at - now)} · {datetime.fromtimestamp(at):%H:%M}",
         tone="amber",
         actions=(
-            Action("done", "Done, no need to be reminded", words="Done"),
-            Action("later", "Remind 10 minutes later", words="+10 min"),
+            Action("done", tr("Done, no need to be reminded"), words=tr("Done")),
+            Action("later", tr("Remind 10 minutes later"), words=tr("+10 min")),
         ),
     )
 
@@ -99,14 +103,14 @@ def microphone_item(app: str, seconds: float, muted: bool) -> Item:
         key=f"microphone:{app}",
         kind=MICROPHONE,
         icon=f"tabler-microphone{'-off' if muted else ''}-symbolic",
-        title="Microphone muted" if muted else "Microphone in use",
+        title=tr("Microphone muted") if muted else tr("Microphone in use"),
         detail=f"{app} · {clock(seconds)}",
         tone="grey" if muted else "green",
         actions=(
             Action(
                 "mute",
-                "Turn the microphone on" if muted else "Mute the microphone",
-                words="Unmute" if muted else "Mute",
+                tr("Turn the microphone on") if muted else tr("Mute the microphone"),
+                words=tr("Unmute") if muted else tr("Mute"),
             ),
         ),
     )
@@ -117,10 +121,10 @@ def cast_item(seconds: float) -> Item:
         key="cast",
         kind=CAST,
         icon="tabler-device-mobile-symbolic",
-        title="Phone on screen",
+        title=tr("Phone on screen"),
         detail=clock(seconds),
         tone="blue",
-        actions=(Action("stop", "End the phone cast", words="Stop"),),
+        actions=(Action("stop", tr("End the phone cast"), words=tr("Stop")),),
     )
 
 
@@ -129,8 +133,8 @@ def update_item(seconds: float) -> Item:
         key="update",
         kind=UPDATE,
         icon="tabler-download-symbolic",
-        title="Updating the system",
-        detail=f"In the terminal · {clock(seconds)}",
+        title=tr("Updating the system"),
+        detail=tr("In the terminal · {clock}", clock=clock(seconds)),
         tone="blue",
     )
 
@@ -153,17 +157,18 @@ def media_item(
     actions = [
         Action(
             "play_pause",
-            "Pause" if playing else "Play",
+            tr("Pause") if playing else tr("Play"),
             icon=f"tabler-player-{'pause' if playing else 'play'}-symbolic",
         )
     ]
     if data.get("can_prev"):
         actions.insert(
-            0, Action("previous", "Previous", icon="tabler-player-skip-back-symbolic")
+            0,
+            Action("previous", tr("Previous"), icon="tabler-player-skip-back-symbolic"),
         )
     if data.get("can_next"):
         actions.append(
-            Action("next", "Next", icon="tabler-player-skip-forward-symbolic")
+            Action("next", tr("Next"), icon="tabler-player-skip-forward-symbolic")
         )
     return Item(
         key=f"media:{player}",
@@ -196,13 +201,15 @@ def weather_icon(symbol: str) -> str:
     return "tabler-cloud-symbolic"
 
 
-def sky_words(label: str, rain_from: Optional[datetime], now: datetime) -> str:
+def sky_words(
+    label: str, rain_from: Optional[datetime], now: datetime, symbol: str = ""
+) -> str:
     """``partly cloudy``, or when the rain comes if it does not rain yet."""
     label = label[:1].lower() + label[1:]
-    wet = any(word in label for word in ("rain", "sleet", "snow"))
+    wet = any(word in symbol for word in ("rain", "sleet", "snow"))
     if rain_from is None or wet or (rain_from - now).total_seconds() < 600:
         return label
-    return f"rain at {rain_from:%H:%M}"
+    return tr("rain at {rain_from}", rain_from=f"{rain_from:%H:%M}")
 
 
 def idle_item(temperature: str, sky: str, symbol: str, detail: str) -> Item:
@@ -255,7 +262,7 @@ def listeners(
         source = sources.get(stream["source"])
         if source is None or source["monitor"] or stream["paused"]:
             continue
-        app = stream["app"] or stream["binary"] or "An app"
+        app = stream["app"] or stream["binary"] or tr("An app")
         names = {app.lower(), stream["binary"].lower()}
         if names & skip or app.lower().startswith("jfshell") or stream["pid"] in own:
             continue

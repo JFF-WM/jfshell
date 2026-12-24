@@ -9,6 +9,10 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, Optional, Tuple
 
+
+
+from src.shared.i18n import tr
+
 from ._server import read_admin_info
 
 TIMEOUT = 4.0
@@ -49,7 +53,7 @@ class AdminClient:
             return False, ""
         parsed = urllib.parse.urlsplit(info["url"])
         if parsed.scheme != "http" or not parsed.netloc:
-            return False, "jfremote's admin.json has no usable address"
+            return False, tr("jfremote's admin.json has no usable address")
         self._base = f"{parsed.scheme}://{parsed.netloc}"
         self._cookies.clear()
         self._csrf = None
@@ -58,12 +62,14 @@ class AdminClient:
                 page = reply.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as error:
             text = error.read().decode("utf-8", errors="replace").strip()
-            return False, text or f"jfremote answered with error {error.code}"
+            return False, text or tr(
+                "jfremote answered with error {code}", code=error.code
+            )
         except Exception as error:
-            return False, f"jfremote does not answer: {error}"
+            return False, tr("jfremote does not answer: {error}", error=error)
         found = re.search(r'<meta\s+name="csrf"\s+content="([^"]+)"', page)
         if not found:
-            return False, "jfremote's admin page looks different than expected"
+            return False, tr("jfremote's admin page looks different than expected")
         self._csrf = found.group(1)
         return True, ""
 
@@ -96,10 +102,12 @@ class AdminClient:
             try:
                 return False, str(json.loads(raw)["error"])
             except (ValueError, KeyError, TypeError):
-                return False, raw or f"jfremote answered with error {error.code}"
+                return False, raw or tr(
+                    "jfremote answered with error {code}", code=error.code
+                )
         except Exception as error:
             self._csrf = None
             if retry and method == "GET":
                 # It was turned off, or started again on another port.
                 return self._request(method, path, payload, retry=False)
-            return False, f"jfremote does not answer: {error}"
+            return False, tr("jfremote does not answer: {error}", error=error)

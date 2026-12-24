@@ -8,6 +8,10 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional
 
+
+
+from src.shared.i18n import tr
+
 from ._files import file_in_text, hinted_image, target_of
 
 Notification = Dict[str, Any]
@@ -57,7 +61,7 @@ def app_title(name: str) -> str:
     """Readable name of an app."""
     name = (name or "").strip()
     if name.lower() in _NAMELESS:
-        return "Other"
+        return tr("Other")
     return name[:1].upper() + name[1:] if name.islower() and len(name) > 3 else name
 
 
@@ -67,7 +71,7 @@ def group_by_app(notifications: Iterable[Notification]) -> List[Group]:
     groups: Dict[str, Group] = {}
     for item in notifications:
         if is_screenshot(item):
-            key, title = SCREENSHOTS, "Screenshots"
+            key, title = SCREENSHOTS, tr("Screenshots")
         else:
             title = app_title(item.get("app_name") or "")
             key = "app:" + title.lower()
@@ -102,9 +106,13 @@ def time_text(timestamp: str, today: date) -> str:
     if days <= 0:
         return moment.strftime("%H:%M")
     if days == 1:
-        return moment.strftime("Yesterday %H:%M")
+        return f"{tr('Yesterday')} {moment:%H:%M}"
     return moment.strftime("%d/%m %H:%M")
 
 
 def cleared_text(count: int) -> str:
-    return "Notification cleared" if count == 1 else f"{count} notifications cleared"
+    return (
+        tr("Notification cleared")
+        if count == 1
+        else tr("{count} notifications cleared", count=count)
+    )

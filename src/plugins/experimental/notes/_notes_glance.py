@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from gi.repository import GLib, Gtk, Pango  # pyright: ignore
 
 from src.plugins.experimental.calendar._agenda import reminder_counts
+from src.shared.i18n import tr, trn
 
 from . import _notes_dates as dates
 from . import _notes_glance_model as model
@@ -95,7 +96,9 @@ class GlanceView(Gtk.Box):
         self.all_button = make_button("", actions.open_dialog, css="glance-button")
         header.append(self.all_button)
         header.append(
-            make_button("", actions.close_glance, "x", "Close (Esc)", "glance-button")
+            make_button(
+                "", actions.close_glance, "x", tr("Close (Esc)"), "glance-button"
+            )
         )
         self.append(header)
 
@@ -109,14 +112,14 @@ class GlanceView(Gtk.Box):
         self.append(self.grid)
         self.add_tile = self._build_add()
         # Kept, so that a refresh does not take what is being written
-        self.task_entry = Gtk.Entry(placeholder_text="Add a task", hexpand=True)
+        self.task_entry = Gtk.Entry(placeholder_text=tr("Add a task"), hexpand=True)
         self.task_entry.add_css_class("glance-task")
         self.task_entry.set_width_chars(6)
         self.task_entry.connect("activate", lambda _: self._add_task())
         self.task_row = Gtk.Box(spacing=8)
         self.task_row.append(self.task_entry)
         self.task_row.append(
-            make_button("", self._add_task, "plus", "Add the task", "glance-plus")
+            make_button("", self._add_task, "plus", tr("Add the task"), "glance-plus")
         )
         self.connect("map", lambda _: self._start_clock())
         self.connect("unmap", lambda _: self._stop_clock())
@@ -127,9 +130,13 @@ class GlanceView(Gtk.Box):
         """Draws the tiles again; the line being written stays."""
         self.notes = notes
         moment = datetime.now()
-        self.day.set_label(f"{f'{moment:%A}'.capitalize()}, {moment.day} {moment:%B}")
+        self.day.set_label(
+            f"{f'{moment:%A}'.capitalize()}, " + moment.strftime(tr("%-d %B"))
+        )
         count = len(notes)
-        self.all_button.set_label("All notes" if not count else f"All notes  {count}")
+        self.all_button.set_label(
+            tr("All notes") if not count else tr("All notes  {count}", count=count)
+        )
         self._countdown = None
         writes_task = self.task_entry.is_ancestor(self.grid) and self._writes_task()
         if self.task_row.get_parent() is not None:
@@ -178,22 +185,22 @@ class GlanceView(Gtk.Box):
         button.add_css_class("glance-tile")
         button.add_css_class(css)
         button.set_overflow(Gtk.Overflow.HIDDEN)
-        button.set_tooltip_text("Open the note")
+        button.set_tooltip_text(tr("Open the note"))
         button.connect("clicked", lambda _: self.actions.open_note(note.id))
         return button
 
     def _next(self, note):
         if note is None:
             box = self._box("glance-next")
-            box.append(label("Next", "glance-strong"))
+            box.append(label(tr("Next", ctx="agenda"), "glance-strong"))
             box.append(push())
             row = Gtk.Box(spacing=16)
             words = column(3)
-            words.append(lines("Nothing planned", 1, "glance-big"))
-            words.append(lines("Reminders count down here", 1))
+            words.append(lines(tr("Nothing planned"), 1, "glance-big"))
+            words.append(lines(tr("Reminders count down here"), 1))
             row.append(words)
             add = make_button(
-                "Add a reminder",
+                tr("Add a reminder"),
                 lambda: self.actions.add_reminder(date.today() + timedelta(days=1)),
                 css="glance-ink",
             )
@@ -223,8 +230,8 @@ class GlanceView(Gtk.Box):
         buttons.add_css_class("glance-next-buttons")
         at = note.next_reminder
         for words, run in (
-            ("10 min later", lambda: self.actions.postpone(note.id, at)),
-            ("Done", lambda: self.actions.finish_early(note.id, at)),
+            (tr("10 min later"), lambda: self.actions.postpone(note.id, at)),
+            (tr("Done"), lambda: self.actions.finish_early(note.id, at)),
         ):
             buttons.append(make_button(words, run, css="glance-ink"))
         overlay.add_overlay(buttons)
@@ -238,7 +245,7 @@ class GlanceView(Gtk.Box):
         body.append(push())
         row = Gtk.Box(spacing=8)
         left = len(items) - done
-        words = lines(f"{left} thing{'s' * (left != 1)}\nto go", 2)
+        words = lines(trn("{n} thing\nto go", "{n} things\nto go", left), 2)
         words.set_valign(Gtk.Align.END)
         row.append(words)
         row.append(Ring(done / len(items)))
@@ -248,14 +255,16 @@ class GlanceView(Gtk.Box):
     def _list(self, note):
         box = self._box("glance-plain")
         if note is None:
-            box.append(label("Tasks", "glance-title", "glance-larger"))
-            box.append(lines("Nothing to do. Write the first one below.", 3, "glance-soft"))
+            box.append(label(tr("Tasks"), "glance-title", "glance-larger"))
+            box.append(
+                lines(tr("Nothing to do. Write the first one below."), 3, "glance-soft")
+            )
             box.append(push())
             box.append(self.task_row)
             return box
         name = Gtk.Button(child=lines(title_of(note), 2, "glance-title", "glance-larger"))
         name.add_css_class("glance-open")
-        name.set_tooltip_text("Open the note")
+        name.set_tooltip_text(tr("Open the note"))
         name.connect("clicked", lambda _: self.actions.open_note(note.id))
         box.append(name)
         items, more = model.items_shown(note, ITEMS_SHOWN)
@@ -269,7 +278,9 @@ class GlanceView(Gtk.Box):
             box.append(check)
         if more:
             link = make_button(
-                f"{more} more", lambda: self.actions.open_note(note.id), css="glance-link"
+                tr("{more} more", more=more),
+                lambda: self.actions.open_note(note.id),
+                css="glance-link",
             )
             link.set_halign(Gtk.Align.START)
             box.append(link)
@@ -339,10 +350,12 @@ class GlanceView(Gtk.Box):
         days = [today + timedelta(days=n) for n in range(DAYS_SHOWN)]
         total = sum(counts.get(day, 0) for day in days)
         words = column()
-        words.append(label("Next 7 days", "glance-title"))
+        words.append(label(tr("Next 7 days"), "glance-title"))
         words.append(push())
         words.append(label(str(total), "glance-number"))
-        words.append(label("reminder" if total == 1 else "reminders", "glance-soft"))
+        words.append(
+            label(tr("reminder") if total == 1 else tr("reminders"), "glance-soft")
+        )
         box.append(words)
         bars = Gtk.Box(hexpand=True, homogeneous=True)
         for day in days:
@@ -361,7 +374,11 @@ class GlanceView(Gtk.Box):
             button = Gtk.Button(child=line)
             button.add_css_class("glance-bar-button")
             button.set_tooltip_text(
-                f"{f'{day:%A}'.capitalize()}: {count}. Click to add a reminder"
+                tr(
+                    "{words}: {count}. Click to add a reminder",
+                    words=f"{day:%A}".capitalize(),
+                    count=count,
+                )
             )
             button.connect("clicked", lambda _, d=day: self.actions.add_reminder(d))
             bars.append(button)
@@ -372,7 +389,7 @@ class GlanceView(Gtk.Box):
 
     def _build_add(self):
         box = self._box("glance-add")
-        self.entry = Gtk.Entry(placeholder_text="What’s on your mind?")
+        self.entry = Gtk.Entry(placeholder_text=tr("What’s on your mind?"))
         self.entry.add_css_class("glance-entry")
         self.entry.connect("changed", lambda _: self._read())
         self.entry.connect("activate", lambda _: self._save())
@@ -382,10 +399,10 @@ class GlanceView(Gtk.Box):
         box.append(push())
         row = Gtk.Box(spacing=8)
         for icon, words, css, run in (
-            ("checkbox", "Add task", "glance-ink", self._line_to_task),
-            ("note", "Add note", "glance-ink", self._line_to_note),
-            ("screenshot", "Screenshot", "glance-round", self.actions.new_capture),
-            ("photo", "Picture", "glance-round", self.actions.new_images),
+            ("checkbox", tr("Add task"), "glance-ink", self._line_to_task),
+            ("note", tr("Add note"), "glance-ink", self._line_to_note),
+            ("screenshot", tr("Screenshot"), "glance-round", self.actions.new_capture),
+            ("photo", tr("Picture"), "glance-round", self.actions.new_images),
         ):
             row.append(make_button(words, run, icon, css=css))
         box.append(row)
@@ -397,9 +414,12 @@ class GlanceView(Gtk.Box):
         found = dates.find_date(text)
         self._found = found if found and found.sure else None
         if self._found:
-            hint = f"Reminds you {dates.describe(found.at, found.repeat)}"
+            hint = tr(
+                "Reminds you {describe}",
+                describe=dates.describe(found.at, found.repeat),
+            )
         else:
-            hint = "Enter saves a note, friday 15h sets a reminder"
+            hint = tr("Enter saves a note, friday 15h sets a reminder")
         self.hint.set_label(hint)
 
     def _save(self):
@@ -442,7 +462,7 @@ class GlanceView(Gtk.Box):
         words = model.countdown(at, time.time())
         self._countdown.set_label(words)
         set_class(self._countdown, "glance-count-small", " " in words)
-        self._when.set_label(f"Next: {dates.describe(at)}")
+        self._when.set_label(tr("Next: {describe}", describe=dates.describe(at)))
 
     def _start_clock(self):
         if self._clock is None:

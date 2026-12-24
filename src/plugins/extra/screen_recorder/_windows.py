@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from src.shared.i18n import tr
+
+
 
 @dataclass(frozen=True)
 class WindowCard:
@@ -35,6 +38,6 @@ def window_cards(windows: Optional[List[Dict[str, Any]]]) -> List[WindowCard]:
         app_id = str(window.get("app_id") or "")
         app_id = "" if app_id == "nil" else app_id
         title = str(window.get("title") or "").replace("\n", " ").strip()
-        name = app_name(app_id) or title or "Window"
+        name = app_name(app_id) or title or tr("Window")
         cards.append(WindowCard(str(window["id"]), name, title, window.get("pid")))
     return cards

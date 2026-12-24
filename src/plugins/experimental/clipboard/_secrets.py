@@ -10,8 +10,12 @@ import string
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-PASSWORD, TOKEN = "Password", "Access token"
-KEY, CARD, PHRASE = "Private key", "Card number", "Recovery phrase"
+from src.shared.i18n import tr
+
+
+
+PASSWORD, TOKEN = tr("Password"), tr("Access token")
+KEY, CARD, PHRASE = tr("Private key"), tr("Card number"), tr("Recovery phrase")
 MASK = "•" * 8
 # A longer text is not searched: it is a file, and is looked at whenever the list opens.
 LONGEST = 100_000

@@ -1,3 +1,8 @@
+from src.shared.i18n import tr
+
+
+
+
 def get_plugin_metadata(panel):
     """
     Define the plugin's properties, dependencies, and panel placement.
@@ -276,7 +281,7 @@ def get_plugin_class():
                 for client in after.values():
                     if client.client_id not in before:
                         self.notify_send(
-                            title="Phone Connected",
+                            title=tr("Phone Connected"),
                             message=f"{client.name} "
                             f"({model.transport_label(client.transport)})",
                             icon=self._icon_of(client),
@@ -284,7 +289,7 @@ def get_plugin_class():
                 for client in before.values():
                     if client.client_id not in after:
                         self.notify_send(
-                            title="Phone Disconnected",
+                            title=tr("Phone Disconnected"),
                             message=client.name,
                             icon=self.default_icon,
                         )
@@ -319,7 +324,7 @@ def get_plugin_class():
                 name, about = "active", f"{first.name}, {model.mode_label(first.mode)}"
             else:
                 name = "active" if state.sessions else "online"
-                about = "no phone connected"
+                about = tr("no phone connected")
             for other in STATES:
                 if other != name:
                     self.button.remove_css_class(f"jfremote-{other}")
@@ -406,7 +411,7 @@ def get_plugin_class():
             def finish(ok, reply):
                 self._changes -= 1
                 if not ok:
-                    self._say(str(reply) or "jfremote is not running", failed=True)
+                    self._say(str(reply) or tr("jfremote is not running"), failed=True)
                     self.redraw(forget=True)
                 elif done:
                     self._say(done)
@@ -449,7 +454,7 @@ def get_plugin_class():
             self._change_phone(phone_id, "kick")
 
         def remove_phone(self, phone_id):
-            self._change_phone(phone_id, "revoke", done="Phone removed")
+            self._change_phone(phone_id, "revoke", done=tr("Phone removed"))
 
         def stop_stream(self, session_id):
             self._change(f"/api/sessions/{quote(session_id, safe='')}/kick")
@@ -461,7 +466,7 @@ def get_plugin_class():
             self._change("/api/pause", {"paused": not self.state.paused})
 
         def restore_desktop(self):
-            self._change("/api/restore", done="The desktop is back")
+            self._change("/api/restore", done=tr("The desktop is back"))
 
         def set_cursor_size(self, size):
             self._change("/api/settings/cursor-size", {"size": size})
@@ -471,7 +476,8 @@ def get_plugin_class():
 
         def run_script(self, filename, words):
             self._change(
-                f"/api/scripts/{quote(filename, safe='')}/run", done=f"Started: {words}"
+                f"/api/scripts/{quote(filename, safe='')}/run",
+                done=tr("Started: {words}", words=words),
             )
 
         def set_private(self, pattern, private):
@@ -506,7 +512,7 @@ def get_plugin_class():
                     self.cancel_pairing(always=True)
                 return
             if not ok:
-                pair.fail(str(reply) or "jfremote is not running")
+                pair.fail(str(reply) or tr("jfremote is not running"))
                 return
             pair.show_code(reply)
             self._stop_timer("_pair_source")
@@ -538,7 +544,12 @@ def get_plugin_class():
             known = {d.device_id for d in self.state.devices}
             self.state.devices += [p for p in phones if p.device_id not in known]
             self.view.show_phone(phones[0].device_id)
-            self._say(f"{phones[0].name} is paired. Choose the screens it may see.")
+            self._say(
+                tr(
+                    "{name} is paired. Choose the screens it may see.",
+                    name=phones[0].name,
+                )
+            )
             self.refresh()
 
         def cancel_pairing(self, always=False):
@@ -561,7 +572,7 @@ def get_plugin_class():
 
         def set_command(self, text):
             if self._command(text) is None:
-                self.state.error = f"Nothing to start at {text}"
+                self.state.error = tr("Nothing to start at {words}", words=text)
             else:
                 self.set_plugin_setting(["start_command"], text)
                 self.state.found, self.state.error = True, ""
@@ -586,9 +597,9 @@ def get_plugin_class():
 
         def turn_off(self):
             if not self.server.stop():
-                self._say("jfremote did not take the request to stop", failed=True)
+                self._say(tr("jfremote did not take the request to stop"), failed=True)
                 return
-            self._say("Turning off")
+            self._say(tr("Turning off"))
             self.glib.timeout_add(700, lambda: (self.refresh(), False)[1])
 
         def _still_off(self):
@@ -596,21 +607,26 @@ def get_plugin_class():
             if self._starting_left:
                 self._starting_left -= 1
                 if self.server.ended():
-                    self.state.error = (
-                        self.server.last_words() or "jfremote stopped right away"
+                    self.state.error = self.server.last_words() or tr(
+                        "jfremote stopped right away"
                     )
                 elif self._starting_left:
                     self.state.error = ""
                     return
                 else:
                     self.state.error = self.state.error or (
-                        "jfremote is running, but its admin page does not answer. "
-                        "admin_port = 0 in its config turns that page off."
+                        tr(
+                            "jfremote is running, but its admin page does not answer. "
+                            "admin_port = 0 in its config turns that page off."
+                        )
                     )
                 self._starting_left, self.state.starting = 0, False
                 self._restart_poll()
                 if not self._visible():
-                    self._say(f"Could not turn on: {self.state.error}", failed=True)
+                    self._say(
+                        tr("Could not turn on: {error}", error=self.state.error),
+                        failed=True,
+                    )
             elif not self._start_tried and self.setting(["start_with_panel"]):
                 self.turn_on()
             self._start_tried = True

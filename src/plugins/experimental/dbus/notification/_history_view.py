@@ -7,6 +7,10 @@ from typing import Any, Callable, List, Optional
 
 from gi.repository import Gtk, Pango  # pyright: ignore
 
+
+
+from src.shared.i18n import tr
+
 from ._groups import (
     Group,
     Notification,
@@ -88,7 +92,7 @@ class HistoryPage(Gtk.Box):
         self._open_groups: set = set()
 
         header = _box(spacing=6)
-        title = _label("Notifications", "notify-title")
+        title = _label(tr("Notifications"), "notify-title")
         title.set_hexpand(True)
         self.quiet_button = self._button(
             "tabler-bell-off-symbolic", "notify-icon-button", "", on_quiet
@@ -96,14 +100,14 @@ class HistoryPage(Gtk.Box):
         self.clear_button = self._button(
             "tabler-trash-symbolic",
             "notify-icon-button",
-            "Clear all",
+            tr("Clear all"),
             lambda: self._on_clear(None),
         )
         for widget in (title, self.quiet_button, self.clear_button):
             header.append(widget)
         self.append(header)
 
-        self.quiet_note = _label("Do Not Disturb is on: no pop-ups", "notify-quiet")
+        self.quiet_note = _label(tr("Do Not Disturb is on: no pop-ups"), "notify-quiet")
         self.append(self.quiet_note)
 
         self.groups = _box(vertical=True, spacing=8)
@@ -117,7 +121,7 @@ class HistoryPage(Gtk.Box):
         empty.set_valign(Gtk.Align.CENTER)
         empty.add_css_class("notify-empty")
         empty.append(Gtk.Image(icon_name="tabler-bell-symbolic", pixel_size=40))
-        empty.append(Gtk.Label(label="No notifications"))
+        empty.append(Gtk.Label(label=tr("No notifications")))
         self.content = Gtk.Stack(vexpand=True)
         self.content.set_vhomogeneous(False)
         self.content.add_named(scroller, "list")
@@ -129,7 +133,7 @@ class HistoryPage(Gtk.Box):
         self.undo_bar = _box(spacing=10)
         self.undo_bar.add_css_class("notify-undo")
         self.undo_bar.append(self.undo_label)
-        undo = Gtk.Button(label="Undo")
+        undo = Gtk.Button(label=tr("Undo"))
         undo.add_css_class("notify-pill")
         undo.connect("clicked", lambda *_: on_undo())
         add_cursor(undo)
@@ -171,7 +175,7 @@ class HistoryPage(Gtk.Box):
             else self.quiet_button.remove_css_class
         )("on")
         self.quiet_button.set_tooltip_text(
-            "Turn Do Not Disturb off" if quiet else "Do Not Disturb"
+            tr("Turn Do Not Disturb off") if quiet else tr("Do Not Disturb")
         )
 
     def show_undo(self, count: int) -> None:
@@ -227,7 +231,7 @@ class HistoryPage(Gtk.Box):
             head = self._button(
                 line,
                 "notify-row",
-                "Show less" if is_open else "Show all",
+                tr("Show less") if is_open else tr("Show all"),
                 lambda: self._toggle(group.key),
             )
             head.set_hexpand(True)
@@ -235,7 +239,9 @@ class HistoryPage(Gtk.Box):
         else:
             line.set_hexpand(True)
             header.append(line)
-        header.append(self._clear_button(group.items, f"Clear {group.title}"))
+        header.append(
+            self._clear_button(group.items, tr("Clear {title}", title=group.title))
+        )
         header.add_css_class("notify-hover")
 
         card = _box(vertical=True, spacing=8)
@@ -259,7 +265,7 @@ class HistoryPage(Gtk.Box):
             tile = self._button(
                 more,
                 "notify-more",
-                f"Show {hidden} more",
+                tr("Show {hidden} more", hidden=hidden),
                 lambda: self._toggle("screenshots"),
             )
             tile.set_size_request(*TILE)
@@ -274,7 +280,7 @@ class HistoryPage(Gtk.Box):
         when = time_text(item["timestamp"], date.today())
         if picture is None:
             picture = Gtk.Image.new_from_icon_name("tabler-photo-symbolic")
-            tooltip = f"{when} · the file is gone"
+            tooltip = tr("{when} · the file is gone", when=when)
         else:
             picture.set_halign(Gtk.Align.FILL)
             tooltip = f"{when} · {path.rsplit('/', 1)[-1]}"
@@ -282,7 +288,7 @@ class HistoryPage(Gtk.Box):
             picture, "notify-tile", tooltip, lambda: self._on_open(item)
         )
         tile.set_size_request(*TILE)
-        clear = self._clear_button([item], "Clear this one")
+        clear = self._clear_button([item], tr("Clear this one"))
         clear.set_halign(Gtk.Align.END)
         clear.add_css_class("over")
         overlay = Gtk.Overlay()
@@ -321,9 +327,11 @@ class HistoryPage(Gtk.Box):
         """
         texts = _box(vertical=True, spacing=2)
         top = _box(spacing=8)
-        top.append(_label(thread.title or "Notification", "notify-heading"))
+        top.append(_label(thread.title or tr("Notification"), "notify-heading"))
         if len(thread.items) > 1:
-            top.append(_label(f"{len(thread.items)} messages", "notify-note"))
+            top.append(
+                _label(tr("{count} messages", count=len(thread.items)), "notify-note")
+            )
         top.append(Gtk.Box(hexpand=True))
         if not alone:
             when = time_text(thread.items[0]["timestamp"], date.today())
@@ -341,5 +349,5 @@ class HistoryPage(Gtk.Box):
         row.add_css_class("notify-hover")
         row.append(button)
         if not alone:
-            row.append(self._clear_button(thread.items, "Clear"))
+            row.append(self._clear_button(thread.items, tr("Clear")))
         return row
