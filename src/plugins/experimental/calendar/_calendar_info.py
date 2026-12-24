@@ -1,6 +1,6 @@
 """Pure helpers for the header and the extras of the calendar page.
 
-Day facts, sunrise and sunset, the moon phase and the world clocks are
+Day facts, sunrise and sunset and the world clocks are
 computed here so they can be tested without GTK. Nothing in this module
 performs I/O.
 """
@@ -13,23 +13,6 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, List, Optional, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-SYNODIC_MONTH = 29.530588853
-# A known new moon, the moon age is counted from it.
-_REFERENCE_NEW_MOON = datetime(2000, 1, 6, 18, 14, tzinfo=timezone.utc)
-
-_PHASE_NAMES = (
-    "New moon",
-    "Waxing crescent",
-    "First quarter",
-    "Waxing gibbous",
-    "Full moon",
-    "Waning gibbous",
-    "Last quarter",
-    "Waning crescent",
-)
-_PHASE_EMOJI = ("🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘")
-
-DEFAULT_WORLD_CLOCKS = ("America/New_York", "Europe/London", "Asia/Tokyo")
 MAX_WORLD_CLOCKS = 4
 # Hours that count as day on a world clock.
 DAY_START, DAY_END = 6, 18
@@ -56,12 +39,6 @@ def day_facts(day: date) -> DayFacts:
         day_of_year=day.timetuple().tm_yday,
         days_left=(date(day.year, 12, 31) - day).days,
     )
-
-
-def format_day_summary(facts: DayFacts) -> str:
-    """One line such as ``Week 48 · Day 328 · 37 days left``."""
-    unit = "day" if facts.days_left == 1 else "days"
-    return f"Week {facts.week} · Day {facts.day_of_year} · {facts.days_left} {unit} left"
 
 
 # --------------------------------------------------------------------------- #
@@ -123,30 +100,6 @@ def sun_times(day: date, latitude: float, longitude: float) -> SunTimes:
 # --------------------------------------------------------------------------- #
 # Moon
 # --------------------------------------------------------------------------- #
-
-
-@dataclass(frozen=True)
-class MoonPhase:
-    """Phase of the moon at a moment."""
-
-    age_days: float
-    illumination: float
-    name: str
-    emoji: str
-
-
-def moon_phase(moment: datetime) -> MoonPhase:
-    """Moon phase from the mean synodic month (within about a day)."""
-    elapsed = (moment - _REFERENCE_NEW_MOON).total_seconds() / 86400
-    age = elapsed % SYNODIC_MONTH
-    fraction = age / SYNODIC_MONTH
-    index = int(fraction * 8 + 0.5) % 8
-    return MoonPhase(
-        age_days=age,
-        illumination=(1 - math.cos(2 * math.pi * fraction)) / 2,
-        name=_PHASE_NAMES[index],
-        emoji=_PHASE_EMOJI[index],
-    )
 
 
 # --------------------------------------------------------------------------- #

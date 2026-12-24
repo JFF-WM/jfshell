@@ -6,7 +6,6 @@ from src.plugins.experimental.now_playing._player_format import (
     pick_main,
     pick_window,
     player_name,
-    progress_fraction,
     state_text,
     subtitle,
 )
@@ -21,17 +20,6 @@ def test_format_time_minutes_and_hours():
 def test_format_time_handles_missing_and_negative():
     assert format_time(None) == "0:00"
     assert format_time(-5) == "0:00"
-
-
-def test_progress_fraction_clamps():
-    assert progress_fraction(50, 100) == 0.5
-    assert progress_fraction(150, 100) == 1.0
-    assert progress_fraction(-1, 100) == 0.0
-
-
-def test_progress_fraction_unknown_length():
-    assert progress_fraction(50, 0) == 0.0
-    assert progress_fraction(50, None) == 0.0
 
 
 def test_estimate_position_advances_only_while_playing():

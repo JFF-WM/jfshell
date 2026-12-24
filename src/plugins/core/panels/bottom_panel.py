@@ -28,8 +28,6 @@ def get_plugin_class():
             Initialize the BottomPanelPlugin.
             """
             super().__init__(panel_instance)
-            self._deferred_widgets_attached = False
-            self.is_bottom_panel_ready = False
             # output name -> (window, box) of the copies of the panel that sit
             # on the monitors other than the one of the main window.
             self._mirrors = {}
@@ -75,7 +73,6 @@ def get_plugin_class():
                 setattr(self.obj, f"bottom_panel_box_{name}", box)
 
             self.main_widget = (box, "set_child")
-            self.is_bottom_panel_ready = True
 
         def _new_box(self):
             """One centered box, as wide as what is put in it."""

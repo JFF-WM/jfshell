@@ -283,17 +283,6 @@ class ConfigHandler:
             )
             return {}
 
-    @_locked
-    def initialize_config_section(
-        self, section_name: str, default_config: Dict[str, Any] = {}
-    ) -> None:
-        if section_name not in self.config_data:
-            self.config_data[section_name] = self.default_config_stripped.get(
-                section_name, {}
-            )
-            self.save_config()
-            self.reload_config()
-
     def _start_watcher(self) -> None:
         with self._state.lock:
             if self._state.config_monitor is not None:
@@ -481,8 +470,3 @@ class ConfigHandler:
         elif isinstance(key, list):
             key_path.extend(key)
         self.set_root_setting(key_path, value)
-
-    def get_settings(self) -> Dict[str, Any]:
-        if self._cached_config is None:
-            return self.load_config(force_reload=True)
-        return self._cached_config

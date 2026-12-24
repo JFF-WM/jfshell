@@ -199,10 +199,6 @@ class FindViewsTest(unittest.TestCase):
         windows = [win(1, "firefox-esr"), win(2, "mozilla")]
         self.assertEqual(self.find(windows, ["firefox", "mozilla"]), [2])
 
-    def test_find_view_gives_the_first(self):
-        self.assertEqual(act._find_view(Plugin([win(4), win(5)]), ["firefox"])["id"], 4)
-        self.assertIsNone(act._find_view(Plugin([]), ["firefox"]))
-
     def test_a_failing_ipc_finds_nothing(self):
         plugin = Plugin([win(1)])
 

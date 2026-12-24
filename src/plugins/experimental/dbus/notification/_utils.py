@@ -1,10 +1,7 @@
 import os
 import base64
-import urllib.parse
-from io import BytesIO
 from typing import Optional, Dict, Any
 
-from PIL import Image
 from gi.repository import Gdk, Gio, Gtk, GdkPixbuf
 from src.plugins.core._base import BasePlugin
 from ._activate import app_candidates
@@ -57,70 +54,6 @@ class NotifyUtils(BasePlugin):
         except Exception as e:
             self.logger.error(f"Error creating pixbuf: {e}")
             return None
-
-    def create_png_from_pixel_data(
-        self, width: int, height: int, pixel_data: bytes
-    ) -> Optional[bytes]:
-        try:
-            img = Image.new("RGBA", (width, height))
-            img.putdata(
-                [tuple(pixel_data[i : i + 4]) for i in range(0, len(pixel_data), 4)]
-            )
-            buffer = BytesIO()
-            img.save(buffer, format="PNG")
-            return buffer.getvalue()
-        except Exception:
-            return None
-
-    def svg_to_pixbuf(self, svg_data: bytes) -> Optional[GdkPixbuf.Pixbuf]:
-        try:
-            # Imported here: cairosvg/cairocffi cost ~300 ms to load at startup.
-            import cairosvg
-
-            png_data = cairosvg.svg2png(bytestring=svg_data)
-            loader = GdkPixbuf.PixbufLoader.new_with_type("png")
-            if png_data:
-                loader.write(png_data)
-                loader.close()
-                return loader.get_pixbuf()
-        except Exception as e:
-            self.logger.error(f"Error converting SVG to Pixbuf: {e}")
-            return None
-
-    def decode_data_uri(self, data_uri: str) -> Optional[bytes]:
-        try:
-            header, encoded_data = data_uri.split(",", 1)
-            if "base64" in header:
-                return base64.b64decode(encoded_data)
-            return urllib.parse.unquote(encoded_data).encode("utf-8")
-        except Exception as e:
-            self.logger.error(f"Error decoding data URI: {e}")
-            return None
-
-    def load_thumbnail(self, image_path: str, max_size=(64, 64)) -> Optional[str]:
-        try:
-            with Image.open(image_path) as img:
-                img.thumbnail(max_size)
-                thumbnail_path = "/tmp/notification_thumbnail.png"
-                img.save(thumbnail_path, format="PNG")
-                return thumbnail_path
-        except Exception as e:
-            self.logger.error(f"Error creating thumbnail: {e}")
-            return None
-
-    def load_preview(
-        self, notification: Dict[str, Any], width: int, height: int
-    ) -> Optional[Gtk.Widget]:
-        """A preview of the picture a notification points to, such as a screenshot.
-
-        None without one, or when it is small enough to be an icon. The file is
-        read in a thread: a screenshot of several monitors takes a while.
-        """
-        hints = notification.get("hints") or {}
-        path = hinted_image(hints)
-        if "/" not in path or "image-data" in hints:
-            return None
-        return self.load_picture(path, width, height)
 
     def load_picture(self, path: str, width: int, height: int) -> Optional[Gtk.Widget]:
         """A preview of the picture in the file ``path``, see ``load_preview``."""

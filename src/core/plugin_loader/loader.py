@@ -8,9 +8,8 @@ import time
 from src.core.panel_mode import is_single_mode
 from src.core.plugin_loader.helper import PluginLoaderHelpers, PluginResolver
 from src.core.plugin_loader.tray import TrayIcons
-from typing import Any, Dict, Tuple, Set
+from typing import Dict, Set
 
-PluginMetadataTuple = Tuple[Any, str, int, int, str]
 
 
 class PluginLoader:
@@ -671,6 +670,3 @@ class PluginLoader:
             ["plugins", "disabled"], sorted(self.disabled_plugins)
         )
         return False
-
-    def validate_deps_list(self, d):
-        return isinstance(d, list) and all(isinstance(i, str) for i in d)

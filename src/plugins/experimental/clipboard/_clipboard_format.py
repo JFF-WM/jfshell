@@ -36,12 +36,3 @@ def format_age(timestamp, now=None) -> str:
     if then.year != datetime.fromtimestamp(now).year:
         return then.strftime("%b %d, %Y")
     return then.strftime("%b %d")
-
-
-def first_line(text: str, limit: int) -> str:
-    """The first non-empty line of ``text``, cut to ``limit`` characters."""
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if line:
-            return line[: max(1, limit)]
-    return ""

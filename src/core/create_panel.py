@@ -1,6 +1,6 @@
 import os
 import sys
-from typing import Dict, Any, Optional, Union
+from typing import Dict, Any, Optional
 import gi
 from src.shared import kdl_config
 from gi.repository import Adw, Gdk, Gtk  # pyright: ignore
@@ -11,7 +11,6 @@ gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 
-PRIMARY_OUTPUT_NAME = None
 
 
 def set_layer_position_exclusive(window) -> None:
@@ -42,22 +41,6 @@ def get_monitor_info() -> Dict[str, Dict[str, Any]]:
                 "height": int(geometry.height),
             }
     return monitor_info
-
-
-def get_monitor_width(monitor: Union[Gdk.Monitor, Dict[str, Any]]) -> int:
-    """Get the width of a monitor."""
-    if isinstance(monitor, Gdk.Monitor):
-        return monitor.get_geometry().width
-    if isinstance(monitor, dict):
-        if "width" in monitor:
-            return monitor["width"]
-        for value in monitor.values():
-            if isinstance(value, (dict, Gdk.Monitor)):
-                try:
-                    return get_monitor_width(value)
-                except ValueError:
-                    continue
-    raise ValueError("Could not determine monitor width from input")
 
 
 def get_config_path() -> str:

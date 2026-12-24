@@ -22,21 +22,6 @@ def format_time(microseconds: int | None) -> str:
     return f"{minutes}:{secs:02d}"
 
 
-def progress_fraction(position: int | None, length: int | None) -> float:
-    """Playback progress between 0.0 and 1.0.
-
-    Args:
-        position: Current position in microseconds.
-        length: Track length in microseconds.
-
-    Returns:
-        The fraction played, 0.0 when the length is unknown.
-    """
-    if not length or length <= 0:
-        return 0.0
-    return min(1.0, max(0.0, (position or 0) / length))
-
-
 def estimate_position(
     position: int, elapsed_seconds: float, playing: bool, length: int | None
 ) -> int:

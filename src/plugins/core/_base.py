@@ -1,5 +1,4 @@
 import os
-import gc
 import sys
 import inspect
 import lazy_loader as lazy
@@ -133,7 +132,6 @@ class BasePlugin:
     _running_futures: Set[Any]
     _running_tasks: Set[asyncio.Task]
     ConfigKeys = list[str]
-    PluginName = str
 
     def __init__(self, panel_instance: Any):
         """
@@ -156,8 +154,6 @@ class BasePlugin:
         self.global_loop = self._concurrency_helper.global_loop
         self.global_executor = self._concurrency_helper.global_executor
         self.main_widget: Optional[Union[tuple, list]] = None
-        self.plugin_file = None
-        self.ipc_client = None
         self.dependencies: List[str] = list(getattr(self, "DEPS", []))
         self._layer_shell: Any = create_panel.LayerShell
         self._set_layer_pos_exclusive: Any = create_panel.set_layer_position_exclusive
@@ -465,11 +461,6 @@ class BasePlugin:
         return DATETIME_MODULE
 
     @property
-    def thread_pool_executor(self) -> Any:
-        """Read-only access to the ThreadPoolExecutor class."""
-        return CONCURRENCY_FUTURES_MODULE.ThreadPoolExecutor  # pyright: ignore
-
-    @property
     def future(self) -> Any:
         """Read-only access to the Future class."""
         return CONCURRENCY_FUTURES_MODULE.Future  # pyright: ignore
@@ -638,16 +629,6 @@ class BasePlugin:
         return self._gtk_helper.remove_widget
 
     @property
-    def safe_remove_css_class(self):
-        """Read-only alias for self._gtk_helper.safe_remove_css_class."""
-        return self._gtk_helper.safe_remove_css_class
-
-    @property
-    def validate_iterable(self):
-        """Read-only alias for self._data_helper.validate_iterable."""
-        return self._data_helper.validate_iterable
-
-    @property
     def validate_method(self):
         """Read-only alias for self._data_helper.validate_method."""
         return self._data_helper.validate_method
@@ -661,26 +642,6 @@ class BasePlugin:
     def validate_string(self):
         """Read-only alias for self._data_helper.validate_string."""
         return self._data_helper.validate_string
-
-    @property
-    def validate_integer(self):
-        """Read-only alias for self._data_helper.validate_integer."""
-        return self._data_helper.validate_integer
-
-    @property
-    def validate_tuple(self):
-        """Read-only alias for self._data_helper.validate_tuple."""
-        return self._data_helper.validate_tuple
-
-    @property
-    def validate_bytes(self):
-        """Read-only alias for self._data_helper.validate_bytes."""
-        return self._data_helper.validate_bytes
-
-    @property
-    def validate_list(self):
-        """Read-only alias for self._data_helper.validate_list."""
-        return self._data_helper.validate_list
 
     @property
     def update_widget_safely(self):
@@ -708,11 +669,6 @@ class BasePlugin:
         return self._gtk_helper.create_popover
 
     @property
-    def create_menu_with_actions(self):
-        """Read-only alias for self._gtk_helper.create_menu_model."""
-        return self._gtk_helper.create_menu_with_actions
-
-    @property
     def create_async_button(self):
         """Read-only alias for self._gtk_helper.create_async_button."""
         return self._gtk_helper.create_async_button
@@ -721,10 +677,6 @@ class BasePlugin:
     def is_view_valid(self):
         """Read-only alias for self._compositor_helper.is_view_valid"""
         return self.compositor_helper.is_view_valid
-
-    def check_dependencies(self) -> bool:
-        """Check if all dependencies are loaded"""
-        return all(dep in self.obj.plugin_loader.plugins for dep in self.dependencies)
 
     def enable(self) -> None:
         """Enable the plugin"""
@@ -748,11 +700,9 @@ class BasePlugin:
 
     def on_enable(self):
         """Hook for when plugin is enabled"""
-        pass
 
     def on_disable(self):
         """Hook for when plugin is disabled. Plugin authors should add any necessary cleanup here."""
-        pass
 
     def set_widget(self):
         """

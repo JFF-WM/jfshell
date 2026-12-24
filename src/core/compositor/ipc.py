@@ -250,11 +250,6 @@ class IPC:
             self.is_connected_flag = False
             return False
 
-    def ensure_ipc_connection(self) -> bool:
-        if not self.is_connected():
-            self.connect_compositor()
-        return self.is_connected()
-
     def is_connected(self) -> bool:
         return self.is_connected_flag
 
@@ -262,19 +257,11 @@ class IPC:
         self.is_connected_flag = False
 
     @handle_ipc_error
-    def clear_bindings(self):
-        return False
-
-    @handle_ipc_error
     def list_windows(self) -> List[Dict[str, Any]]:
         r = jff_msg("status")
         if not r.get("ok"):
             return []
         return [self._window_to_jfshell(v) for v in r.get("windows", [])]
-
-    @handle_ipc_error
-    def get_windows(self):
-        return self.list_windows()
 
     @handle_ipc_error
     def list_workspaces(self) -> List[Dict[str, Any]]:
@@ -401,17 +388,6 @@ class IPC:
         return self.get_output(name) or {"name": name, "id": name}
 
     @handle_ipc_error
-    def get_workspace_windows(self) -> List[Dict[str, Any]]:
-        cur = self.get_active_workspace_number()
-        if cur is None:
-            return []
-        return [v for v in self.list_windows() if v.get("workspace") == cur]
-
-    @handle_ipc_error
-    def get_workspace_by_name(self, name: str):
-        return None
-
-    @handle_ipc_error
     def close_window(self, window_id: int) -> bool:
         return bool(jff_msg(f"close {int(window_id)}").get("ok"))
 
@@ -488,52 +464,11 @@ class IPC:
         return self.focus_workspace(number)
 
     @handle_ipc_error
-    def focus_workspace_up(self) -> bool:
-        return bool(jff_msg("workspace prev").get("ok"))
-
-    @handle_ipc_error
-    def focus_workspace_down(self) -> bool:
-        return bool(jff_msg("workspace next").get("ok"))
-
-    @handle_ipc_error
-    def move_window_to_workspace(self, ws_reference, window_id=None) -> bool:
-        n = ws_reference if isinstance(ws_reference, int) else int(str(ws_reference))
-        cmd = f"move-to-workspace {n}" + (
-            f" {int(window_id)}" if window_id is not None else ""
-        )
-        return bool(jff_msg(cmd).get("ok"))
-
-    @handle_ipc_error
-    def fullscreen_window(self, window_id=None) -> bool:
-        cmd = "fullscreen" + (f" {int(window_id)}" if window_id is not None else "")
-        return bool(jff_msg(cmd).get("ok"))
-
-    @handle_ipc_error
-    def maximize_column(self, window_id=None) -> bool:
-        cmd = "maximize" + (f" {int(window_id)}" if window_id is not None else "")
-        return bool(jff_msg(cmd).get("ok"))
-
-    @handle_ipc_error
     def set_window_fullscreen(self, window_id, on: bool = True) -> bool:
         cmd = ("fullscreen" if on else "unfullscreen") + (
             f" {int(window_id)}" if window_id is not None else ""
         )
         return bool(jff_msg(cmd).get("ok"))
-
-    @handle_ipc_error
-    def set_window_maximized(self, window_id=None, on: bool = True) -> bool:
-        cmd = ("maximize" if on else "unmaximize") + (
-            f" {int(window_id)}" if window_id is not None else ""
-        )
-        return bool(jff_msg(cmd).get("ok"))
-
-    @handle_ipc_error
-    def set_tiling_maximized(self, window_id, on: bool = True) -> bool:
-        return self.set_window_maximized(window_id, on)
-
-    @handle_ipc_error
-    def get_windows_from_active_workspace(self) -> List[int]:
-        return [v["id"] for v in self.get_workspace_windows() or []]
 
     @handle_ipc_error
     def set_window_always_on_top(self, window_id, on: bool = True) -> bool:
@@ -685,10 +620,6 @@ class IPC:
         return bool(reply.get("active"))
 
     @handle_ipc_error
-    def open_overview(self) -> bool:
-        return self._set_overview(True)
-
-    @handle_ipc_error
     def close_overview(self) -> bool:
         return self._set_overview(False)
 
@@ -702,46 +633,6 @@ class IPC:
             return True
         r = jff_msg("toggle-overview")
         return bool(r.get("ok")) and bool(r.get("open")) == want
-
-    @handle_ipc_error
-    def set_option_values(self, values):
-        return {"status": "success"}
-
-    @handle_ipc_error
-    def get_option_value(self, option):
-        return {"value": "alpha animate"} if option == "core/plugins" else {"value": ""}
-
-    @handle_ipc_error
-    def connect_client(self, path):
-        return True
-
-    @handle_ipc_error
-    def list_input_devices(self):
-        return []
-
-    @handle_ipc_error
-    def configure_input_device(self, id, enabled):
-        pass
-
-    @handle_ipc_error
-    def set_window_alpha(self, *a, **k):
-        return False
-
-    @handle_ipc_error
-    def get_window_alpha(self, window_id):
-        return {"alpha": 1.0}
-
-    @handle_ipc_error
-    def set_window_property(self, *a, **k):
-        return False
-
-    @handle_ipc_error
-    def get_window_property(self, *a, **k):
-        return None
-
-    @handle_ipc_error
-    def configure_window(self, *a, **k):
-        return False
 
     @handle_ipc_error
     def move_cursor(self, x, y) -> bool:
@@ -762,83 +653,11 @@ class IPC:
         return None
 
     @handle_ipc_error
-    def list_layers(self):
-        return jff_snapshot(("layers",)).get("layers", [])
-
-    @handle_ipc_error
-    def get_keyboard_layouts(self):
-        return {}
-
-    @handle_ipc_error
     def pick_window(self):
         return None
 
     @handle_ipc_error
-    def pick_color(self):
-        return None
-
-    @handle_ipc_error
-    def get_overview_state(self):
-        return {"is_open": self.is_overview_active()}
-
-    @handle_ipc_error
     def quit(self, skip_confirmation=False):
-        return False
-
-    @handle_ipc_error
-    def toggle_window_floating(self, window_id=None):
-        return False
-
-    @handle_ipc_error
-    def focus_column(self, number):
-        return False
-
-    @handle_ipc_error
-    def focus_column_right(self):
-        return False
-
-    @handle_ipc_error
-    def focus_column_left(self):
-        return False
-
-    @handle_ipc_error
-    def focus_column_last(self):
-        return False
-
-    @handle_ipc_error
-    def focus_column_right_or_first(self):
-        return False
-
-    @handle_ipc_error
-    def focus_column_or_monitor_left(self):
-        return False
-
-    @handle_ipc_error
-    def focus_column_left_or_last(self):
-        return False
-
-    @handle_ipc_error
-    def focus_monitor_right(self):
-        return False
-
-    @handle_ipc_error
-    def focus_monitor_left(self):
-        return False
-
-    @handle_ipc_error
-    def focus_monitor_up(self):
-        return False
-
-    @handle_ipc_error
-    def focus_monitor_down(self):
-        return False
-
-    @handle_ipc_error
-    def center_column(self):
-        return False
-
-    @handle_ipc_error
-    def set_column_width(self, change):
         return False
 
     @handle_ipc_error
@@ -851,55 +670,7 @@ class IPC:
         return jff_snapshot(("modes",)).get("overview_output") or None
 
     @handle_ipc_error
-    def move_column_left(self):
-        return False
-
-    @handle_ipc_error
-    def move_column_right(self):
-        return False
-
-    @handle_ipc_error
-    def move_column_to_monitor_left(self):
-        return False
-
-    @handle_ipc_error
-    def move_column_to_monitor_right(self):
-        return False
-
-    @handle_ipc_error
-    def move_window_down_or_to_workspace_below(self):
-        return False
-
-    @handle_ipc_error
-    def move_window_up_or_to_workspace_above(self):
-        return False
-
-    @handle_ipc_error
-    def set_column_display(self, display):
-        return False
-
-    @handle_ipc_error
-    def set_dynamic_cast_window(self, window_id=None):
-        return False
-
-    @handle_ipc_error
-    def set_dynamic_cast_monitor(self, output_name=None):
-        return False
-
-    @handle_ipc_error
-    def clear_dynamic_cast_target(self):
-        return False
-
-    @handle_ipc_error
-    def stop_cast(self, session_id):
-        return False
-
-    @handle_ipc_error
     def watch(self, events=None):
-        return None
-
-    @handle_ipc_error
-    def read_next_event(self):
         return None
 
     @staticmethod

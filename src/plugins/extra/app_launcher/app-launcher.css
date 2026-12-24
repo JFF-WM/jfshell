@@ -337,18 +337,9 @@
    ========================================================================== */
 
 window.dialog,
-window.dialog > box,
-.app-launcher-install-dialog {
+window.dialog > box {
   background-color: var(--color-bg-popover);
   color: var(--theme-fg-label-primary);
-}
-
-.app-launcher-install-button {
-  background-color: var(--theme-bg-selected-primary);
-  color: var(--color-fg-inverse);
-  padding: 8px 20px;
-  border-radius: var(--radius-m);
-  font-weight: var(--font-weight-bold);
 }
 
 /* Flathub app */

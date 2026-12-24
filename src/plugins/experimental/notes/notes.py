@@ -185,10 +185,6 @@ def get_plugin_class():
             else:
                 self.open_dialog()
 
-        def open_popover_notes(self, *_):
-            """Kept so existing shortcuts (``notes.open_popover_notes``) still work."""
-            self.toggle_dialog()
-
         def open_dialog(self):
             if self._busy_elsewhere:
                 return

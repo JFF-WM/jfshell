@@ -70,9 +70,6 @@ def get_plugin_class():
             except Exception as e:
                 self.logger.error(f"Error executing command '{command_str}': {e}")
 
-        def set_main_widget(self):
-            self.main_widget = None
-
         def about(self):
             return "Registers global GIO actions which can be bound to keyboard shortcuts by the user's system."
 

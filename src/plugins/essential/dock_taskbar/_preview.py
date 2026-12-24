@@ -71,8 +71,6 @@ class DockTaskbarPreview:
         self._opened = None
         # view id -> sound button of its card, for the audio refresh.
         self._audio_badges = {}
-        # The window dimmed by hovering its card, restored when leaving.
-        self._effect_view = None
 
     # --- state ---
 
@@ -293,11 +291,6 @@ class DockTaskbarPreview:
         if self.plugin.menu.is_open():
             return False
 
-        # The card under the pointer is about to disappear without a leave event.
-        try:
-            self._clear_effect()
-        except Exception as e:
-            self.plugin.logger.debug(f"Preview effect reset failed: {e}")
         self._pictures = {}
         self._audio_badges = {}
         shown = [v for v in self._shown_views(entry) if v.get("id") in rooms]
@@ -352,7 +345,6 @@ class DockTaskbarPreview:
             close=self._on_close_clicked,
             mute=self._on_mute_clicked,
             menu=self.plugin.menu.show_window,
-            peek=self._peek,
         )
         self._tabbed = None
         if entry.kind == BOX:
@@ -566,30 +558,7 @@ class DockTaskbarPreview:
 
     def _on_close_clicked(self, view):
         """Asks the window to close; the preview follows the window list."""
-        self._peek(view, False)
         self.plugin.close_view(view)
-
-    def _peek(self, view, on):
-        """Dims the window of the hovered card, so it stands out on the screen."""
-        helper = self.plugin.compositor_helper
-        try:
-            if on:
-                self._clear_effect()
-                helper.view_focus_effect_selected(view, 0.9, True)
-                self._effect_view = view
-            elif self._effect_view is not None and self._effect_view.get(
-                "id"
-            ) == view.get("id"):
-                self._clear_effect()
-        except Exception as e:
-            self.plugin.logger.debug(f"Preview peek failed: {e}")
-
-    def _clear_effect(self):
-        view, self._effect_view = self._effect_view, None
-        if view is not None:
-            self.plugin.compositor_helper.view_focus_effect_selected(
-                view, selected=False
-            )
 
     def _position(self):
         from gi.repository import Gtk
@@ -704,10 +673,6 @@ class DockTaskbarPreview:
         self._generation += 1
         self._refreshing = False
         self._held = False
-        try:
-            self._clear_effect()
-        except Exception as e:
-            self.plugin.logger.debug(f"Preview effect reset failed: {e}")
         self._pictures = {}
         self._audio_badges = {}
         self._tabbed = None

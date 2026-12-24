@@ -1,7 +1,6 @@
 import asyncio
-import subprocess
 import functools
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, List, Tuple
 from src.shared.command_runner import CommandRunner
 from ._network_parse import (
     ActiveConnection,
@@ -36,27 +35,6 @@ class NetworkCLI:
         """
         self.logger = panel_instance.logger
         self.cmd = CommandRunner(panel_instance)
-
-    async def _connect_to_network_async(self, ssid: str) -> None:
-        """
-        Asynchronously connects to a Wi-Fi network using 'nmcli device wifi connect'.
-        This method is a non-blocking wrapper around the external nmcli process.
-        Args:
-            ssid: The SSID (name) of the Wi-Fi network to connect to.
-        """
-        self.logger.info(f"CLI: Attempting to connect to network: {ssid}")
-        try:
-            command: List[str] = ["nmcli", "device", "wifi", "connect", ssid]
-            code, stdout, stderr = await self.cmd.run_async(command)
-
-            if code == 0:
-                self.logger.info(f"CLI: Successfully connected to {ssid}.")
-            else:
-                self.logger.error(
-                    f"CLI: Failed to connect to {ssid}. nmcli error:\n{stderr}"
-                )
-        except Exception as e:
-            self.logger.error(f"CLI: Unexpected error during network connection: {e}")
 
     async def run_nmcli_device_show_async(self) -> str:
         """
@@ -109,41 +87,6 @@ class NetworkCLI:
             return None
         except Exception as e:
             self.logger.error(f"Error: nmcli command failed to get connected SSID: {e}")
-            return None
-
-    def get_connected_wifi_ssid_sync(self) -> Optional[str]:
-        """
-        Synchronous helper to get the SSID of the currently connected Wi-Fi network.
-        This uses the blocking `subprocess.run` and should only be called from an
-        executor to avoid blocking the event loop.
-        Returns:
-            The SSID (connection name) of the connected Wi-Fi network, or None.
-        """
-        try:
-            command: List[str] = [
-                "nmcli",
-                "-t",
-                "-f",
-                "DEVICE,TYPE,STATE,CONNECTION",
-                "device",
-                "status",
-            ]
-            stdout = self.cmd.run_sync(command)
-
-            if not stdout:
-                return None
-
-            for line in stdout.strip().split("\n"):
-                parts: List[str] = line.strip().split(":")
-                if len(parts) >= 4:
-                    type_: str = parts[1]
-                    state: str = parts[2]
-                    connection: str = parts[3]
-                    if type_ == "wifi" and state.lower() == "connected":
-                        return connection
-            return None
-        except Exception as e:
-            self.logger.error(f"Error in synchronous SSID check: {e}")
             return None
 
     async def _get_wifi_signal_strength_async(self, ssid: str) -> int:
@@ -260,32 +203,6 @@ class NetworkCLI:
         if interface and await self.check_interface_carrier_async(interface):
             return True
         return False
-
-    async def scan_networks_async(self) -> Tuple[Optional[int], str]:
-        """
-        Asynchronously triggers an 'nmcli device wifi rescan' followed by a 'nmcli device wifi list'.
-        Returns:
-            A tuple containing:
-            - The return code of the final 'list' command (Optional[int]).
-            - The raw standard output of the 'list' command (str).
-        """
-        self.logger.info("CLI: Starting async nmcli scan...")
-        try:
-            await self.cmd.run_async(["nmcli", "device", "wifi", "rescan"])
-
-            list_command: List[str] = [
-                "nmcli",
-                "-g",
-                "SSID,SIGNAL,BSSID",
-                "device",
-                "wifi",
-                "list",
-            ]
-            code, stdout, _ = await self.cmd.run_async(list_command)
-            return code, stdout
-        except Exception as e:
-            self.logger.error(f"CLI: Unexpected error executing nmcli scan: {e}")
-            return None, ""
 
     async def _apply_config_autoconnect_settings_async(
         self, ssids_to_autoconnect: List[str]

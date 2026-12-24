@@ -43,7 +43,6 @@ def get_plugin_class():
         status_tooltip,
     )
 
-    ICON_WIFI_CONNECTED = "wifi"
     ICON_WIFI_DISCONNECTED = "network-wireless-disconnected-symbolic"
     ICON_WIFI_EXCELLENT = "network-wireless-signal-excellent-symbolic"
     ICON_WIFI_GOOD = "network-wireless-signal-good-symbolic"
@@ -85,9 +84,6 @@ def get_plugin_class():
             self.icon_wired_disconnected = self.gtk_helper.icon_exist(
                 "network-wired-disconnected-symbolic"
             )
-            self.icon_wifi_connected = self.gtk_helper.icon_exist(
-                ICON_WIFI_CONNECTED, ["network-wireless-connected-symbolic"]
-            )
             self.icon_wifi_disconnected = self.gtk_helper.icon_exist(
                 ICON_WIFI_DISCONNECTED, ["network-wireless-disconnected-symbolic"]
             )
@@ -113,7 +109,6 @@ def get_plugin_class():
             self.active_connection: Optional[ActiveConnection] = None
             self.list_error = ""
             self.scanning_in_progress = False
-            self.last_scan_time: float = 0.0
             self.connecting_ssid: Optional[str] = None
             self.prompt_ssid: Optional[str] = None
             self.row_errors: Dict[str, str] = {}
@@ -616,7 +611,6 @@ def get_plugin_class():
                         self.active_connection = (
                             await self.cli_backend.get_active_connection_async([])
                         )
-                    self.last_scan_time = self.time.time()
                 finally:
                     self.scanning_in_progress = False
                     self._push_render()

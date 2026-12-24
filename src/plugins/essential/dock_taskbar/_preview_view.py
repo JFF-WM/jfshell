@@ -29,7 +29,6 @@ class Actions(NamedTuple):
     close: Callable[[dict], None]
     mute: Callable[[dict], None]
     menu: Callable[[Gtk.Widget, float, float, dict], None]
-    peek: Callable[[dict, bool], None]
 
 
 def fit(size: Size, room: Size, cover: bool = False) -> Size:
@@ -220,13 +219,9 @@ class Tile(Gtk.Box):
         close.set_visible(False)
         overlay.add_overlay(close)
 
-        def pointed(inside: bool) -> None:
-            close.set_visible(inside)
-            actions.peek(view, inside)
-
         motion = Gtk.EventControllerMotion()
-        motion.connect("enter", lambda *_: pointed(True))
-        motion.connect("leave", lambda *_: pointed(False))
+        motion.connect("enter", lambda *_: close.set_visible(True))
+        motion.connect("leave", lambda *_: close.set_visible(False))
         self.add_controller(motion)
         _connect(self, view, actions)
 
@@ -335,7 +330,6 @@ class TabbedBox(Gtk.Box):
     def _point(self, inside: bool) -> None:
         self._pointed = inside
         self._show_tabs()
-        self._actions.peek(self.tabs[self.opened].window.view, inside)
 
     def _show_tabs(self) -> None:
         for view_id, tab in self.tabs.items():
@@ -347,8 +341,6 @@ class TabbedBox(Gtk.Box):
         self.opened = view_id
         self._show_tabs()
         self._stack.set_visible_child_name(str(view_id))
-        if self._pointed:
-            self._actions.peek(self.tabs[view_id].window.view, True)
         self._on_open(view_id)
 
 

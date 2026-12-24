@@ -128,11 +128,6 @@ def _find_views(panel, candidates: List[str]) -> List[dict]:
     return []
 
 
-def _find_view(panel, candidates: List[str]) -> Optional[dict]:
-    views = _find_views(panel, candidates)
-    return views[0] if views else None
-
-
 def _reacted_view(before: List[dict], after: List[dict]) -> Optional[dict]:
     """The window an app picked by itself after a click, or None.
 

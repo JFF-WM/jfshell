@@ -37,7 +37,6 @@ def get_plugin_class():
     from ._menu_model import (
         MenuEntry,
         entry_label,
-        normalize_mode,
         resolve_mode,
         select_gmenu_address,
         select_menu_address,

@@ -1,14 +1,13 @@
 import gi
 import configparser
 import rapidfuzz
-import subprocess
 import os
 from rapidfuzz.fuzz import token_set_ratio
 from src.shared.data_helpers import DataHelpers
 from src.shared.config_handler import ConfigHandler
 from src.shared.command_runner import CommandRunner
 from src.shared.concurrency_helper import ConcurrencyHelper
-from gi.repository import Gtk, Gdk, GLib, Gio, GObject  # pyright: ignore
+from gi.repository import Gtk, Gdk, GLib, Gio  # pyright: ignore
 from typing import Any, Optional, Callable, Union
 
 gi.require_version("Gtk", "4.0")
@@ -374,19 +373,6 @@ class GtkHelpers:
             self.icon_cache[argument] = "image-missing"
             return "image-missing"
 
-    def set_widget_icon_name(self, section: str, fallback_icons: list) -> str:
-        """
-        Determine the best icon name for a widget.
-        Reads the icon from the config KDL for the given section.
-        Args:
-            section (str): Section name in the config (e.g., 'appmenu').
-            fallback_icons (list): List of icon names to use as fallback.
-        Returns:
-            str: The selected icon name.
-        """
-        menu_icon = self.config_data.get(section, {}).get("icon", "")
-        return self.icon_exist(menu_icon, fallback_icons)
-
     def update_widget(self, function_method: Callable[..., None], *args: Any) -> None:
         """
         Schedule a widget update to run in the main GTK thread using GLib.idle_add.
@@ -423,63 +409,6 @@ class GtkHelpers:
             self.logger.error(f"Error calling method {method.__name__}: {e}")
             return False
         return True
-
-    def search_desktop(self, app_id: str) -> Optional[str]:
-        """
-        Search for a desktop file associated with the given application ID.
-        Includes host mirrors for Flatpak compatibility.
-        """
-        if not self.data_helper.validate_string(app_id):
-            return None
-
-        is_flatpak = os.path.exists("/.flatpak-info")
-        search_paths = [
-            "/usr/share/applications",
-            os.path.expanduser("~/.local/share/applications"),
-            os.path.expanduser("~/.local/share/flatpak/exports/share/applications/"),
-        ]
-
-        if is_flatpak:
-            # Map host paths to sandbox-visible mirrors
-            uid = os.getuid()
-            search_paths.extend(
-                [
-                    "/run/host/usr/share/applications",
-                    "/run/host/usr/local/share/applications",
-                    f"/run/host/run/user/{uid}/flatpak-install/share/applications",
-                    os.path.join(
-                        "/run/host",
-                        os.path.expanduser("~").lstrip("/"),
-                        ".local/share/applications",
-                    ),
-                ]
-            )
-
-        app_id_lower = app_id.lower()
-        for app_dir in search_paths:
-            if not os.path.isdir(app_dir):
-                continue
-
-            try:
-                for file_name in os.listdir(app_dir):
-                    if (
-                        file_name.lower().startswith(app_id_lower)
-                        or app_id_lower in file_name.lower()
-                    ) and file_name.endswith(".desktop"):
-                        return os.path.join(app_dir, file_name)
-            except PermissionError:
-                continue
-
-        # Fallback to Gio
-        try:
-            all_apps = Gio.AppInfo.get_all()
-            for app in all_apps:
-                if app.get_id() and app_id_lower in app.get_id().lower():  # pyright: ignore
-                    return app.get_id()
-        except Exception as e:
-            self.logger.error(f"Gio AppInfo fallback failed: {e}")
-
-        return None
 
     def normalize_name(self, name: str) -> str:
         """Normalize icon/app names for comparison."""
@@ -627,104 +556,6 @@ class GtkHelpers:
         found_icon = self.icon_exist(app_id)
         if found_icon:
             return found_icon
-
-    def handle_icon_for_button(self, view: dict, button) -> None:
-        """
-        Set an appropriate icon for the button based on the view's details.
-        Args:
-            view (dict): The view object containing details like title and app-id.
-            button (Gtk.Button): The button to which the icon will be applied.
-        """
-        app_id = None
-        try:
-            title = view.get("title", "")
-            initial_title = title.split()[0] if title else ""
-            app_id = view.get("app-id", "")
-            icon_path = self.get_icon(app_id, title, initial_title)
-            if not icon_path:
-                self.logger.debug(f"No icon found for view: {app_id}")
-                button.set_icon_name("default-icon-name")
-                return
-            self.logger.debug(f"Icon retrieved for view: {app_id} -> {icon_path}")
-            if icon_path.startswith("/"):
-                try:
-                    image = Gtk.Image.new_from_file(icon_path)
-                    if isinstance(image, Gtk.Image):
-                        button.set_child(image)
-                    else:
-                        self.logger.error("Error: Invalid image provided")
-                        button.set_icon_name("default-icon-name")
-                except Exception as e:
-                    self.logger.error(f"Error loading icon from file: {e}")
-                    button.set_icon_name("default-icon-name")
-            else:
-                button.set_icon_name(icon_path)
-        except Exception as e:
-            self.logger.error(
-                f"Unexpected error while handling icon for button: {app_id}, {e}",
-                exc_info=True,
-            )
-            button.set_icon_name("default-icon-name")
-
-    def find_icon_for_app_id(self, app_id: str) -> Optional[str]:
-        """
-        Find an icon for a given application ID.
-        Args:
-            app_id (str): The application ID to search for.
-        Returns:
-            Optional[str]: The icon name or path if found, otherwise None.
-        """
-        try:
-            if not app_id or not isinstance(app_id, str):
-                self.logger.warning(f"Invalid or missing app_id: {app_id}")
-                return None
-
-            def normalize_icon_name(app_id: str) -> str:
-                if "." in app_id:
-                    return app_id.split(".")[-1]
-                return app_id
-
-            app_id = app_id.lower()
-            normalized_app_id = normalize_icon_name(app_id)
-            try:
-                app_list = Gio.AppInfo.get_all()
-            except Exception as e:
-                self.logger.error(
-                    f"Failed to retrieve installed applications: {e}", exc_info=True
-                )
-                return None
-            for app in app_list:
-                try:
-                    app_info_id = app.get_id().lower()  # pyright: ignore
-                    if not app_info_id:
-                        continue
-                    if (
-                        app_info_id.startswith(normalized_app_id)
-                        or normalized_app_id in app_info_id
-                    ):
-                        icon = app.get_icon()
-                        if not icon:
-                            continue
-                        if isinstance(icon, Gio.ThemedIcon):
-                            icon_names = icon.get_names()
-                            if icon_names:
-                                return icon_names[0]
-                        elif isinstance(icon, Gio.FileIcon):
-                            file_path = icon.get_file().get_path()
-                            if file_path:
-                                return file_path
-                except Exception as e:
-                    self.logger.error(
-                        f"Error processing application: {e}", exc_info=True
-                    )
-            self.logger.debug(f"No icon found for app_id: {app_id}")
-            return None
-        except Exception as e:
-            self.logger.error(
-                f"Unexpected error while finding icon for app_id {app_id}: {e}",
-                exc_info=True,
-            )
-            return None
 
     def filter_utf_for_gtk(self, byte_string: Union[bytes, str]) -> str:
         """
@@ -915,136 +746,6 @@ class GtkHelpers:
                 return deskfile
         return None
 
-    def layer_shell_check(self) -> None:
-        """
-        Check if gtk4-layer-shell is installed; clone and build it from source if not.
-        This function performs the following steps:
-        1. Checks for an existing installation by looking for a key shared library file.
-        2. If not found, clones the repository from GitHub into a temporary directory.
-        3. Sets up the build environment using Meson.
-        4. Builds and installs gtk4-layer-shell locally under ~/.local/lib/gtk4-layer-shell.
-        Logs are generated at each step for transparency and debugging.
-        """
-        try:
-            install_path = os.path.expanduser("~/.local/lib/gtk4-layer-shell")
-            installed_marker = os.path.join(install_path, "libgtk_layer_shell.so")
-            temp_dir = "/tmp/gtk4-layer-shell"
-            repo_url = "https://github.com/wmww/gtk4-layer-shell.git"
-            build_dir = "build"
-            if os.path.exists(installed_marker):
-                self.logger.info("gtk4-layer-shell is already installed.")
-                return
-            self.logger.info("gtk4-layer-shell is not installed. Installing...")
-            try:
-                if not os.path.exists(temp_dir):
-                    self.logger.info(f"Creating temporary directory: {temp_dir}")
-                    os.makedirs(temp_dir)
-            except Exception as e:
-                self.logger.error(
-                    error=e, message=f"Failed to create temporary directory: {temp_dir}"
-                )
-                return
-            try:
-                self.logger.info(f"Cloning repository from: {repo_url}")
-                subprocess.run(["git", "clone", repo_url, temp_dir], check=True)
-            except subprocess.CalledProcessError as e:
-                self.logger.error(
-                    error=e, message="Failed to clone the gtk4-layer-shell repository."
-                )
-                return
-            try:
-                os.chdir(temp_dir)
-            except Exception as e:
-                self.logger.error(
-                    error=e, message=f"Failed to change directory to: {temp_dir}"
-                )
-                return
-            try:
-                self.logger.info("Configuring the build environment...")
-                subprocess.run(
-                    [
-                        "meson",
-                        "setup",
-                        f"--prefix={install_path}",
-                        "-Dexamples=true",
-                        "-Ddocs=true",
-                        "-Dtests=true",
-                        build_dir,
-                    ],
-                    check=True,
-                )
-            except subprocess.CalledProcessError as e:
-                self.logger.error(
-                    error=e,
-                    message="Failed to configure the build environment with Meson.",
-                )
-                return
-            try:
-                self.logger.info("Building the project...")
-                subprocess.run(["ninja", "-C", build_dir], check=True)
-            except subprocess.CalledProcessError as e:
-                self.logger.error(
-                    error=e, message="Failed to build the gtk4-layer-shell project."
-                )
-                return
-            try:
-                self.logger.info("Installing the project...")
-                subprocess.run(["ninja", "-C", build_dir, "install"], check=True)
-            except subprocess.CalledProcessError as e:
-                self.logger.error(
-                    error=e, message="Failed to install the gtk4-layer-shell project."
-                )
-                return
-            self.logger.info("gtk4-layer-shell installation complete.")
-        except Exception as e:
-            self.logger.error(
-                error=e,
-                message="Unexpected error during gtk4-layer-shell installation.",
-            )
-
-    def extract_icon_info(self, application_name: str) -> Optional[str]:
-        """
-        Extract the icon name for a given application by searching desktop files.
-        Includes host mirrors for Flatpak compatibility.
-        """
-        search_paths = [
-            "/usr/share/applications/",
-            os.path.expanduser("~/.local/share/applications/"),
-            "/run/host/usr/share/applications/",
-        ]
-
-        for search_path in search_paths:
-            if not os.path.exists(search_path):
-                continue
-
-            for file_name in os.listdir(search_path):
-                if not file_name.endswith(".desktop"):
-                    continue
-
-                file_path = os.path.join(search_path, file_name)
-                try:
-                    with open(
-                        file_path, "r", encoding="utf-8", errors="ignore"
-                    ) as desktop_file:
-                        found_name = False
-                        for line in desktop_file:
-                            clean_line = line.strip()
-                            if clean_line.startswith("Name="):
-                                app_name = clean_line.split("=", 1)[1]
-                                if app_name == application_name:
-                                    found_name = True
-                            elif found_name and clean_line.startswith("Icon="):
-                                icon_name = clean_line.split("=", 1)[1]
-                                self.logger.debug(
-                                    f"Found icon '{icon_name}' for '{application_name}' in: {file_path}"
-                                )
-                                return icon_name
-                except Exception as e:
-                    self.logger.error(f"Error reading desktop file {file_path}: {e}")
-
-        self.logger.info(f"No icon found for application: {application_name}")
-        return None
-
     def remove_widget(self, widget: Any) -> bool:
         """
         Safely remove a widget from its parent using .unparent().
@@ -1173,61 +874,6 @@ class GtkHelpers:
 
         return button
 
-    def create_menu_with_actions(self, action_map: dict, action_prefix: str = "app"):
-        """
-        Creates a Gtk.MenuButton with a Gtk.Menu and a Gio.SimpleActionGroup based on a
-        recursive dictionary structure of actions and optional submenus.
-        This version uses the documented and simpler Gio.MenuItem.set_icon() method,
-        which correctly handles GIcon serialization internally, matching the requirement
-        for the "icon" attribute.
-        Args:
-            action_map (dict): A recursive dictionary defining menu items and submenus.
-            action_prefix (str, optional): The namespace for the menu actions (e.g., 'app').
-        Returns:
-            Gtk.MenuButton: A fully configured Gtk.MenuButton.
-        """
-        action_group = Gio.SimpleActionGroup()
-
-        def _create_menu_recursive(menu_config: dict) -> Gio.Menu:
-            """Recursively builds the Gio.Menu and populates the action_group."""
-            menu = Gio.Menu()
-            for key, config in menu_config.items():
-                if config.get("is_submenu", False):
-                    submenu_label = key
-                    submenu_config = config.get("items", {})
-                    submenu = _create_menu_recursive(submenu_config)
-                    menu.append_submenu(submenu_label, submenu)
-                else:
-                    action_name = key
-                    menu_item_label = config["label"]
-                    action_id = f"{action_prefix}.{action_name}"
-                    menu_item = Gio.MenuItem.new(menu_item_label, action_id)
-                    icon_name = config.get("icon")
-                    if icon_name:
-                        gicon = Gio.ThemedIcon.new(icon_name)
-                        menu_item.set_icon(gicon)
-                    menu.append_item(menu_item)
-                    action = Gio.SimpleAction.new(action_name, None)
-                    callback = config["callback"]
-                    if config.get("is_async", False):
-                        action.connect(
-                            "activate",
-                            lambda *args,
-                            cb=callback: self.concurrency_helper.run_in_async_task(
-                                cb()
-                            ),
-                        )
-                    else:
-                        action.connect("activate", callback)
-                    action_group.add_action(action)
-            return menu
-
-        menu = _create_menu_recursive(action_map)
-        menubutton = Gtk.MenuButton()
-        menubutton.set_menu_model(menu)
-        menubutton.insert_action_group(action_prefix, action_group)
-        return menubutton
-
     def create_async_button(self, label: str, callback, css_class: str) -> Gtk.Button:
         """
         Creates a Gtk.Button, connects its 'clicked' signal to an asynchronous
@@ -1335,79 +981,3 @@ class GtkHelpers:
         popover_dashboard.set_child(main_box)
         popover_dashboard.popup()
         return popover_dashboard
-
-    def safe_remove_css_class(self, widget: Gtk.Widget, class_name: str):
-        """
-        Removes a CSS class only if it is currently present on the widget.
-        Prevents the Gtk:ERROR assertion failure.
-        """
-        if class_name in widget.get_css_classes():
-            widget.remove_css_class(class_name)
-
-    def clear_listbox(self, listbox: Gtk.ListBox):
-        """
-        Clears all children from a Gtk.ListBox and explicitly unparents them.
-        Args:
-            listbox (Gtk.ListBox | None): The listbox widget to clear.
-        """
-        try:
-            while True:
-                row = listbox.get_row_at_index(0)
-                if row is None:
-                    break
-                if not isinstance(row, Gtk.ListBoxRow):
-                    break
-                listbox.remove(row)
-                row.unparent()
-        except Exception as e:
-            self.logger.exception(f"Gtk Helper failed to clear Gtk.ListBox: {e}")
-
-    def count_box_items(self, box: Gtk.Box) -> int:
-        """
-        Count the number of child widgets currently appended to a Gtk.Box.
-        This function uses the GTK4 `observe_children()` API to safely
-        iterate over the box's current children. It works with any
-        Gtk.Box instance regardless of layout orientation.
-        Args:
-            box (Gtk.Box): The Gtk.Box widget whose children you want to count.
-        Returns:
-            int: The number of widgets currently appended to the box.
-        """
-        return len(list(box.observe_children()))
-
-    def set_clipboard_text(self, text: str) -> None:
-        """
-        Sets the string content onto the system clipboard using the 'wl-copy' utility.
-        This method utilizes inter-process communication (IPC) via 'subprocess'
-        to interface directly with the Wayland compositor's clipboard manager,
-        bypassing the GDK/GTK clipboard abstraction layer for optimal stability.
-        Args:
-            text: The string content to place on the clipboard.
-        Raises:
-            RuntimeError: If the 'wl-copy' utility fails, is not found, or times out.
-        """
-        import subprocess
-
-        try:
-            subprocess.run(
-                ["wl-copy"],
-                input=text.encode("utf-8"),
-                check=True,
-                capture_output=True,
-                timeout=2,
-            )
-        except FileNotFoundError:
-            raise RuntimeError(
-                "Clipboard utility 'wl-copy' not found. Ensure 'wl-clipboard' is installed."
-            )
-        except subprocess.CalledProcessError as e:
-            error_output = (
-                e.stderr.decode("utf-8").strip() if e.stderr else "No detailed output."
-            )
-            raise RuntimeError(
-                f"Clipboard copy failed (wl-copy exited with code {e.returncode}). Output: {error_output}"
-            )
-        except subprocess.TimeoutExpired:
-            raise RuntimeError(
-                "Clipboard copy timed out waiting for 'wl-copy' process."
-            )

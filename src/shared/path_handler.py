@@ -130,19 +130,6 @@ class PathHandler:
         path.parent.mkdir(parents=True, exist_ok=True)
         return str(path)
 
-    def get_config_search_paths(self) -> List[Path]:
-        """
-        Returns an ordered list of directories to search for read-only configuration
-        files, from highest priority (user writable) to lowest (system defaults).
-        Order of preference: [$XDG_CONFIG_HOME/app_name, $XDG_CONFIG_DIRS/app_name...]
-        """
-        user_config_path: Path = self.get_config_dir()
-        system_search_paths: List[Path] = self._get_xdg_search_dirs(
-            "XDG_CONFIG_DIRS", self._default_config_dirs
-        )
-        app_system_paths: List[Path] = [p / self.app_name for p in system_search_paths]
-        return [user_config_path] + app_system_paths
-
     def get_data_search_paths(self) -> List[Path]:
         """
         Returns an ordered list of directories to search for read-only data files

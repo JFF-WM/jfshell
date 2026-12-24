@@ -293,16 +293,6 @@ class ControlCenterHelpers:
                 "dialog-error-symbolic",
             )
 
-    def _generate_plugin_map(self, config):
-        plugin_map = {}
-        for full_id in config.keys():
-            if full_id.startswith("org.jfshell.plugin."):
-                short_name = full_id.split(".")[-1]
-                plugin_map[short_name] = full_id
-            else:
-                plugin_map[full_id] = full_id
-        return plugin_map
-
     def read_widget_value(self, widget):
         """The value a control holds, in the type the setting had when it was loaded."""
         if isinstance(widget, (Adw.SwitchRow, Gtk.Switch)):
@@ -343,10 +333,6 @@ class ControlCenterHelpers:
             current_level[key] = self.read_widget_value(value_widget)
         if section:
             self.parent.config[full_config_key] = section
-
-    def save_category(self, category_name):
-        """Saves one category."""
-        self._save([category_name])
 
     def save_dirty(self):
         """Saves every category that was edited, with a single write of config.kdl."""

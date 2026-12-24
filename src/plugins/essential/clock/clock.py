@@ -159,12 +159,4 @@ def get_plugin_class():
 
             schedule_next_update()
 
-        def stop_updates(self):
-            """
-            Stops the scheduled clock updates by removing the self.glib timeout source.
-            """
-            if self.update_timeout_id:
-                self.glib.source_remove(self.update_timeout_id)
-                self.update_timeout_id = None
-
     return ClockPlugin

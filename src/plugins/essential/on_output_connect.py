@@ -18,8 +18,6 @@ def get_plugin_class():
     class PanelOutputMoverPlugin(BasePlugin):
         """Move the panel to the first available output when its current one is disabled."""
 
-        PLUGIN_NAME = "panel_output_mover"
-
         def __init__(self, panel_instance):
             super().__init__(panel_instance)
             self.panel = panel_instance

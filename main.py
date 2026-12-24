@@ -7,34 +7,21 @@ import subprocess
 import json as std_json
 import gi
 import sys
-import time
 import tempfile
 from pathlib import Path
 
-from gi.repository import Gio
-from src.core.compositor.ipc import IPC, jff_msg
+from src.core.compositor.ipc import jff_msg
 from src.ipc.server import EventServer
 from src.core.log_setup import setup_logging
 from src.shared import kdl_config
 
-gi.require_version("Gio", "2.0")
-
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 XDG_CONFIG_HOME = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config"))
-XDG_CACHE_HOME = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
-XDG_DATA_HOME = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local" / "share"))
 
 DEFAULT_CONFIG_PATH = XDG_CONFIG_HOME / "jfshell"
-GTK_LAYER_SHELL_INSTALL_PATH = Path(
-    os.getenv("GTK_LAYER_SHELL_PATH", XDG_DATA_HOME / "lib" / "gtk4-layer-shell")
-)
 # Optional source of default config; set JFSHELL_REPO to a git URL to enable.
 JFSHELL_REPO = os.getenv("JFSHELL_REPO", "")
-TEMP_DIRS = {
-    "gtk_layer_shell": XDG_CACHE_HOME / "gtk4-layer-shell",
-    "jfshell": XDG_CACHE_HOME / "jfshell",
-}
 CONFIG_SUBDIR = "jfshell/config"
 DEFAULT_SYSTEM_CONFIG = Path(
     os.getenv("JFSHELL_SYSTEM_CONFIG", "/usr/share/jfshell/default-config")
@@ -46,65 +33,6 @@ if os.path.exists("/nix/store") and not DEFAULT_SYSTEM_CONFIG.exists():
         DEFAULT_SYSTEM_CONFIG = nix_system_config
 
 logger = setup_logging(level=logging.INFO)
-sock = IPC()
-
-# jff has no bindings concept, clear_bindings() is now a shim on IPC,
-# but keep the try/except so a stale IPC version does not crash startup.
-try:
-    sock.clear_bindings()
-except Exception:
-    pass
-
-
-class ConfigWatcher:
-    """
-    Manages filesystem monitoring for configuration files using Gio.FileMonitor.
-
-    A generic watcher that only logs changes.
-    """
-
-    def __init__(self, watched_path, callback):
-        self.callback = callback
-        self._watched = Path(watched_path).resolve()
-        self.last = 0.0
-        self.gio_file = Gio.File.new_for_path(str(self._watched))
-        self.monitor = None
-        self.logger = logging.getLogger("JFShellLogger")
-
-    def _on_file_changed(self, monitor, file, other_file, event_type):
-        if event_type in (
-            Gio.FileMonitorEvent.CHANGES_DONE_HINT,
-            Gio.FileMonitorEvent.MOVED,
-        ):
-            now = time.time()
-            if now - self.last > 1.0:
-                self.last = now
-                try:
-                    self.logger.info(
-                        "Watched configuration file modified; invoking callback."
-                    )
-                    self.callback()
-                except Exception:
-                    self.logger.exception("reload callback failed")
-
-    def start(self):
-        if not self._watched.exists():
-            self.logger.warning(f"File to monitor does not exist: {self._watched}")
-            return
-        try:
-            self.monitor = self.gio_file.monitor_file(Gio.FileMonitorFlags.NONE, None)
-            self.monitor.connect("changed", self._on_file_changed)
-            self.logger.info(f"Gio.FileMonitor started for: {self._watched}")
-        except Exception as e:
-            self.logger.error(f"Failed to start Gio.FileMonitor: {e}")
-            self.monitor = None
-
-    def stop(self):
-        if self.monitor:
-            self.monitor.cancel()
-
-    def join(self, timeout=None):
-        pass
 
 
 def global_exception_handler(exc_type, exc_value, exc_traceback):
@@ -120,24 +48,6 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
 
 
 sys.excepthook = global_exception_handler
-
-
-def restart_application():
-    logger.info("Restarting jfshell...")
-    python = sys.executable
-    os.execv(python, [python] + sys.argv)
-
-
-def start_config_watcher():
-    """
-    jfshell's own config.kdl is already watched by ConfigHandler; there is no
-    compositor config to watch under jff. Kept as a no-op so main() stays unchanged.
-    """
-    return None
-
-
-def cleanup_resources():
-    logger.info("Cleaning up resources before restart...")
 
 
 def _ipc_server_target(ready_event, container, logger):
@@ -194,7 +104,6 @@ def load_panel(ipc_server):
             ("Gtk4LayerShell", "1.0"),
             ("Gtk", "4.0"),
             ("Gdk", "4.0"),
-            ("Playerctl", "2.0"),
             ("Adw", "1"),
         ]:
             try:
@@ -374,9 +283,7 @@ def ensure_ipc_available():
 
 
 def main():
-    watcher = None
     try:
-        # No compositor-specific startup: no config watcher, no plugin whitelisting.
         ensure_ipc_available()
         check_config_path()
         ipc_server = start_ipc_server(logger)
@@ -391,14 +298,6 @@ def main():
     except Exception:
         logger.critical("Fatal error during initialization", exc_info=True)
         raise
-    finally:
-        if watcher:
-            try:
-                watcher.stop()
-                watcher.join(timeout=1.0)
-            except Exception:
-                pass
-        cleanup_resources()
 
 
 if __name__ == "__main__":

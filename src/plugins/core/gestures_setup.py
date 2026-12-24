@@ -88,13 +88,6 @@ def get_plugin_class():
             widget.add_controller(gesture)
             self.gestures[widget] = gesture
 
-        def remove_gesture(self, widget) -> None:
-            """Remove gesture controller from widget."""
-            if widget in self.gestures:
-                gesture = self.gestures[widget]
-                widget.remove_controller(gesture)
-                del self.gestures[widget]
-
         def _handle_single_click(self, callback):
             self._click_timeout_id = None
             self.execute_callback(callback)

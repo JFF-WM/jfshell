@@ -4,8 +4,6 @@ from src.plugins.experimental.calendar._calendar_info import (
     MAX_WORLD_CLOCKS,
     clean_zone_list,
     day_facts,
-    format_day_summary,
-    moon_phase,
     sun_times,
     world_clocks,
     zone_label,
@@ -30,14 +28,6 @@ def test_day_facts_at_the_edges_of_the_year():
     assert day_facts(date(2026, 1, 1)).day_of_year == 1
     assert day_facts(date(2026, 12, 31)).days_left == 0
     assert day_facts(date(2024, 12, 31)).day_of_year == 366
-
-
-def test_summary_uses_singular_for_one_day():
-    assert (
-        format_day_summary(day_facts(date(2026, 11, 24)))
-        == "Week 48 · Day 328 · 37 days left"
-    )
-    assert format_day_summary(day_facts(date(2026, 12, 30))).endswith("1 day left")
 
 
 # --- sun ---------------------------------------------------------------------
@@ -74,38 +64,6 @@ def test_sun_times_polar_day_and_night():
 
 
 # --- moon --------------------------------------------------------------------
-
-
-def test_moon_is_new_at_the_reference_moment():
-    phase = moon_phase(datetime(2000, 1, 6, 18, 14, tzinfo=UTC))
-    assert phase.name == "New moon"
-    assert phase.illumination < 0.01
-
-
-def test_moon_is_full_on_a_known_full_moon():
-    phase = moon_phase(datetime(2000, 1, 21, 4, 40, tzinfo=UTC))
-    assert phase.name == "Full moon"
-    assert phase.illumination > 0.95
-
-
-def test_moon_waxes_then_wanes():
-    start = datetime(2000, 1, 6, 18, 14, tzinfo=UTC)
-    names = [moon_phase(start + timedelta(days=d)).name for d in (3.7, 7.4, 11, 18, 22, 26)]
-    assert names == [
-        "Waxing crescent",
-        "First quarter",
-        "Waxing gibbous",
-        "Waning gibbous",
-        "Last quarter",
-        "Waning crescent",
-    ]
-
-
-def test_moon_age_stays_inside_one_month():
-    for days in range(0, 4000, 97):
-        phase = moon_phase(datetime(2000, 1, 1, tzinfo=UTC) + timedelta(days=days))
-        assert 0 <= phase.age_days < 29.6
-        assert 0 <= phase.illumination <= 1
 
 
 # --- world clocks ------------------------------------------------------------

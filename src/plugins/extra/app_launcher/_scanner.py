@@ -156,9 +156,6 @@ class AppScanner:
             def get_generic_name(self):
                 return generic_name
 
-            def get_exec(self):
-                return exec_cmd
-
             def get_icon(self):
                 if not icon_name:
                     return None

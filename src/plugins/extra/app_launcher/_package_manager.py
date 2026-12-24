@@ -172,15 +172,6 @@ class PackageHelper:
                 win.window.connect("destroy", on_window_destroy)
 
             self.plugin.glib.idle_add(launch_gui)
-
-            if hasattr(self.plugin, "center_view_on_output"):
-
-                def configure_uninstall_view():
-                    id_found = self.plugin.view_id_found(title="Flatpak Uninstaller")
-                    if id_found:
-                        self.plugin.center_view_on_output(id_found[0])
-
-                self.plugin.glib.timeout_add(200, configure_uninstall_view)
             return
 
         terminal = self._get_terminal()

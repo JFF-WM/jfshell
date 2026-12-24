@@ -110,8 +110,4 @@ def get_plugin_class():
             except Exception as e:
                 self.logger.error(f"Error updating button visibility: {e}")
 
-        def log_error(self, message):
-            """Log an error message."""
-            self.logger.error(message)
-
     return NotifyWatcherPlugin

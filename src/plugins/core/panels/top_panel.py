@@ -21,8 +21,6 @@ def get_plugin_class():
             Initialize the TopPanelPlugin and prepare its UI structure.
             """
             super().__init__(panel_instance)
-            self._deferred_widgets_attached = False
-            self.is_top_panel_ready = False
 
         # The styles for the classes below (panel-fit, panel-fit-keep) live in
         # top-panel.css.
@@ -254,7 +252,6 @@ def get_plugin_class():
             self.obj.top_panel_scrolled_window.set_focus_on_click(False)
 
             self.main_widget = (self.obj.top_panel_scrolled_window, "set_child")
-            self.is_top_panel_ready = True
 
         def add_css_class(self):
             widgets = [
