@@ -1,0 +1,31 @@
+// Settings of screenshot: types, defaults and descriptions.
+// Change values in ~/.config/jfshell/config.kdl, not here.
+org.jfshell.plugin.screenshot {
+    settings {
+        shortcut {
+            type "string"
+            default "Shift+Print"
+            hint "Chooses an area to take, whatever window is in use. Empty: none. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
+        }
+        after {
+            type "string"
+            default "edit"
+            hint "What happens with a new picture: edit (opens it to draw on it), copy, save, or both (copies and saves it)."
+        }
+        delay {
+            type "int"
+            default 0
+            hint "Seconds to wait before the picture is taken, for example to open a menu."
+        }
+        pointer {
+            type "bool"
+            default false
+            hint "Whether the pointer is in the pictures of an area or a monitor."
+        }
+        folder {
+            type "string"
+            default ""
+            hint "Folder for the pictures. Empty: Pictures/Screenshots, where jff puts its own."
+        }
+    }
+}

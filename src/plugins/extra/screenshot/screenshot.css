@@ -1,0 +1,340 @@
+/* The popover is a CSS child of the panel: the .shot prefix is what makes these
+   rules win over the panel's own ".single-panel button". */
+
+.shot {
+  padding: 6px;
+}
+
+.shot button,
+.shot-pill button,
+.shot-head button {
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background-image: none;
+  box-shadow: none;
+}
+
+.shot .shot-strong {
+  font-size: 1.12em;
+  font-weight: 700;
+}
+
+.shot .shot-small {
+  font-size: 0.86em;
+}
+
+.shot .shot-dim,
+.shot-dim {
+  font-size: 0.88em;
+  opacity: 0.7;
+}
+
+.shot button.shot-area {
+  padding: 15px 16px;
+  border-radius: 15px;
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 82%,
+    #0c2a55
+  );
+}
+
+.shot button.shot-area:hover {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.shot button.shot-area label,
+.shot button.shot-area image {
+  color: #ffffff;
+}
+
+.shot button.shot-area .shot-small {
+  opacity: 0.85;
+}
+
+.shot button.shot-area .shot-keys {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background-color: rgba(255, 255, 255, 0.2);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.shot .shot-picture {
+  border-radius: 9px;
+  background-color: alpha(currentColor, 0.1);
+}
+
+.shot button.shot-target,
+.shot button.shot-window {
+  padding: 0;
+  border-radius: 11px;
+  background-color: transparent;
+}
+
+.shot button.shot-target {
+  outline: 2px solid alpha(currentColor, 0.16);
+  outline-offset: -2px;
+}
+
+.shot button.shot-target:hover {
+  background-color: transparent;
+  outline-color: var(--theme-status-accent, #3584e4);
+}
+
+.shot button.shot-window {
+  padding: 4px;
+}
+
+.shot button.shot-window:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 30%,
+    transparent
+  );
+}
+
+.shot .shot-name {
+  margin: 6px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background-color: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.shot button.shot-chip {
+  padding: 6px 9px;
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.09);
+  font-size: 0.88em;
+}
+
+.shot button.shot-chip:hover {
+  background-color: alpha(currentColor, 0.17);
+}
+
+.shot button.shot-chip.on {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-status-accent, #3584e4) 34%,
+    transparent
+  );
+}
+
+.shot button.shot-link {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background-color: transparent;
+  font-size: 0.88em;
+}
+
+.shot button.shot-link:hover {
+  background-color: alpha(currentColor, 0.1);
+}
+
+/* Over a picture the colours stay the same in both themes */
+
+window.shot-cover {
+  background-color: transparent;
+}
+
+.shot-screen,
+.shot-canvas {
+  color: var(--theme-status-accent, #3584e4);
+}
+
+.shot-pill {
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 17px;
+  background-color: rgba(24, 26, 32, 0.94);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+  color: #f3f4f7;
+}
+
+.shot-pill label,
+.shot-pill image {
+  color: #f3f4f7;
+}
+
+.shot-pill button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 11px;
+  background-color: transparent;
+  font-weight: 600;
+}
+
+.shot-pill button:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.shot-pill button:disabled {
+  opacity: 0.35;
+}
+
+.shot-pill button.on,
+.shot-pill button.shot-go,
+.shot-head button.shot-go {
+  background-color: var(--theme-status-accent, #3584e4);
+}
+
+.shot-pill button.shot-go:hover,
+.shot-head button.shot-go:hover {
+  filter: brightness(1.12);
+}
+
+.shot-pill button.on image,
+.shot-pill button.shot-go label,
+.shot-pill button.shot-go image,
+.shot-head button.shot-go label,
+.shot-head button.shot-go image {
+  color: #ffffff;
+}
+
+.shot-divider {
+  min-width: 1px;
+  margin: 7px 5px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.shot-hint {
+  margin-top: 44px;
+  padding: 11px 18px;
+}
+
+.shot-size {
+  padding: 3px 9px;
+  border-radius: 9px;
+  background-color: rgba(24, 26, 32, 0.9);
+  color: #ffffff;
+  font-size: 0.88em;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.shot-countdown {
+  padding: 10px 18px;
+  font-size: 1.5em;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+/* The editor */
+
+window#jfshell-screenshot {
+  background-color: var(--color-bg-popover);
+  color: var(--theme-fg-label-primary);
+}
+
+.shot-head {
+  padding: 12px 14px 12px 20px;
+}
+
+.shot-title {
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.shot-head button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 11px;
+  font-weight: 600;
+}
+
+.shot-pill button.shot-worded,
+.shot-head button.shot-worded {
+  padding: 0 11px;
+}
+
+.shot-head button.shot-plain {
+  background-color: alpha(currentColor, 0.08);
+}
+
+.shot-head button.shot-plain:hover {
+  background-color: alpha(currentColor, 0.16);
+}
+
+.shot-head button.shot-close {
+  margin-left: 8px;
+  border-radius: 18px;
+}
+
+window#jfshell-screenshot .shot-canvas {
+  background-color: alpha(#7f8694, 0.12);
+}
+
+.shot-tools {
+  margin-bottom: 18px;
+}
+
+.shot-message {
+  margin-top: 16px;
+  padding: 9px 18px;
+  font-weight: 600;
+}
+
+.shot-pill button.shot-colour {
+  min-width: 26px;
+  padding: 0;
+}
+
+.shot-pill button.shot-colour.on {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.shot-dot {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.shot-width {
+  border-radius: 50%;
+  background-color: #f3f4f7;
+}
+
+.shot-colour-ff3b4e {
+  background-color: #ff3b4e;
+}
+
+.shot-colour-ffb020 {
+  background-color: #ffb020;
+}
+
+.shot-colour-2fbf71 {
+  background-color: #2fbf71;
+}
+
+.shot-colour-3b82f6 {
+  background-color: #3b82f6;
+}
+
+.shot-colour-a855f7 {
+  background-color: #a855f7;
+}
+
+.shot-colour-ffffff {
+  background-color: #ffffff;
+}
+
+.shot-colour-16181d {
+  background-color: #16181d;
+}
+
+.shot-entry {
+  min-width: 180px;
+  min-height: 0;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background-color: rgba(24, 26, 32, 0.88);
+  color: #ffffff;
+  font-weight: 700;
+}

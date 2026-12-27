@@ -650,6 +650,12 @@ class IPC:
         return bool(r.get("ok"))
 
     @handle_ipc_error
+    def cursor_position(self) -> Optional[tuple]:
+        """Where the pointer is, ``(x, y)`` in the shared space."""
+        r = jff_msg("cursor-position")
+        return (r["x"], r["y"]) if "x" in r and "y" in r else None
+
+    @handle_ipc_error
     def type_key(self, key: str) -> bool:
         """Press and release a key (``ctrl+v``) in the window with the keyboard."""
         return bool(jff_msg(f"type-key {key}").get("ok"))

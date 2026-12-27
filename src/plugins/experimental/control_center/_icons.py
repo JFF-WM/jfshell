@@ -50,6 +50,7 @@ _CATEGORIES = {
     "power": "power",
     "power_icon": "battery-3",
     "screen_recorder": "video",
+    "screenshot": "screenshot",
     "settings_demo": "settings-automation",
     "system_monitor": "chart-line",
     "universal_update": "download",

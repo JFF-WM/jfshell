@@ -456,6 +456,8 @@ msgstr "mais {rest}"
 #: src/plugins/experimental/dbus/notification/_popup_view.py
 #: src/plugins/extra/app_launcher/_install_window.py
 #: src/plugins/extra/app_launcher/_uninstall_window.py
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
 msgid "Close"
 msgstr "Fechar"
 
@@ -1882,6 +1884,8 @@ msgstr "Atualizar a cada (min)"
 #: src/plugins/experimental/control_center/control_center.py
 #: src/plugins/experimental/jfremote/_phone.py
 #: src/plugins/experimental/notes/_notes_quick.py
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
 msgid "Save"
 msgstr "Salvar"
 
@@ -1982,6 +1986,8 @@ msgstr "Mude antes de colar"
 #: src/plugins/experimental/clipboard/_clipboard_detail.py
 #: src/plugins/experimental/dbus/notification/_popup_view.py
 #: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
 msgid "Copy"
 msgstr "Copiar"
 
@@ -2005,6 +2011,7 @@ msgid "Drop what only follows you around"
 msgstr "Tira o que só serve para seguir você"
 
 #: src/plugins/experimental/clipboard/_clipboard_detail.py
+#: src/plugins/extra/screenshot/_select.py
 msgid "Edit"
 msgstr "Editar"
 
@@ -2019,6 +2026,7 @@ msgstr "Preenche os campos de um formulário"
 
 #: src/plugins/experimental/clipboard/_clipboard_detail.py
 #: src/plugins/extra/app_launcher/_menu.py
+#: src/plugins/extra/screenshot/_editor.py
 msgid "Hide"
 msgstr "Esconder"
 
@@ -2195,6 +2203,8 @@ msgid "Pinned"
 msgstr "Fixados"
 
 #: src/plugins/experimental/clipboard/_clipboard_helpers.py
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
 #: src/plugins/essential/window_title/window_title.kdl
 msgid "Text"
 msgstr "Texto"
@@ -2444,6 +2454,7 @@ msgid "Pictures"
 msgstr "Imagens"
 
 #: src/plugins/experimental/clipboard/clipboard_cycle.kdl
+#: src/plugins/extra/screenshot/screenshot.kdl
 msgid "Shortcut"
 msgstr "Atalho"
 
@@ -2953,18 +2964,23 @@ msgstr "Mostra os avisos de notificação na tela."
 
 #: src/plugins/experimental/dbus/notification/_popup_view.py
 #: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/screenshot/screenshot.py
 msgid "Copied"
 msgstr "Copiado"
 
 #: src/plugins/experimental/dbus/notification/_popup_view.py
 #: src/plugins/extra/desktop/desktop.py
 #: src/plugins/extra/desktop/desktop.kdl
+#: src/plugins/extra/screenshot/screenshot.kdl
 msgid "Folder"
 msgstr "Pasta"
 
 #: src/plugins/experimental/dbus/notification/_popup_view.py
 #: src/plugins/experimental/notes/_notes_glance.py
 #: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/screenshot.py
+#: src/plugins/extra/screenshot/screenshot.kdl
 msgid "Screenshot"
 msgstr "Captura de tela"
 
@@ -3942,6 +3958,7 @@ msgid "Scan with the phone"
 msgstr "Escaneie com o celular"
 
 #: src/plugins/experimental/jfremote/_pages.py
+#: src/plugins/extra/screenshot/_view.py
 msgid "Screens"
 msgstr "Telas"
 
@@ -4996,6 +5013,7 @@ msgid "Remove the video"
 msgstr "Remover o vídeo"
 
 #: src/plugins/experimental/notes/_notes_window.py
+#: src/plugins/extra/screenshot/screenshot.py
 msgid "Saved"
 msgstr "Salvo"
 
@@ -5176,6 +5194,7 @@ msgid "Only images and videos can be added"
 msgstr "Só é possível adicionar imagens e vídeos"
 
 #: src/plugins/experimental/notes/notes.py
+#: src/plugins/extra/screenshot/screenshot.py
 msgid "Saved as a note"
 msgstr "Salvo como nota"
 
@@ -6625,6 +6644,7 @@ msgid "Could not rename the item."
 msgstr "Não foi possível renomear o item."
 
 #: src/plugins/extra/desktop/desktop.py
+#: src/plugins/extra/screenshot/_editor.py
 msgid "Cut"
 msgstr "Recortar"
 
@@ -6755,6 +6775,7 @@ msgstr ""
 
 #: src/plugins/extra/screen_recorder/_saved.py
 #: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screenshot/_view.py
 msgid "Open folder"
 msgstr "Abrir pasta"
 
@@ -6849,6 +6870,7 @@ msgid "Drag over the screen to choose the area"
 msgstr "Arraste sobre a tela para escolher a área"
 
 #: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screenshot/_select.py
 msgid "Esc cancels"
 msgstr "Esc cancela"
 
@@ -6866,10 +6888,12 @@ msgid "Microphone"
 msgstr "Microfone"
 
 #: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screenshot/_view.py
 msgid "No pointer"
 msgstr "Sem ponteiro"
 
 #: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screenshot/_view.py
 msgid "No wait"
 msgstr "Sem espera"
 
@@ -6887,6 +6911,8 @@ msgid "Play {name}"
 msgstr "Assistir {name}"
 
 #: src/plugins/extra/screen_recorder/_view.py
+#: src/plugins/extra/screenshot/_view.py
+#: src/plugins/extra/screenshot/screenshot.kdl
 msgid "Pointer"
 msgstr "Ponteiro"
 
@@ -7044,6 +7070,248 @@ msgstr "Não foi possível compilar o codificador de gravação de tela"
 #, python-brace-format
 msgid "{state} {time_text}. Middle click stops it"
 msgstr "{state} {time_text}. Clique do meio para parar"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Amber"
+msgstr "Âmbar"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Arrow"
+msgstr "Seta"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Black"
+msgstr "Preto"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Blue"
+msgstr "Azul"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Box"
+msgstr "Retângulo"
+
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
+msgid "Copy the picture (Ctrl+C)"
+msgstr "Copiar a imagem (Ctrl+C)"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Copy the words in it"
+msgstr "Copiar o texto da imagem"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Crop"
+msgstr "Cortar"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Cut it (Enter)"
+msgstr "Cortar (Enter)"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Green"
+msgstr "Verde"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "It is not saved. Close again to throw it away."
+msgstr "Não foi salva. Feche de novo para descartar."
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Marker"
+msgstr "Marca-texto"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Medium"
+msgstr "Médio"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "New screenshot"
+msgstr "Nova captura de tela"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Oval"
+msgstr "Elipse"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Pen"
+msgstr "Caneta"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Purple"
+msgstr "Roxo"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Put it in a note"
+msgstr "Colocar em uma nota"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Red"
+msgstr "Vermelho"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Refazer (Ctrl+Shift+Z)"
+
+#: src/plugins/extra/screenshot/_editor.py
+#: src/plugins/extra/screenshot/_select.py
+msgid "Save as a file (Ctrl+S)"
+msgstr "Salvar como arquivo (Ctrl+S)"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Step number"
+msgstr "Número da etapa"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Thick"
+msgstr "Grosso"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Thin"
+msgstr "Fino"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "Undo (Ctrl+Z)"
+msgstr "Desfazer (Ctrl+Z)"
+
+#: src/plugins/extra/screenshot/_editor.py
+msgid "White"
+msgstr "Branco"
+
+#: src/plugins/extra/screenshot/_model.py
+msgid "Copy and save"
+msgstr "Copiar e salvar"
+
+#: src/plugins/extra/screenshot/_model.py
+msgid "Then copy"
+msgstr "Depois copiar"
+
+#: src/plugins/extra/screenshot/_model.py
+msgid "Then edit"
+msgstr "Depois editar"
+
+#: src/plugins/extra/screenshot/_model.py
+msgid "Then save"
+msgstr "Depois salvar"
+
+#: src/plugins/extra/screenshot/_select.py
+msgid "Click to take a window"
+msgstr "Clique para capturar uma janela"
+
+#: src/plugins/extra/screenshot/_select.py
+msgid "Copy the words in it (T)"
+msgstr "Copiar o texto da imagem (T)"
+
+#: src/plugins/extra/screenshot/_select.py
+msgid "Drag to choose an area"
+msgstr "Arraste para escolher uma área"
+
+#: src/plugins/extra/screenshot/_select.py
+msgid "Draw on it (E)"
+msgstr "Desenhar na imagem (E)"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Choose an area"
+msgstr "Escolher uma área"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Drag over the screen, or click a window"
+msgstr "Arraste sobre a tela ou clique em uma janela"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Last screenshots"
+msgstr "Últimas capturas"
+
+#: src/plugins/extra/screenshot/_view.py
+#, python-brace-format
+msgid "Take {name}"
+msgstr "Capturar {name}"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Time to get ready: click for the next one"
+msgstr "Tempo de preparo: clique para o próximo"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "What happens with the picture: click for the next one"
+msgstr "O que acontece com a imagem: clique para a próxima opção"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Whether the pointer is in the picture"
+msgstr "Se o ponteiro aparece na imagem"
+
+#: src/plugins/extra/screenshot/_view.py
+msgid "Windows"
+msgstr "Janelas"
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "After"
+msgstr "Depois"
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "Chooses an area to take, whatever window is in use. Empty: none. Needs 'global-hotkeys #true' in the config of jff. Used after a restart of the panel."
+msgstr "Escolhe uma área para capturar, seja qual for a janela em uso. Vazio: nenhum. Precisa de 'global-hotkeys #true' na configuração do jff. Vale depois de reiniciar o painel."
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "Delay"
+msgstr "Espera"
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "Folder for the pictures. Empty: Pictures/Screenshots, where jff puts its own."
+msgstr "Pasta das imagens. Vazio: Pictures/Screenshots, onde o jff guarda as dele."
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "Seconds to wait before the picture is taken, for example to open a menu."
+msgstr "Segundos de espera antes da captura, por exemplo para abrir um menu."
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "What happens with a new picture: edit (opens it to draw on it), copy, save, or both (copies and saves it)."
+msgstr "O que acontece com uma imagem nova: edit (abre para desenhar), copy (copia), save (salva) ou both (copia e salva)."
+
+#: src/plugins/extra/screenshot/screenshot.kdl
+msgid "Whether the pointer is in the pictures of an area or a monitor."
+msgstr "Se o ponteiro aparece nas imagens de uma área ou de um monitor."
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "Copied to the clipboard."
+msgstr "Copiada para a área de transferência."
+
+#: src/plugins/extra/screenshot/screenshot.py
+#, python-brace-format
+msgid "Copied: {words}"
+msgstr "Copiado: {words}"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "Screenshot saved"
+msgstr "Captura salva"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "Take a screenshot"
+msgstr "Capturar a tela"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "Takes a picture of an area, a window or a monitor, and draws on it: arrows, text, step numbers, a marker, and squares over what is private."
+msgstr "Captura uma área, uma janela ou um monitor e permite desenhar na imagem: setas, texto, números de etapa, marca-texto e quadrados sobre o que é privado."
+
+#: src/plugins/extra/screenshot/screenshot.py
+#, python-brace-format
+msgid "The screenshot did not work: {problem}"
+msgstr "A captura não funcionou: {problem}"
+
+#: src/plugins/extra/screenshot/screenshot.py
+#, python-brace-format
+msgid "The screenshot was not kept: {problem}"
+msgstr "A captura não foi guardada: {problem}"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "the window is gone"
+msgstr "a janela foi fechada"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "The words could not be read"
+msgstr "Não foi possível ler o texto"
+
+#: src/plugins/extra/screenshot/screenshot.py
+msgid "There are no words in it"
+msgstr "Não há texto na imagem"
 
 #: src/plugins/extra/wayaudio/_levels.py
 msgid "1 hidden app"
