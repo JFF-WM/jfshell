@@ -232,6 +232,17 @@ window.jfremote-backdrop {
   background-color: #ebdbb2;
 }
 
+.jfremote-box .jfremote-address {
+  font-size: 1.15em;
+}
+
+.jfremote-box .jfremote-typed {
+  font-family: monospace;
+  font-size: 2.4em;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
 .jfremote-box .jfremote-wait {
   padding: 120px;
 }

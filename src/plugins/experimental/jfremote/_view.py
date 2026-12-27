@@ -90,7 +90,7 @@ class RemoteView(Gtk.Stack):
         self.disconnect_all.set_halign(Gtk.Align.FILL)
         side.append(self.disconnect_all)
         self.pair_button = button(
-            tr("Pair a phone"), self.open_pairing, "jfremote-go", icon_name="scan"
+            tr("Pair a device"), self.open_pairing, "jfremote-go", icon_name="scan"
         )
         side.append(self.pair_button)
 

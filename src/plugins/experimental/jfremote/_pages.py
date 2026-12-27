@@ -3,7 +3,7 @@
 import base64
 import time
 
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 
 
@@ -30,7 +30,7 @@ def qr_texture(data_uri):
 
 
 class PairPage(Gtk.Box):
-    """Choose what the phone may do, scan the code."""
+    """A phone scans the code, a browser on another computer has it typed."""
 
     INTRO, WAITING, CODE, EXPIRED, FAILED = range(5)
 
@@ -44,8 +44,26 @@ class PairPage(Gtk.Box):
         self.add_css_class("jfremote-page")
         self.actions = actions
         self.view_only = False
+        self.browser = False
         self.stage = self.INTRO
         self.code = {}
+
+        kinds = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, homogeneous=True)
+        self.phone_button = button(
+            tr("Phone"),
+            lambda: self._choose(self.view_only, False),
+            "jfremote-toggle",
+            icon_name="device-mobile",
+        )
+        self.browser_button = button(
+            tr("Browser"),
+            lambda: self._choose(self.view_only, True),
+            "jfremote-toggle",
+            icon_name="world",
+        )
+        kinds.append(self.phone_button)
+        kinds.append(self.browser_button)
+        self.append(kinds)
 
         self.picture = Gtk.Box(halign=Gtk.Align.CENTER)
         self.title = label("", "jfremote-title", center=True)
@@ -55,22 +73,24 @@ class PairPage(Gtk.Box):
         self.append(self.title)
         self.append(self.text)
 
-        choices = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, homogeneous=True)
+        self.choices = Gtk.Box(
+            spacing=8, halign=Gtk.Align.CENTER, homogeneous=True
+        )
         self.control_button = button(
             tr("May control"),
-            lambda: self._choose(False),
+            lambda: self._choose(False, False),
             "jfremote-toggle",
             icon_name="mouse",
         )
         self.view_button = button(
             tr("Only watch"),
-            lambda: self._choose(True),
+            lambda: self._choose(True, False),
             "jfremote-toggle",
             icon_name="eye",
         )
-        choices.append(self.control_button)
-        choices.append(self.view_button)
-        self.append(choices)
+        self.choices.append(self.control_button)
+        self.choices.append(self.view_button)
+        self.append(self.choices)
 
         self.buttons = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         self.new_button = button(
@@ -78,7 +98,7 @@ class PairPage(Gtk.Box):
         )
         self.copy_button = button(
             tr("Copy link"),
-            lambda: actions.copy(self.code.get("uri", ""), tr("Link copied")),
+            lambda: actions.copy(self._link(), tr("Link copied")),
             "jfremote-plain",
             icon_name="copy",
         )
@@ -87,10 +107,21 @@ class PairPage(Gtk.Box):
         self.append(self.buttons)
         self.show_stage(self.INTRO)
 
-    def _choose(self, view_only):
-        if view_only == self.view_only:
+    @property
+    def choice(self):
+        """What the code is for: (only watch, a browser)."""
+        return self.view_only and not self.browser, self.browser
+
+    def _address(self):
+        return f"https://{self.code.get('host')}:{self.code.get('port')}"
+
+    def _link(self):
+        return self._address() if self.browser else str(self.code.get("uri") or "")
+
+    def _choose(self, view_only, browser):
+        if (view_only, browser) == (self.view_only, self.browser):
             return
-        self.view_only = view_only
+        self.view_only, self.browser = view_only, browser
         if self.stage in (self.CODE, self.WAITING):
             self.start()
         else:
@@ -98,7 +129,7 @@ class PairPage(Gtk.Box):
 
     def start(self):
         self.show_stage(self.WAITING)
-        self.actions.start_pairing(self.view_only)
+        self.actions.start_pairing(*self.choice)
 
     def show_code(self, reply):
         self.code = reply
@@ -114,6 +145,11 @@ class PairPage(Gtk.Box):
             address = f"{self.code.get('host')}:{self.code.get('port')}"
             self.text.set_text(
                 tr(
+                    "Good for {countdown}. The browser warns about the certificate the first time, that is expected.",
+                    countdown=model.countdown(left),
+                )
+                if self.browser
+                else tr(
                     "Good for {countdown}. Open the jfconnect app and scan it.\nThis computer is {address}",
                     countdown=model.countdown(left),
                     address=address,
@@ -125,13 +161,30 @@ class PairPage(Gtk.Box):
         for widget, on in (
             (self.control_button, not self.view_only),
             (self.view_button, self.view_only),
+            (self.phone_button, not self.browser),
+            (self.browser_button, self.browser),
         ):
             (widget.add_css_class if on else widget.remove_css_class)("on")
+        # a browser that may only watch has nothing to do
+        self.choices.set_visible(not self.browser)
         clear(self.picture)
         texture = qr_texture(str(self.code.get("qr") or "")) if (
-            stage == self.CODE
+            stage == self.CODE and not self.browser
         ) else None
-        if texture is not None:
+        if stage == self.CODE and self.browser:
+            typed = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            typed.add_css_class("jfremote-card")
+            for words, name in (
+                (self._address(), "jfremote-address"),
+                (str(self.code.get("code") or ""), "jfremote-typed"),
+            ):
+                line = label(words, name, center=True)
+                line.set_ellipsize(Pango.EllipsizeMode.NONE)
+                line.set_selectable(True)
+                line.set_focusable(False)
+                typed.append(line)
+            self.picture.append(typed)
+        elif texture is not None:
             code = Gtk.Picture(paintable=texture, can_shrink=False)
             code.add_css_class("jfremote-code")
             code.set_overflow(Gtk.Overflow.HIDDEN)
@@ -143,12 +196,16 @@ class PairPage(Gtk.Box):
             wait.add_css_class("jfremote-wait")
             self.picture.append(wait)
         else:
-            self.picture.append(badge("scan", 34, big=True))
+            self.picture.append(
+                badge("world" if self.browser else "scan", 34, big=True)
+            )
         self.title.set_text(
             {
-                self.INTRO: tr("Pair a phone"),
+                self.INTRO: tr("Pair a browser") if self.browser else tr("Pair a phone"),
                 self.WAITING: tr("Making a code"),
-                self.CODE: tr("Scan with the phone"),
+                self.CODE: tr("Open the address there and type the code")
+                if self.browser
+                else tr("Scan with the phone"),
                 self.EXPIRED: tr("The code ran out"),
                 self.FAILED: tr("No code this time"),
             }[stage]
@@ -156,6 +213,11 @@ class PairPage(Gtk.Box):
         self.text.set_text(
             {
                 self.INTRO: tr(
+                    "Use the apps and games of this computer in a browser on another one. "
+                    "That browser may open anything here."
+                )
+                if self.browser
+                else tr(
                     "Use your phone as a touchpad, a gamepad or a screen. "
                     "Choose what it may do, then scan the code with the jfconnect app."
                 ),
@@ -164,7 +226,7 @@ class PairPage(Gtk.Box):
                 self.FAILED: error,
             }.get(stage, "")
         )
-        if stage == self.CODE and texture is None:
+        if stage == self.CODE and texture is None and not self.browser:
             self.title.set_text(tr("Open this link on the phone"))
         self.new_button.set_visible(stage in (self.INTRO, self.EXPIRED, self.FAILED))
         self.copy_button.set_visible(stage == self.CODE)

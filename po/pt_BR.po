@@ -3669,6 +3669,7 @@ msgid "Pairing started"
 msgstr "Pareamento iniciado"
 
 #: src/plugins/experimental/jfremote/_model.py
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Phone"
 msgstr "Celular"
 
@@ -3807,6 +3808,10 @@ msgid "Blocked addresses"
 msgstr "Endereços bloqueados"
 
 #: src/plugins/experimental/jfremote/_pages.py
+msgid "Browser"
+msgstr "Navegador"
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Certificate fingerprint"
 msgstr "Impressão digital do certificado"
 
@@ -3842,6 +3847,11 @@ msgid ""
 msgstr ""
 "Vale por {countdown}. Abra o app jfconnect e escaneie.\n"
 "Este computador é {address}"
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Good for {countdown}. The browser warns about the certificate the first time, that is expected."
+msgstr "Vale por {countdown}. O navegador avisa sobre o certificado na primeira vez, isso é esperado."
 
 #: src/plugins/experimental/jfremote/_pages.py
 #: src/plugins/experimental/jfremote/_phone.py
@@ -3889,11 +3899,18 @@ msgid "Only watch"
 msgstr "Só assistir"
 
 #: src/plugins/experimental/jfremote/_pages.py
+msgid "Open the address there and type the code"
+msgstr "Abra o endereço lá e digite o código"
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Open this link on the phone"
 msgstr "Abra este link no celular"
 
 #: src/plugins/experimental/jfremote/_pages.py
-#: src/plugins/experimental/jfremote/_view.py
+msgid "Pair a browser"
+msgstr "Parear um navegador"
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Pair a phone"
 msgstr "Parear um celular"
 
@@ -4024,6 +4041,10 @@ msgstr "Desbloquear todos"
 #: src/plugins/experimental/jfremote/_pages.py
 msgid "Use it"
 msgstr "Usar"
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Use the apps and games of this computer in a browser on another one. That browser may open anything here."
+msgstr "Use os aplicativos e jogos deste computador em um navegador de outro. Esse navegador poderá abrir qualquer coisa aqui."
 
 #: src/plugins/experimental/jfremote/_pages.py
 msgid "Use your phone as a touchpad, a gamepad or a screen"
@@ -4191,6 +4212,10 @@ msgid "No phone is paired yet"
 msgstr "Nenhum celular pareado ainda"
 
 #: src/plugins/experimental/jfremote/_view.py
+msgid "Pair a device"
+msgstr "Parear um dispositivo"
+
+#: src/plugins/experimental/jfremote/_view.py
 msgid "Resume"
 msgstr "Retomar"
 
@@ -4337,6 +4362,11 @@ msgstr "Seu celular como controle: inicia o jfremote, pareia celulares e diz o q
 #, python-brace-format
 msgid "{name} is paired. Choose the screens it may see."
 msgstr "{name} foi pareado. Escolha as telas que ele pode ver."
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "{name} is paired. Go on there."
+msgstr "{name} foi pareado. Continue por lá."
 
 #: src/plugins/experimental/monitor_devices/monitor_devices.kdl
 msgid "Automatically open file manager when a device is mounted"

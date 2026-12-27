@@ -3657,6 +3657,7 @@ msgid "Pairing started"
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_model.py
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Phone"
 msgstr ""
 
@@ -3795,6 +3796,10 @@ msgid "Blocked addresses"
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
+msgid "Browser"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Certificate fingerprint"
 msgstr ""
 
@@ -3827,6 +3832,11 @@ msgstr ""
 msgid ""
 "Good for {countdown}. Open the jfconnect app and scan it.\n"
 "This computer is {address}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+#, python-brace-format
+msgid "Good for {countdown}. The browser warns about the certificate the first time, that is expected."
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
@@ -3875,11 +3885,18 @@ msgid "Only watch"
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
+msgid "Open the address there and type the code"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Open this link on the phone"
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
-#: src/plugins/experimental/jfremote/_view.py
+msgid "Pair a browser"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
 msgid "Pair a phone"
 msgstr ""
 
@@ -4009,6 +4026,10 @@ msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
 msgid "Use it"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Use the apps and games of this computer in a browser on another one. That browser may open anything here."
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_pages.py
@@ -4177,6 +4198,10 @@ msgid "No phone is paired yet"
 msgstr ""
 
 #: src/plugins/experimental/jfremote/_view.py
+msgid "Pair a device"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_view.py
 msgid "Resume"
 msgstr ""
 
@@ -4322,6 +4347,11 @@ msgstr ""
 #: src/plugins/experimental/jfremote/jfremote.py
 #, python-brace-format
 msgid "{name} is paired. Choose the screens it may see."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+#, python-brace-format
+msgid "{name} is paired. Go on there."
 msgstr ""
 
 #: src/plugins/experimental/monitor_devices/monitor_devices.kdl

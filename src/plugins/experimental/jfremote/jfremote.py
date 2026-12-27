@@ -491,22 +491,25 @@ def get_plugin_class():
 
         # Pairing
 
-        def start_pairing(self, view_only):
+        def start_pairing(self, view_only, browser):
             self._stop_timer("_pair_source")
-            payload = {"view_only": view_only}
+            # all a browser can do is open what is in the menu
+            payload = {"view_only": view_only, "menu": browser}
             host = str(self.setting(["pair_host"]) or "").strip()
             if host:
                 payload["host"] = host
 
             def work():
                 ok, reply = self.client.post("/api/pair", payload)
-                self.schedule_in_gtk_thread(self._pairing_opened, view_only, ok, reply)
+                self.schedule_in_gtk_thread(
+                    self._pairing_opened, (view_only, browser), ok, reply
+                )
 
             self.run_in_thread(work)
 
-        def _pairing_opened(self, view_only, ok, reply):
+        def _pairing_opened(self, choice, ok, reply):
             pair = self.view.pair if self.view is not None else None
-            if pair is None or pair.stage != pair.WAITING or pair.view_only != view_only:
+            if pair is None or pair.stage != pair.WAITING or pair.choice != choice:
                 # Left the page, or chose the other kind and asked again
                 if ok and (pair is None or pair.stage == pair.INTRO):
                     self.cancel_pairing(always=True)
@@ -544,6 +547,12 @@ def get_plugin_class():
             known = {d.device_id for d in self.state.devices}
             self.state.devices += [p for p in phones if p.device_id not in known]
             self.view.show_phone(phones[0].device_id)
+            if pair.browser:
+                if not phones[0].menu:  # an older jfremote
+                    self.set_menu(phones[0].device_id, True)
+                self._say(tr("{name} is paired. Go on there.", name=phones[0].name))
+                self.refresh()
+                return
             self._say(
                 tr(
                     "{name} is paired. Choose the screens it may see.",
