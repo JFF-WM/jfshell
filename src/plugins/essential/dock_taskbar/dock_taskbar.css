@@ -3,7 +3,7 @@
   border-radius: 10px;
   background-color: color-mix(
     in srgb,
-    color-mix(in srgb, var(--primary-bg, #121214) 65%, #070709 35%) 88%,
+    color-mix(in srgb, var(--primary-bg, #121214) 65%, var(--panel-shade, #070709) 35%) 88%,
     transparent
   );
   border: 1px solid rgba(255, 255, 255, 0.13);
@@ -281,7 +281,7 @@ popover.dock-context-menu > contents {
   background-image: none;
   background-color: color-mix(
     in srgb,
-    color-mix(in srgb, var(--primary-bg, #17171c) 65%, #0b0b0f 35%) 96%,
+    color-mix(in srgb, var(--primary-bg, #17171c) 65%, var(--panel-shade, #0b0b0f) 35%) 96%,
     transparent
   );
   border: 1px solid
@@ -308,6 +308,13 @@ popover.dock-context-menu > contents {
     var(--theme-status-accent, #3584e4) 78%,
     #0c2a55
   );
+}
+
+.dock-context-menu .dock-menu-item:hover label,
+.dock-context-menu .dock-menu-item:hover image,
+.dock-context-menu .dock-menu-item:focus-visible label,
+.dock-context-menu .dock-menu-item:focus-visible image {
+  color: #ffffff;
 }
 
 .dock-menu-line {
