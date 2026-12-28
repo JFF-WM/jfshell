@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.shared.i18n import tr
 
+from ._firewall import covers, inside
+
 
 
 MODE_LABELS = {
@@ -170,6 +172,10 @@ class State:
     starting: bool = False
     # False when there is no jfremote to start
     found: bool = True
+    # The systemd service, a _server.Service. None: there is none
+    service: Any = None
+    # A _firewall.Firewall, None before it was read
+    firewall: Any = None
     start_with_panel: bool = False
     paused: bool = False
     now: float = 0.0
@@ -197,6 +203,43 @@ class State:
     def connected_since(self, device_id: str) -> float:
         started = [s.started for s in self.sessions if s.device_id == device_id]
         return min(started, default=0.0)
+
+
+def network_problem(state: State) -> str:
+    """Why no phone of this computer's network can connect, "" when nothing is known."""
+    networks = state.status.get("networks")
+    if networks is None:
+        return ""
+    own = [str(i.get("network")) for i in state.status.get("own_networks") or []]
+    allowed = [n for n in own if any(covers(a, n) or covers(n, a) for a in networks)]
+    if own and not allowed:
+        return tr(
+            "This computer is in {network}, and no phone from there may connect.",
+            network=own[0],
+        )
+    port = int(state.status.get("port") or 5000)
+    if state.firewall and any(
+        state.firewall.is_open(n, port) is False
+        and not any(inside(s.ip, n) for s in state.sessions)
+        for n in networks
+    ):
+        return tr("The firewall blocks port {port}.", port=port)
+    return ""
+
+
+def pairing_warning(state: State) -> str:
+    """The same before a phone is paired, when a guess helps too."""
+    problem = network_problem(state)
+    if problem or not state.firewall or state.status.get("networks") is None:
+        return problem
+    networks = state.status["networks"]
+    port = int(state.status.get("port") or 5000)
+    known = [state.firewall.is_open(n, port) for n in networks]
+    if None not in known or any(inside(s.ip, n) for s in state.sessions for n in networks):
+        return ""
+    return tr(
+        "{name} is on and may block port {port}.", name=state.firewall.name, port=port
+    )
 
 
 # Which screens a phone sees. A rule is a name or a pattern such as TRANSIENT*.

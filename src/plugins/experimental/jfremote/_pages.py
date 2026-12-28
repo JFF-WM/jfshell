@@ -11,7 +11,7 @@ from src.shared.i18n import tr
 
 from . import _model as model
 from ._widgets import Chips, Page, badge, button, card, chip, clear, entry_row, label
-from ._widgets import row, switch
+from ._widgets import icon, row, switch
 
 QR_SIDE = 300
 QR_PREFIX = "data:image/svg+xml;base64,"
@@ -34,7 +34,7 @@ class PairPage(Gtk.Box):
 
     INTRO, WAITING, CODE, EXPIRED, FAILED = range(5)
 
-    def __init__(self, actions):
+    def __init__(self, actions, open_network):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=12,
@@ -105,7 +105,23 @@ class PairPage(Gtk.Box):
         self.buttons.append(self.new_button)
         self.buttons.append(self.copy_button)
         self.append(self.buttons)
+
+        self.warning = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, visible=False)
+        self.warning.add_css_class("jfremote-card")
+        self.warning_text = label("", wrap=True)
+        self.warning_text.set_max_width_chars(40)
+        picture = icon("alert-triangle", 18)
+        picture.add_css_class("jfremote-alert")
+        self.warning.append(picture)
+        self.warning.append(self.warning_text)
+        self.warning.append(button(tr("Look"), open_network, "jfremote-plain"))
+        self.append(self.warning)
         self.show_stage(self.INTRO)
+
+    def warn(self, words):
+        """Why a phone may not get through, "" when nothing stands in its way."""
+        self.warning.set_visible(bool(words))
+        self.warning_text.set_text(words)
 
     @property
     def choice(self):

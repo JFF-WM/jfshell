@@ -7,6 +7,7 @@ from gi.repository import GLib, Gtk
 from src.shared.i18n import tr
 
 from . import _model as model
+from ._network_page import NetworkPage
 from ._pages import DesktopPage, OffPage, PairPage, PrivacyPage
 from ._phone import PhonePage
 from ._widgets import badge, button, clear, icon, label, scrolled
@@ -37,12 +38,13 @@ class RemoteView(Gtk.Stack):
         self.add_named(off, "off")
 
         self.phone = PhonePage(actions)
-        self.pair = PairPage(actions)
+        self.pair = PairPage(actions, lambda: self.show_page("network"))
         self.desktop = DesktopPage(actions)
         self.privacy = PrivacyPage(actions)
+        self.network = NetworkPage(actions)
         self.pages = Gtk.Stack(hexpand=True, vexpand=True)
         self.pages.set_hhomogeneous(True)
-        for name in ("phone", "pair", "desktop", "privacy"):
+        for name in ("phone", "pair", "desktop", "network", "privacy"):
             self.pages.add_named(getattr(self, name), name)
 
         self.message = label("", "jfremote-message", wrap=True)
@@ -97,6 +99,7 @@ class RemoteView(Gtk.Stack):
         self.links = {}
         for name, words, picture in (
             ("desktop", tr("Scripts and screens"), "player-play"),
+            ("network", tr("Network"), "wifi"),
             ("privacy", tr("Privacy and activity"), "shield-lock"),
         ):
             link = Gtk.Button()
@@ -107,6 +110,13 @@ class RemoteView(Gtk.Stack):
             link.set_child(line)
             link.connect("clicked", lambda _, n=name: self.show_page(n))
             self.links[name] = link
+            if name == "network":
+                self.alert = icon("alert-triangle", 16)
+                self.alert.add_css_class("jfremote-alert")
+                self.alert.set_visible(False)
+                self.alert.set_halign(Gtk.Align.END)
+                self.alert.set_hexpand(True)
+                line.append(self.alert)
             side.append(link)
 
         bottom = Gtk.Box(spacing=8)
@@ -151,7 +161,13 @@ class RemoteView(Gtk.Stack):
     def redraw(self, forget=False):
         """Draws again; ``forget`` also undoes what a refused change left."""
         if forget:
-            for page in (self.phone, self.desktop, self.privacy, self.off):
+            for page in (
+                self.phone,
+                self.desktop,
+                self.network,
+                self.privacy,
+                self.off,
+            ):
                 page.forget()
         self.update(self.state)
 
@@ -178,7 +194,8 @@ class RemoteView(Gtk.Stack):
             return
         self._choose_page(state)
         self._update_sidebar(state)
-        if self.page in ("phone", "desktop", "privacy"):
+        self.pair.warn(model.pairing_warning(state))
+        if self.page in ("phone", "desktop", "network", "privacy"):
             getattr(self, self.page).update(state)
 
     def _choose_page(self, state):
@@ -214,6 +231,10 @@ class RemoteView(Gtk.Stack):
             if state.paused
             else None
         )
+
+        problem = model.network_problem(state)
+        self.alert.set_visible(bool(problem))
+        self.links["network"].set_tooltip_text(problem or None)
 
         live = [d for d in state.devices if state.is_live(d.device_id)]
         self.disconnect_all.set_visible(len(live) > 1)

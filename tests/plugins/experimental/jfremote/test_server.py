@@ -8,10 +8,13 @@ import time
 import pytest
 
 from src.plugins.experimental.jfremote._server import (
+    START_SECONDS,
     Server,
+    Service,
     child_env,
     find_command,
     read_admin_info,
+    read_service,
 )
 
 
@@ -112,3 +115,24 @@ def test_stop_only_ends_jfremote(tmp_path):
     assert wait(lambda: server._is_jfremote(server._process.pid))
     assert server.running() and server.stop()
     assert wait(server.ended)
+
+
+def test_the_service_is_what_systemd_says(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    states = "LoadState=loaded\\nActiveState=failed\\nUnitFileState=enabled\\n"
+    program(tmp_path / "systemctl", f"#!/bin/sh\nprintf '{states}'\n")
+    program(tmp_path / "journalctl", "#!/bin/sh\necho 'port taken'\n")
+    assert read_service() == Service("failed", True, "port taken")
+    program(tmp_path / "systemctl", "#!/bin/sh\necho LoadState=not-found\n")
+    assert read_service() is None
+    monkeypatch.setenv("PATH", "/nope")
+    assert read_service() is None
+
+
+def test_a_restart_from_outside_counts_as_starting():
+    assert Service("activating", True).is_starting(False, 0)
+    assert Service("active", True).is_starting(False, 1)
+    assert not Service("active", True).is_starting(False, START_SECONDS)
+    for state in ("inactive", "failed", "deactivating"):
+        assert not Service(state, True).is_starting(False, 0)
+        assert Service(state, True).is_starting(True, 0)

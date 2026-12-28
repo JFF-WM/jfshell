@@ -118,6 +118,25 @@ window.jfremote-backdrop {
   );
 }
 
+.jfremote-box .jfremote-alert,
+.jfremote-box .jfremote-state.blocked {
+  color: #e5a50a;
+}
+
+.jfremote-box .jfremote-state {
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.jfremote-box .jfremote-state.open {
+  opacity: 1;
+  color: var(--theme-status-success, #26a269);
+}
+
+.jfremote-box .jfremote-state.blocked {
+  opacity: 1;
+}
+
 /* ---- Buttons ------------------------------------------------------------ */
 
 .jfremote-box button.jfremote-go,

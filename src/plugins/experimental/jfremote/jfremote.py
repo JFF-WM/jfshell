@@ -42,11 +42,18 @@ def get_plugin_class():
 
     from . import _model as model
     from ._client import AdminClient
-    from ._server import Server, child_env, find_command
+    from ._firewall import Reader, as_network
+    from ._server import (
+        START_SECONDS,
+        UNIT,
+        Server,
+        child_env,
+        find_command,
+        read_service,
+        systemctl,
+    )
     from ._view import RemoteView
 
-    # How long jfremote may take to answer after it was started
-    START_SECONDS = 20
     STATES = ("online", "active", "paused", "offline")
 
     class JFRemotePlugin(BasePlugin):
@@ -63,6 +70,8 @@ def get_plugin_class():
             self.client = AdminClient(self.state_dir)
             self.server = Server(self.state_dir, self.get_cache_path("jfremote.log"))
             self.state = model.State()
+            self.firewall = Reader(Path(self.get_cache_path("jfremote-ufw.json")))
+            self._asking = False
 
             self.dialog = None
             self.backdrop = None
@@ -70,7 +79,9 @@ def get_plugin_class():
             self._poll_source = None
             self._pair_source = None
             self._starting_left = 0
+            # Turned on with the panel, or found running when it started
             self._start_tried = False
+            self._service_waits = 0
             self._fetching = False
             # Asked for while a fetch or a change was on its way
             self._fetch_again = False
@@ -131,7 +142,7 @@ def get_plugin_class():
             """Always while the window is open or jfremote is starting."""
             self._stop_timer("_poll_source")
             seconds = self.setting(["refresh_interval"])
-            if self._starting_left:
+            if self._starting_left or self.state.starting:
                 seconds = 1
             elif self._visible():
                 seconds = seconds if seconds > 0 else 3
@@ -354,6 +365,8 @@ def get_plugin_class():
                     found["sessions"] = model.parse_sessions(status)
                 if ok and full:
                     found.update(self._fetch_rest())
+                if not ok:
+                    found["service"] = read_service()
                 clients = self._read_clients_file() if ok else []
             except Exception as error:
                 self.logger.error(f"JFRemote: {error}")
@@ -377,6 +390,8 @@ def get_plugin_class():
                 ok, reply = self.client.get(path)
                 if ok:
                     found[name] = parse(reply)
+            if not self._asking:
+                found["firewall"] = self.firewall.read()
             found["loaded"] = self.state.loaded or "devices" in found
             return found
 
@@ -386,15 +401,23 @@ def get_plugin_class():
                 # Read before the change: showing it would flip the switch back.
                 self._fetch_again = True
                 return
-            was_online = self.state.online
+            was_online, was_starting = self.state.online, self.state.starting
             self.state = dataclasses.replace(self.state, **found)
             if self.state.online:
                 self._starting_left, self.state.starting = 0, False
+                self._service_waits = 0
+                self._start_tried = True
                 if not was_online:
                     self._restart_poll()
             else:
                 self.state.sessions = []
-                self._still_off()
+                self._look_for_command()
+                if self.state.service:
+                    self._service_off(self.state.service)
+                else:
+                    self._still_off()
+                if self.state.starting != was_starting:
+                    self._restart_poll()
             self._set_clients(clients, notify=self.state.online)
             if self._fetch_again:
                 self.refresh()
@@ -486,6 +509,44 @@ def get_plugin_class():
                 {"action": "add" if private else "remove", "pattern": pattern},
             )
 
+        def set_networks(self, networks):
+            self.state.status["networks"] = list(networks)
+            self.glib.idle_add(lambda: (self.redraw(), False)[1])
+            self._change("/api/networks", {"networks": list(networks)})
+
+        def add_network(self, text):
+            network = as_network(text)
+            if network is None:
+                self._say(tr("Write a network like 192.168.1.0/24"), failed=True)
+                return
+            networks = self.state.status.get("networks") or []
+            if network not in networks:
+                self.set_networks([*networks, network])
+
+        def change_firewall(self, changes):
+            """With the password. Without changes it only reads the rules."""
+            if self._asking:
+                return
+            self._asking = True
+            port = int(self.state.status.get("port") or 5000)
+
+            def work():
+                try:
+                    found, error = self.firewall.ask(port, changes)
+                except Exception as problem:
+                    found, error = None, str(problem)
+                self.schedule_in_gtk_thread(finish, found, error)
+
+            def finish(found, error):
+                self._asking = False
+                if found is not None:
+                    self.state.firewall = found
+                    self.redraw()
+                elif error:
+                    self._say(error, failed=True)
+
+            self.run_in_thread(work)
+
         def unblock(self, address):
             self._change("/api/lockouts/clear", {"ip": address} if address else {})
 
@@ -576,8 +637,11 @@ def get_plugin_class():
             return find_command(setting, Path.home(), path)
 
         def _look_for_command(self):
-            self.state.found = self._command() is not None
-            self.state.start_with_panel = self.setting(["start_with_panel"])
+            service = self.state.service
+            self.state.found = bool(service) or self._command() is not None
+            self.state.start_with_panel = (
+                service.enabled if service else self.setting(["start_with_panel"])
+            )
 
         def set_command(self, text):
             if self._command(text) is None:
@@ -587,11 +651,36 @@ def get_plugin_class():
                 self.state.found, self.state.error = True, ""
             self.redraw(forget=True)
 
+        def _systemctl(self, *words):
+            def work():
+                ok, said = systemctl(*words)
+                self.schedule_in_gtk_thread(finish, ok, said)
+
+            def finish(ok, said):
+                if not ok:
+                    self._starting_left, self.state.starting = 0, False
+                    self._say(said, failed=True)
+                self.refresh()
+
+            self.run_in_thread(work)
+
         def set_start_with_panel(self, on):
+            if self.state.service:
+                self._systemctl("enable" if on else "disable", UNIT)
+                return
             self.set_plugin_setting(["start_with_panel"], on)
             self.state.start_with_panel = on
 
         def turn_on(self):
+            if self.state.service:
+                self.state.error, self.state.starting = "", True
+                self._starting_left, self._service_waits = START_SECONDS, 0
+                self._restart_poll()
+                self.redraw()
+                # It waits for jff first, that can take a while. One that runs
+                # and does not answer is started anew.
+                self._systemctl("restart", "--no-block", UNIT)
+                return
             command = self._command()
             error = self.server.start(command) if command else None
             if command is None:
@@ -605,11 +694,42 @@ def get_plugin_class():
             self.redraw()
 
         def turn_off(self):
-            if not self.server.stop():
+            def work():
+                service = read_service()
+                if service and service.on:
+                    # Ended any other way, systemd starts it again
+                    stopped = systemctl("stop", "--no-block", UNIT)[0]
+                else:
+                    stopped = self.server.stop()
+                self.schedule_in_gtk_thread(self._turned_off, stopped)
+
+            self.run_in_thread(work)
+
+        def _turned_off(self, stopped):
+            if not stopped:
                 self._say(tr("jfremote did not take the request to stop"), failed=True)
                 return
             self._say(tr("Turning off"))
             self.glib.timeout_add(700, lambda: (self.refresh(), False)[1])
+
+        def _service_off(self, service):
+            """systemd runs jfremote: never start another one next to it."""
+            self._start_tried = True
+            asked = self._starting_left > 0
+            self._starting_left = max(0, self._starting_left - 1)
+            active = service.state == "active"
+            self._service_waits = self._service_waits + 1 if active else 0
+            state = self.state
+            state.starting = service.is_starting(asked, self._service_waits)
+            if state.starting:
+                state.error = ""
+            elif active:
+                state.error = tr(
+                    "jfremote is running, but its admin page does not answer. "
+                    "Turning it on starts it again."
+                )
+            elif service.state == "failed":
+                state.error = service.said or tr("jfremote stopped right away")
 
         def _still_off(self):
             """jfremote does not answer: is it starting, did it fail to?"""

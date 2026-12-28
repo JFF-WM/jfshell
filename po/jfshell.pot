@@ -4303,6 +4303,130 @@ msgid "jfremote is running, but its admin page does not answer. admin_port = 0 i
 msgstr ""
 
 #: src/plugins/experimental/jfremote/jfremote.py
+msgid "jfremote is running, but its admin page does not answer. Turning it on starts it again."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "This computer is in {network}, and no phone from there may connect."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "The firewall blocks port {port}."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_model.py
+msgid "{name} is on and may block port {port}."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Update jfremote and restart it to choose the networks here."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Who may connect"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Phones from any other network are turned away, paired or not."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "This computer's network, {name}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "{network} may connect"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "One device"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Another network"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Do not allow {network}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Network or address, for example 192.168.1.0/24"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Turned away"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "{duration} ago, its network may not connect"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Allow {network}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Firewall"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "No firewall is on, port {port} needs nothing."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "{name} is on, and its rules cannot be read here. Phones need port {port}, TCP and UDP."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "ufw is on. Phones need port {port}. Your password is needed to see the rules."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "ufw is on. Phones need port {port}."
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Port open"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Blocked"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Not checked"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Still open, but it may not connect any more"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Open port {port}"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Check"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Copy command"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_network_page.py
+msgid "Command copied"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/_pages.py
+msgid "Look"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Write a network like 192.168.1.0/24"
+msgstr ""
+
+#: src/plugins/experimental/jfremote/jfremote.py
 msgid "jfremote stopped right away"
 msgstr ""
 

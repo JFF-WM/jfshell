@@ -6,13 +6,48 @@ import shlex
 import shutil
 import signal
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+# What `jfremote.py service on` makes
+UNIT = "jfremote.service"
+# How long jfremote may take to answer after it was started
+START_SECONDS = 20
 
 # Folders a clone of jfremote is looked for in, under the home folder
 CLONES = ("Git/jfremote", "git/jfremote", "src/jfremote", "Projects/jfremote", "jfremote")
 # Set by run.py for the panel's own process
 _PANEL_ONLY = ("LD_PRELOAD", "PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "JFSHELL_VENV")
+
+
+@dataclass(frozen=True)
+class Service:
+    """jfremote as systemd sees it."""
+
+    # systemd's ActiveState: active, activating, inactive, failed...
+    state: str
+    # Starts with every login
+    enabled: bool
+    # Its last line, once it failed
+    said: str = ""
+
+    @property
+    def on(self) -> bool:
+        return self.state not in ("inactive", "failed")
+
+    def is_starting(self, asked: bool, silent: int) -> bool:
+        """On its way up, while its admin page does not answer.
+
+        Args:
+            asked: It was turned on here a moment ago.
+            silent: Looks in a row that found it active without an answer.
+        """
+        if self.state == "active":
+            return silent < START_SECONDS
+        if self.state in ("inactive", "failed", "deactivating"):
+            return asked
+        return True
 
 
 def read_admin_info(state_dir: Path) -> Optional[Dict[str, Any]]:
@@ -100,6 +135,54 @@ def find_command(setting: str, home: Path, path: str) -> Optional[List[str]]:
         if script.is_file():
             return _run_file(script, path)
     return None
+
+
+def systemctl(*words: str) -> Tuple[bool, str]:
+    """``(done, what it said)`` of the user's systemd. Blocking."""
+    try:
+        done = subprocess.run(
+            ["systemctl", "--user", *words],
+            env=child_env(os.environ),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+    return done.returncode == 0, (done.stdout or done.stderr).strip()
+
+
+def read_service() -> Optional[Service]:
+    """jfremote's service, None when ``jfremote.py service on`` was never run."""
+    ok, words = systemctl(
+        "show", UNIT, "-p", "LoadState", "-p", "ActiveState", "-p", "UnitFileState"
+    )
+    found = dict(line.split("=", 1) for line in words.splitlines() if "=" in line)
+    if not ok or found.get("LoadState") != "loaded":
+        return None
+    state = found.get("ActiveState", "")
+    return Service(
+        state,
+        found.get("UnitFileState", "") == "enabled",
+        _service_last_words() if state == "failed" else "",
+    )
+
+
+def _service_last_words() -> str:
+    """The last line the service printed."""
+    try:
+        done = subprocess.run(
+            ["journalctl", "--user", "-u", UNIT, "_TRANSPORT=stdout"]
+            + ["-n", "1", "-o", "cat", "-q"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip()[:300]
 
 
 class Server:
