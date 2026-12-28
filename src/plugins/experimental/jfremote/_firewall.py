@@ -6,8 +6,11 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from src.shared.i18n import tr
 
 UFW = Path("/etc/ufw")
 # Asked for when ufw is off
@@ -25,6 +28,24 @@ while [ $# -gt 1 ]; do
 done
 exec ufw status verbose
 """
+# $1: where the answer goes, then the command
+ASK = """
+answer=$1; shift
+echo "The firewall (ufw) needs your password."
+if sudo "$@" > "$answer.new"; then mv "$answer.new" "$answer"; else
+  printf 'Press Enter to close'; read -r _
+fi
+"""
+# They return when the program in them has ended
+TERMINALS = (
+    ("kitty",),
+    ("foot",),
+    ("alacritty", "-e"),
+    ("wezterm", "start", "--always-new-process", "--"),
+    ("konsole", "-e"),
+    ("gnome-terminal", "--wait", "--"),
+    ("xterm", "-e"),
+)
 _RULE = re.compile(
     r"^(?P<to>\S.*?)\s{2,}(?P<action>ALLOW|DENY|REJECT|LIMIT)(?: (?P<way>IN|OUT|FWD))?"
     r"\s+(?P<source>\S.*?)\s*(?:#.*)?$"
@@ -153,6 +174,53 @@ def command(name: str, network: str, port: int) -> str:
     return ""
 
 
+def _as_root(words: list[str]) -> tuple[str | None, str]:
+    """What SCRIPT prints, or None and what went wrong ("" when it was cancelled).
+
+    The desktop's password dialog asks, or sudo in a terminal where there is none.
+    """
+    env = {**os.environ, "LC_ALL": "C"}
+    env.pop("LD_PRELOAD", None)
+    script = ["/bin/sh", "-c", SCRIPT, "ufw", *words]
+    pkexec = shutil.which("pkexec")
+    if pkexec:
+        done = subprocess.run(
+            # Its own agent would wait for the password in the panel's terminal
+            [pkexec, "--disable-internal-agent", *script],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode == 0:
+            return done.stdout, ""
+        if done.returncode == 126:
+            return None, ""
+        if done.returncode != 127 or "agent" not in done.stderr:
+            lines = done.stderr.strip().splitlines()
+            return None, lines[-1][:300] if lines else f"pkexec: {done.returncode}"
+    return _in_terminal(script, env)
+
+
+def _in_terminal(script: list[str], env: dict[str, str]) -> tuple[str | None, str]:
+    found = next((t for t in TERMINALS if shutil.which(t[0])), None)
+    if found is None:
+        return None, tr("No terminal found to ask for the password in")
+    with tempfile.TemporaryDirectory(prefix="jfremote-") as folder:
+        answer = Path(folder, "status")
+        subprocess.run(
+            [*found, "/bin/sh", "-c", ASK, "sudo", str(answer), *script],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        # Not there when the terminal was closed or the password was wrong
+        return (answer.read_text("utf-8") if answer.exists() else None), ""
+
+
 @dataclass
 class Reader:
     """Reads the firewall. ufw's rules need the password, so what it said is
@@ -225,29 +293,17 @@ class Reader:
             if known is None or action not in ("allow", "delete"):
                 return None, network
             words += [action, known]
-        pkexec = shutil.which("pkexec") or "/usr/bin/pkexec"
-        env = {**os.environ, "LC_ALL": "C"}
-        env.pop("LD_PRELOAD", None)
         try:
-            done = subprocess.run(
-                [pkexec, "/bin/sh", "-c", SCRIPT, "ufw", *words],
-                env=env,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-            )
-        except OSError as error:
-            return None, str(error)
-        if done.returncode == 126:
-            return None, ""
-        if done.returncode:
-            lines = done.stderr.strip().splitlines()
-            return None, lines[-1][:300] if lines else f"pkexec: {done.returncode}"
+            status, error = _as_root(words)
+        except OSError as problem:
+            return None, str(problem)
+        if status is None:
+            return None, error
         try:
             self.cache.parent.mkdir(parents=True, exist_ok=True)
             self.cache.write_text(
-                json.dumps({"stamp": self._stamp(), "status": done.stdout}), "utf-8"
+                json.dumps({"stamp": self._stamp(), "status": status}), "utf-8"
             )
         except OSError:
             pass
-        return parse_status(done.stdout), ""
+        return parse_status(status), ""

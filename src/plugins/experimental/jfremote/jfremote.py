@@ -524,10 +524,16 @@ def get_plugin_class():
                 self.set_networks([*networks, network])
 
         def change_firewall(self, changes):
-            """With the password. Without changes it only reads the rules."""
+            """With the password. Without changes it only reads the rules.
+
+            The window makes room for the password dialog: it is above every
+            other one, and that one would open behind it.
+            """
             if self._asking:
+                self._say(tr("Another window is asking for your password"))
                 return
             self._asking = True
+            self.close_dialog()
             port = int(self.state.status.get("port") or 5000)
 
             def work():
@@ -541,8 +547,12 @@ def get_plugin_class():
                 self._asking = False
                 if found is not None:
                     self.state.firewall = found
-                    self.redraw()
-                elif error:
+                if self.view is None:  # turned off meanwhile
+                    return
+                if not self._visible():
+                    self.open_dialog()
+                self.view.show_page("network")
+                if error:
                     self._say(error, failed=True)
 
             self.run_in_thread(work)

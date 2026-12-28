@@ -4320,6 +4320,14 @@ msgstr "o jfremote está em execução, mas a página de administração não re
 msgid "jfremote is running, but its admin page does not answer. Turning it on starts it again."
 msgstr "O jfremote está rodando, mas a página de administração dele não responde. Ligar inicia ele de novo."
 
+#: src/plugins/experimental/jfremote/_firewall.py
+msgid "No terminal found to ask for the password in"
+msgstr "Nenhum terminal encontrado para pedir a senha"
+
+#: src/plugins/experimental/jfremote/jfremote.py
+msgid "Another window is asking for your password"
+msgstr "Outra janela está pedindo sua senha"
+
 #: src/plugins/experimental/jfremote/_model.py
 msgid "This computer is in {network}, and no phone from there may connect."
 msgstr "Este computador está em {network}, e nenhum celular dessa rede pode conectar."

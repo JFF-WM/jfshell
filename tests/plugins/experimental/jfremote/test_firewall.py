@@ -86,7 +86,7 @@ def test_networks_as_they_are_typed():
 
 def test_one_password_changes_and_reads(tmp_path, monkeypatch):
     for name, text in {
-        "pkexec": '#!/bin/sh\nexec "$@"\n',
+        "pkexec": '#!/bin/sh\nshift\nexec "$@"\n',
         "ufw": '#!/bin/sh\necho "$@" >> $UFW_LOG\n'
         "[ $1 = status ] && printf 'Status: active\\n5000   ALLOW IN   192.168.0.0/24\\n'\n"
         "exit 0\n",
@@ -113,6 +113,23 @@ def test_one_password_changes_and_reads(tmp_path, monkeypatch):
     (tmp_path / "ufw").write_text("#!/bin/sh\necho 'ERROR: no' >&2\nexit 1\n")
     assert reader.ask(5000, [("allow", HOME)]) == (None, "ERROR: no")
     (tmp_path / "pkexec").write_text("#!/bin/sh\nexit 126\n")
+    assert reader.ask(5000) == (None, "")
+
+
+def test_a_terminal_asks_where_there_is_no_password_dialog(tmp_path, monkeypatch):
+    for name, text in {
+        "pkexec": "echo 'Error: No authentication agent found.' >&2; exit 127",
+        "kitty": 'exec "$@"',
+        "sudo": 'exec "$@"',
+        "ufw": "echo 'Status: active'; echo '5000   ALLOW IN   192.168.0.0/24'",
+    }.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{text}\n")
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    reader = Reader(tmp_path / "ufw.json", tmp_path)
+    found, error = reader.ask(5000, [("allow", HOME)])
+    assert found.is_open(HOME, 5000) and error == ""
+    (tmp_path / "sudo").write_text("#!/bin/sh\nexit 1\n")
     assert reader.ask(5000) == (None, "")
 
 
