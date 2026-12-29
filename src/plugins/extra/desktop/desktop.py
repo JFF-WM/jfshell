@@ -72,7 +72,9 @@ def get_plugin_class():
     # The desktop follows the overview, the workspace and the windows. A burst of
     # events makes one check; the slow recheck is for an event that got lost.
     VISIBILITY_DELAY_MS = 5
-    VISIBILITY_RECHECK_MS = 1000
+    VISIBILITY_RECHECK_MS = 30000
+    # A window being dragged sends many events: check twice a second at most.
+    VISIBILITY_MOVE_DELAY_MS = 500
     VISIBILITY_EVENTS = (
         "overview-changed",
         "workspace-changed",
@@ -80,6 +82,7 @@ def get_plugin_class():
         "view-unmapped",
         "view-focused",
         "view-state-changed",
+        "output-changed",
     )
     DRAG_THRESHOLD = 5
     FILE_ATTRIBUTES = (
@@ -242,6 +245,7 @@ def get_plugin_class():
             self._exposed = True
             self._vis_id = 0
             self._recheck_id = 0
+            self._move_id = 0
             self._vis_busy = False
             self._vis_again = False
             self._event_mgr = None
@@ -304,7 +308,14 @@ def get_plugin_class():
                 except Exception:
                     pass
             self._monitors.clear()
-            for attr in ("_scan_id", "_save_id", "_monitor_id", "_vis_id", "_recheck_id"):
+            for attr in (
+                "_scan_id",
+                "_save_id",
+                "_monitor_id",
+                "_vis_id",
+                "_recheck_id",
+                "_move_id",
+            ):
                 source = getattr(self, attr)
                 if source:
                     self.glib.source_remove(source)
@@ -508,6 +519,9 @@ def get_plugin_class():
                     self._event_mgr.subscribe_to_event(
                         event, self._queue_visibility, "desktop"
                     )
+                self._event_mgr.subscribe_to_event(
+                    "view-geometry-changed", self._on_window_moved, "desktop"
+                )
             if not self._recheck_id:
                 self._recheck_id = self.glib.timeout_add(
                     VISIBILITY_RECHECK_MS, self._recheck_visibility
@@ -520,6 +534,9 @@ def get_plugin_class():
                     self._event_mgr.unsubscribe_from_event(
                         event, self._queue_visibility
                     )
+                self._event_mgr.unsubscribe_from_event(
+                    "view-geometry-changed", self._on_window_moved
+                )
             self._event_mgr = None
 
         def _recheck_visibility(self):
@@ -528,6 +545,19 @@ def get_plugin_class():
                 return False
             self._queue_visibility()
             return True
+
+        def _on_window_moved(self, *_):
+            """It may have gone to another monitor."""
+            if self._move_id or self._window is None:
+                return
+            self._move_id = self.glib.timeout_add(
+                VISIBILITY_MOVE_DELAY_MS, self._after_window_moved
+            )
+
+        def _after_window_moved(self):
+            self._move_id = 0
+            self._queue_visibility()
+            return False
 
         def _queue_visibility(self, *_):
             """Check soon; a burst of events makes one check."""
@@ -584,7 +614,7 @@ def get_plugin_class():
 
         def _set_exposed(self, exposed):
             if not exposed and self._renaming:
-                # Never drop a name being typed; the recheck tries again.
+                # Never drop a name being typed; the end of the rename checks again.
                 return
             self._exposed = exposed
             if not exposed:
@@ -1528,6 +1558,7 @@ def get_plugin_class():
             # Cleared first: removing the editor makes it lose focus, which
             # would call this again.
             self._renaming = None
+            self._queue_visibility()
             editor, self._editor = self._editor, None
             text = editor.get_text().strip() if editor is not None else ""
             item = self._widgets.get(key)

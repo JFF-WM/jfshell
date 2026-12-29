@@ -152,6 +152,21 @@ class OverviewOutputTests(unittest.TestCase):
         assert msg["output"] is None
 
 
+class MoveTests(unittest.TestCase):
+    def test_a_moved_window_is_reported(self):
+        state = _state()
+        state["windows"][5] = {"id": 5, "x": 0, "y": 0, "width": 9, "height": 9}
+        ev = {"event": "geometry", "id": 5, "x": 90, "y": 1, "width": 9, "height": 9}
+        (msg,) = _run([ev], state)
+        assert msg["event"] == "view-geometry-changed"
+        assert msg["view"]["id"] == 5
+        assert state["windows"][5]["x"] == 90
+
+    def test_a_changed_monitor_is_reported(self):
+        (msg,) = _run([{"event": "output-changed", "name": "DP-1", "workspace": 2}])
+        assert msg == {"event": "output-changed", "output": "DP-1"}
+
+
 def _win(wid=5, **flags):
     return {"id": wid, "app_id": "game.exe", **flags}
 

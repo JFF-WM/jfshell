@@ -79,6 +79,7 @@ class EventServer:
         ``annotations``: id -> last known DBus annotation).
         Internal names: view-mapped, view-unmapped,
         view-focused, view-title-changed, view-app-id-changed,
+        view-geometry-changed, output-changed,
         workspace-changed, overview-changed, view-drag-changed, config-reloaded,
         dbus-annotation, dbus-annotation-removed.
         """
@@ -209,6 +210,13 @@ class EventServer:
         elif kind == "geometry" and ev["id"] in views:
             for key in ("x", "y", "width", "height"):
                 views[ev["id"]][key] = ev.get(key)
+            yield {
+                "event": "view-geometry-changed",
+                "view": cls._view_msg(views[ev["id"]]),
+            }
+
+        elif kind == "output-changed":
+            yield {"event": "output-changed", "output": ev.get("name")}
 
         elif kind == "workspace":
             yield {

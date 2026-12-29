@@ -11,6 +11,8 @@ EVENTS = (
     "overview-changed",
     "view-drag-changed",
     "view-state-changed",
+    "view-geometry-changed",
+    "output-changed",
     "config-reloaded",
 )
 
