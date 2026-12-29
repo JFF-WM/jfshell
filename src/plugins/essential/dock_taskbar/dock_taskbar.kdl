@@ -89,7 +89,7 @@ org.jfshell.plugin.dock_taskbar {
             }
             hide_on_overview_drag {
                 type "bool"
-                default true
+                default false
                 hint "Hide the panel (its layer) while a window is dragged from the overview."
             }
         }
